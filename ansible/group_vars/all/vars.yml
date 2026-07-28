@@ -38,7 +38,7 @@ searxng_domain: "searxng.{{ domain }}"
 opencode_web_domain: "opencode.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
-ansible_services:
+service_list:
   - searxng
   - mirotalk
   - jupyter

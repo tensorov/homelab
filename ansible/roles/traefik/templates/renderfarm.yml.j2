@@ -24,9 +24,9 @@ http:
     renderfarm-frontend-svc:
       loadBalancer:
         servers:
-          - url: "http://{{ renderfarm_backend_ip | default('10.0.1.2') }}:3001"
+          - url: "http://{{ renderfarm_backend_ip }}:3001"
 
     renderfarm-backend-svc:
       loadBalancer:
         servers:
-          - url: "http://{{ renderfarm_backend_ip | default('10.0.1.2') }}:3000"
+          - url: "http://{{ renderfarm_backend_ip }}:3000"

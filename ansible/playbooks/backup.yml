@@ -6,6 +6,7 @@
 - name: Backup databases
   hosts: all
   become: yes
+  tags: [backup]
   gather_facts: yes
   vars:
     ts: "{{ ansible_date_time.date }}-{{ ansible_date_time.hour }}{{ ansible_date_time.minute }}"
@@ -70,6 +71,26 @@
         - supabase_dump is succeeded
       tags: [db-supabase]
 
+    # ── Traefik config ───────────────────────────────
+    - name: Archive Traefik dynamic configs
+      community.general.archive:
+        path:
+          - /opt/services/traefik/dynamic/
+          - /opt/services/traefik/letsencrypt/
+        dest: "{{ backup_dir }}/traefik-config-{{ ts }}.tar.gz"
+        format: gz
+      when: traefik_enable | default(true)
+      tags: [config-traefik]
+
+    # ── Authentik media ──────────────────────────────
+    - name: Archive Authentik media
+      community.general.archive:
+        path: /opt/services/authentik/media/
+        dest: "{{ backup_dir }}/authentik-media-{{ ts }}.tar.gz"
+        format: gz
+      when: authentik_enable | default(true)
+      tags: [config-authentik]
+
     # ── Rotate old backups ──────────────────────────
     - name: Remove backups older than retention days
       find:
@@ -77,7 +98,7 @@
         patterns: "*.sql,*.dump,*.tar"
         age: "{{ backup_retention_days }}d"
       register: old_backups
-      tags: [cleanup]
+      tags: [cleanup, never]
 
     - name: Delete old backup files
       file:
@@ -85,33 +106,59 @@
         state: absent
       loop: "{{ old_backups.files }}"
       when: old_backups.files | length > 0
-      tags: [cleanup]
+      tags: [cleanup, never]
 
     # ── Restic remote sync ──────────────────────────
-    # restic CLI has no Ansible module
-    - name: Sync backup dir to remote (restic)
-      command:
-        cmd: "restic backup {{ backup_dir }} --tag homelab --tag {{ ts }}"
-      changed_when: true
+    # restic CLI has no Ansible module; password written to a
+    # temporary file to avoid leaking it in process listings.
+
+    - name: Create restic password file
+      ansible.builtin.tempfile:
+        state: file
+        mode: '0600'
+      register: restic_password_file
       when:
         - backup_remote_enable | default(false)
         - restic_repository is defined
         - vault_restic_password is defined
-      environment:
-        RESTIC_REPOSITORY: "{{ restic_repository }}"
-        RESTIC_PASSWORD: "{{ vault_restic_password }}"
       tags: [remote]
 
-    # restic CLI has no Ansible module
-    - name: Forget old restic snapshots (retain 30 daily, 12 monthly)
-      command:
-        cmd: restic forget --keep-daily 30 --keep-monthly 12 --prune
-      changed_when: true
+    - name: Write restic password to file
+      ansible.builtin.copy:
+        content: "{{ vault_restic_password }}"
+        dest: "{{ restic_password_file.path }}"
+        mode: '0600'
+      when: restic_password_file is not skipped
+      tags: [remote]
+
+    - name: Restic remote operations
+      block:
+        - name: Sync backup dir to remote (restic)
+          command:
+            cmd: >-
+              restic backup {{ backup_dir }}
+              --repo {{ restic_repository }}
+              --password-file={{ restic_password_file.path }}
+              --tag homelab --tag {{ ts }}
+          changed_when: true
+          tags: [remote]
+
+        - name: Forget old restic snapshots (retain 30 daily, 12 monthly)
+          command:
+            cmd: >-
+              restic forget --keep-daily 30 --keep-monthly 12 --prune
+              --repo {{ restic_repository }}
+              --password-file={{ restic_password_file.path }}
+          changed_when: true
+          tags: [remote]
       when:
         - backup_remote_enable | default(false)
         - restic_repository is defined
         - vault_restic_password is defined
-      environment:
-        RESTIC_REPOSITORY: "{{ restic_repository }}"
-        RESTIC_PASSWORD: "{{ vault_restic_password }}"
-      tags: [remote]
+      always:
+        - name: Remove restic password file
+          ansible.builtin.file:
+            path: "{{ restic_password_file.path }}"
+            state: absent
+          when: restic_password_file is not skipped
+          tags: [remote]

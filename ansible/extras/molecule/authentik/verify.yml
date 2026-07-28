@@ -1,0 +1,29 @@
+---
+- name: Verify — authentik
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check authentik config directory was created
+      ansible.builtin.stat:
+        path: /opt/services/authentik
+      register: authentik_dir
+      failed_when: not authentik_dir.stat.exists
+
+    - name: Check docker-compose.yml was deployed
+      ansible.builtin.stat:
+        path: /opt/services/authentik/docker-compose.yml
+      register: compose_file
+      failed_when: not compose_file.stat.exists
+
+    - name: Check .env was deployed
+      ansible.builtin.stat:
+        path: /opt/services/authentik/.env
+      register: env_file
+      failed_when: not env_file.stat.exists
+
+    - name: Check nginx-static.conf was deployed
+      ansible.builtin.stat:
+        path: /opt/services/authentik/nginx-static.conf
+      register: nginx_conf
+      failed_when: not nginx_conf.stat.exists

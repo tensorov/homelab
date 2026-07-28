@@ -17,5 +17,5 @@ http:
     guacamole-svc:
       loadBalancer:
         servers:
-          - url: "http://{{ guacamole_backend_ip | default('10.0.1.2') }}:8080"
+          - url: "http://{{ guacamole_backend_ip }}:8080"
         passHostHeader: true

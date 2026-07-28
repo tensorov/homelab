@@ -1,0 +1,35 @@
+---
+- name: Verify — supabase
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check supabase base directory was created
+      ansible.builtin.stat:
+        path: /opt/services/ai/supabase
+      register: supabase_dir
+      failed_when: not supabase_dir.stat.exists
+
+    - name: Check supabase docker directory was created
+      ansible.builtin.stat:
+        path: /opt/services/ai/supabase/docker
+      register: docker_dir
+      failed_when: not docker_dir.stat.exists
+
+    - name: Check docker-compose.yml was deployed
+      ansible.builtin.stat:
+        path: /opt/services/ai/supabase/docker/docker-compose.yml
+      register: compose_file
+      failed_when: not compose_file.stat.exists
+
+    - name: Check .env was deployed
+      ansible.builtin.stat:
+        path: /opt/services/ai/supabase/docker/.env
+      register: env_file
+      failed_when: not env_file.stat.exists
+
+    - name: Check Kong config was deployed
+      ansible.builtin.stat:
+        path: /opt/services/ai/supabase/docker/volumes/api/kong.yml
+      register: kong_file
+      failed_when: not kong_file.stat.exists

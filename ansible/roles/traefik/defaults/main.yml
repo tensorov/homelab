@@ -12,3 +12,17 @@ traefik_dashboard_domain: "traefik.{{ domain }}"
 traefik_log_level: INFO
 # Deploy all service-specific dynamic config templates
 deploy_all_services: true
+
+# Backend IPs for services on Docker overlay network
+# These are assigned by Docker's internal DNS / IPAM.
+# Each variable corresponds to a named variable in the
+# dynamic config templates under templates/*.yml.j2.
+x99_backend_ip: 10.0.1.2
+renderfarm_backend_ip: 10.0.1.2
+polymarket_host_ip: 172.17.0.1
+onlybridge_host_ip: 172.17.0.1
+guacamole_backend_ip: 10.0.1.2
+distill_backend_ip: 172.22.0.30
+copytrading_backend_ip: 172.22.0.31
+amadeus_backend_ip: 172.22.0.1
+opencode_webhook_ip: 172.22.0.38

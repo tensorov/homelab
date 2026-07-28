@@ -1,0 +1,23 @@
+---
+- name: Converge — gitlab
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    domain: git.test.example.com
+    vault_gitlab_root_password: test-gitlab-root-password
+    vault_gitlab_postgres_password: test-pg-password
+    vault_gitlab_smtp_password: test-smtp-password
+    vault_gitlab_email_from: gitlab@test.example.com
+    vault_gitlab_email_reply_to: reply@test.example.com
+    vault_gitlab_runner_token: test-runner-token
+    vault_gitlab_oauth_client_secret: test-oauth-secret
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  roles:
+    - role: gitlab

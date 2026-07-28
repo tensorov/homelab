@@ -63,6 +63,7 @@ All services sit behind Traefik, protected by Authentik forwardAuth. Each layer 
 - [Tags](#tags)
 - [Vault & Secrets](#vault--secrets)
 - [Backup & Retention](#backup--retention)
+- [Monitoring](#monitoring)
 - [CI/CD](#cicd)
 - [Pre-commit Hooks](#pre-commit-hooks)
 - [Makefile Targets](#makefile-targets)
@@ -151,6 +152,51 @@ ansible-playbook playbooks/backup.yml --tags remote
 Remote sync requires `restic_repository` and `vault_restic_password` in your vault.
 
 **Retention:** 30 daily snapshots, 12 monthly snapshots. Old snapshots are pruned automatically by restic.
+
+## Monitoring
+
+A lightweight observability stack (Prometheus + Grafana + Loki + node_exporter) is available as the `monitoring` role.
+
+### Deployment
+
+```bash
+# Deploy the full monitoring stack
+ansible-playbook playbooks/deploy.yml --tags monitoring
+```
+
+### Stack Components
+
+| Component | Image | Role |
+|-----------|-------|------|
+| **Prometheus** | `prom/prometheus:v2.53.0` | Metrics collection (30d retention) |
+| **Grafana** | `grafana/grafana:11.1.0` | Dashboards & visualization |
+| **Loki** | `grafana/loki:3.0.0` | Log aggregation |
+| **node_exporter** | `prom/node-exporter:v1.8.1` | Host metrics (CPU, memory, disk) |
+
+### Access
+
+| Service | URL | Notes |
+|---------|-----|-------|
+| Grafana | `https://grafana.{{ domain }}` | Behind Traefik + Authentik |
+| Prometheus | internal only | No public route |
+
+Grafana default credentials: `admin` / `changeme` (override in `vault.yml`).
+
+### Scraping
+
+- **node_exporter** collects host metrics (CPU, memory, disk, network)
+- **Prometheus** also scrapes itself for internal health monitoring
+- All scraping is localhost-only (self-monitoring)
+
+### Health Checks
+
+The `health.yml` playbook includes two additional checks when monitoring is deployed:
+
+```bash
+ansible-playbook playbooks/health.yml
+```
+
+Output will show Prometheus and Grafana status alongside the existing service checks.
 
 ## CI/CD
 

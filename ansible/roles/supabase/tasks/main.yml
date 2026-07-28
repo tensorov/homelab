@@ -28,6 +28,7 @@
     dest: /opt/services/ai/supabase/docker/docker-compose.yml
     mode: '0644'
   notify: restart supabase
+  no_log: true
 
 - name: Deploy Kong declarative config
   template:
@@ -41,6 +42,7 @@
     project_src: /opt/services/ai/supabase/docker
     state: present
   register: supabase_output
+  no_log: true
 
 - name: Wait for Supabase health
   uri:

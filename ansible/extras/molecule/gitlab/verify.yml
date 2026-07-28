@@ -1,0 +1,41 @@
+---
+- name: Verify — gitlab
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check gitlab config directory was created
+      ansible.builtin.stat:
+        path: /opt/services/gitlab
+      register: gitlab_dir
+      failed_when: not gitlab_dir.stat.exists
+
+    - name: Check gitlab runner-cache directory was created
+      ansible.builtin.stat:
+        path: /opt/services/gitlab/runner-cache
+      register: runner_cache_dir
+      failed_when: not runner_cache_dir.stat.exists
+
+    - name: Check docker-compose.yml was deployed
+      ansible.builtin.stat:
+        path: /opt/services/gitlab/docker-compose.yml
+      register: compose_file
+      failed_when: not compose_file.stat.exists
+
+    - name: Check .env was deployed
+      ansible.builtin.stat:
+        path: /opt/services/gitlab/.env
+      register: env_file
+      failed_when: not env_file.stat.exists
+
+    - name: Check gitlab.rb config was deployed
+      ansible.builtin.stat:
+        path: /opt/services/gitlab/gitlab.rb
+      register: gitlab_rb
+      failed_when: not gitlab_rb.stat.exists
+
+    - name: Check runner entrypoint was deployed
+      ansible.builtin.stat:
+        path: /opt/services/gitlab/gitlab-runner-entrypoint.sh
+      register: runner_entrypoint
+      failed_when: not runner_entrypoint.stat.exists

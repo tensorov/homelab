@@ -1,0 +1,30 @@
+---
+- name: Converge — services
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    domain: svc.test.example.com
+    service_list:
+      - searxng
+      - mirotalk
+      - smtp
+    vault_searxng_secret_key: test-searxng-secret
+    vault_smtp_password: test-smtp-password
+    vault_mirotalk_oidc_client_id: test-oidc-client
+    vault_mirotalk_oidc_client_secret: test-oidc-secret
+    searxng_enable: true
+    mirotalk_enable: true
+    smtp_enable: true
+    jupyter_enable: false
+    opencode_webhook_enable: false
+    opencode_web_enable: false
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  roles:
+    - role: services

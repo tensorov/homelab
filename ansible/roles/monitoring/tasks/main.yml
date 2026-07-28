@@ -1,0 +1,38 @@
+---
+# monitoring: Prometheus + Grafana + Loki + node_exporter
+
+- name: Create monitoring directory
+  ansible.builtin.file:
+    path: /opt/services/monitoring
+    state: directory
+    mode: "0755"
+
+- name: Deploy docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: /opt/services/monitoring/docker-compose.yml
+    mode: "0644"
+  notify: restart monitoring
+  when: monitoring_enable | default(false)
+
+- name: Deploy prometheus.yml
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /opt/services/monitoring/prometheus.yml
+    mode: "0644"
+  notify: restart monitoring
+  when: monitoring_enable | default(false)
+
+- name: Deploy datasources.yml
+  ansible.builtin.template:
+    src: datasources.yml.j2
+    dest: /opt/services/monitoring/datasources.yml
+    mode: "0644"
+  notify: restart monitoring
+  when: monitoring_enable | default(false)
+
+- name: Start monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/services/monitoring
+    state: present
+  when: monitoring_enable | default(false)

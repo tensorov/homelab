@@ -1,0 +1,47 @@
+---
+- name: Verify — services
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check searxng directory was created
+      ansible.builtin.stat:
+        path: /opt/services/searxng
+      register: searxng_dir
+      failed_when: not searxng_dir.stat.exists
+
+    - name: Check mirotalk directory was created
+      ansible.builtin.stat:
+        path: /opt/services/mirotalk
+      register: mirotalk_dir
+      failed_when: not mirotalk_dir.stat.exists
+
+    - name: Check smtp directory was created
+      ansible.builtin.stat:
+        path: /opt/services/smtp
+      register: smtp_dir
+      failed_when: not smtp_dir.stat.exists
+
+    - name: Check searxng compose was deployed
+      ansible.builtin.stat:
+        path: /opt/services/searxng/docker-compose.yml
+      register: searxng_compose
+      failed_when: not searxng_compose.stat.exists
+
+    - name: Check searxng settings was deployed
+      ansible.builtin.stat:
+        path: /opt/services/searxng/settings.yml
+      register: searxng_settings
+      failed_when: not searxng_settings.stat.exists
+
+    - name: Check mirotalk compose was deployed
+      ansible.builtin.stat:
+        path: /opt/services/mirotalk/docker-compose.yml
+      register: mirotalk_compose
+      failed_when: not mirotalk_compose.stat.exists
+
+    - name: Check smtp compose was deployed
+      ansible.builtin.stat:
+        path: /opt/services/smtp/docker-compose.yml
+      register: smtp_compose
+      failed_when: not smtp_compose.stat.exists

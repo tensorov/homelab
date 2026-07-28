@@ -52,6 +52,16 @@
       ansible.builtin.include_role:
         name: services
 
+- name: Deploy Monitoring
+  hosts: all
+  become: yes
+  tags: [monitoring]
+
+  tasks:
+    - name: Include monitoring role
+      ansible.builtin.include_role:
+        name: monitoring
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):

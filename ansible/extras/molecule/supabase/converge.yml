@@ -1,0 +1,23 @@
+---
+- name: Converge — supabase
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    domain: db.test.example.com
+    vault_supabase_postgres_password: test-pg-password
+    vault_supabase_jwt_secret: test-jwt-secret
+    vault_supabase_anon_key: test-anon-key
+    vault_supabase_service_role_key: test-service-key
+    vault_supabase_dashboard_password: test-dashboard-password
+    vault_pgadmin_password: test-pgadmin-password
+    vault_smtp_password: test-smtp-password
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  roles:
+    - role: supabase

@@ -6,12 +6,23 @@
   hosts: all
   become: yes
   gather_facts: yes
+  tags: [restore]
 
   tasks:
     - name: Fail if no backup_file specified
       ansible.builtin.fail:
         msg: "Usage: ansible-playbook restore.yml -e 'backup_file=/path/to/dump.sql' -e 'service=supabase|gitlab'"
       when: backup_file is not defined or service is not defined
+
+    - name: Check backup file exists
+      ansible.builtin.stat:
+        path: "{{ backup_file }}"
+      register: backup_stat
+      failed_when: not backup_stat.stat.exists
+
+    - name: Show restore info
+      ansible.builtin.debug:
+        msg: "Restoring {{ service }} from {{ backup_file }} ({{ backup_stat.stat.size | default(0) | filesizeformat }})"
 
     - name: Restore Supabase DB
       when: service == "supabase"
@@ -33,7 +44,9 @@
 
     - name: Restore GitLab
       when: service == "gitlab"
-      community.docker.docker_container_exec:
-        container: gitlab
-        command: gitlab-backup restore BACKUP={{ backup_file | basename | replace('_gitlab_backup.tar', '') }}
-      ignore_errors: yes
+      block:
+        - name: Restore GitLab from backup
+          community.docker.docker_container_exec:
+            container: gitlab
+            command: gitlab-backup restore BACKUP={{ backup_file | basename | replace('_gitlab_backup.tar', '') }}
+          failed_when: false

@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "active_work_id": "repo-analysis-improvements",
+  "works": {
+    "repo-analysis-improvements": {
+      "work_id": "repo-analysis-improvements",
+      "active_plan": "/home/izyabretatel/gits/gitlab/home-datacenter/.omo/plans/repo-analysis-improvements.md",
+      "plan_name": "repo-analysis-improvements",
+      "status": "active",
+      "session_ids": [],
+      "session_origins": {},
+      "started_at": "2026-07-27T10:51:44.549Z",
+      "updated_at": "2026-07-27T10:51:44.549Z",
+      "task_sessions": {}
+    }
+  },
+  "active_plan": "/home/izyabretatel/gits/gitlab/home-datacenter/.omo/plans/repo-analysis-improvements.md",
+  "plan_name": "repo-analysis-improvements",
+  "status": "active"
+}

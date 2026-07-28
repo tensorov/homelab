@@ -49,6 +49,14 @@ jobs:
             ansible-playbook --syntax-check "$pb"
           done
 
+      - name: ansible-playbook check mode (dry-run)
+        run: |
+          for pb in playbooks/*.yml; do
+            echo "=== $pb ==="
+            # --check is non-blocking: vault-dependent playbooks may fail
+            ansible-playbook --check "$pb" 2>&1 | tail -5 || true
+          done
+
       - name: pre-commit (ansible-focused)
         env:
           ANSIBLE_CONFIG: ${{ github.workspace }}/ansible/ansible.cfg
@@ -73,3 +81,12 @@ jobs:
             exit 1
           fi
           echo "vault.yml.sample is safe"
+
+      - name: Check repos/templates consistency
+        working-directory: ${{ github.workspace }}
+        run: |
+          if [ -d repos ]; then
+            .github/scripts/check-repo-consistency.sh
+          else
+            echo "repos/ not found — skipping consistency check"
+          fi

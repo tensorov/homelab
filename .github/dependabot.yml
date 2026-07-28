@@ -24,13 +24,6 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "docker"
-    directory: "/ansible/roles/matrix/"
-    schedule:
-      interval: "weekly"
-      day: "sunday"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "docker"
     directory: "/ansible/roles/services/"
     schedule:
       interval: "weekly"

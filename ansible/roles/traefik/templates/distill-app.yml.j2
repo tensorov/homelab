@@ -13,4 +13,4 @@ http:
     distill-api-svc:
       loadBalancer:
         servers:
-          - url: "http://{{ distill_backend_ip | default('172.22.0.30') }}:8001"
+          - url: "http://{{ distill_backend_ip }}:8001"

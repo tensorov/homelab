@@ -1,0 +1,25 @@
+---
+- name: Converge — traefik
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    domain: test.example.com
+    acme_email: test@example.com
+    cf_api_email: test@example.com
+    cf_dns_api_token: test-cf-token
+    deploy_all_services: false
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create Docker network for traefik
+      community.docker.docker_network:
+        name: traefik
+        state: present
+
+  roles:
+    - role: traefik

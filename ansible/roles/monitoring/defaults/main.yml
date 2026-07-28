@@ -1,0 +1,19 @@
+---
+# monitoring: Prometheus + Grafana + Loki + node_exporter
+
+# Per-service enable flags
+monitoring_enable: true
+grafana_enable: true
+
+# Image versions
+prometheus_version: v2.53.0
+grafana_version: 11.1.0
+loki_version: 3.0.0
+node_exporter_version: v1.8.1
+
+# Retention
+prometheus_retention: 30d
+
+# Grafana admin credentials (override in vault.yml)
+grafana_admin_user: admin
+grafana_admin_password: changeme

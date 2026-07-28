@@ -15,5 +15,5 @@ http:
     x99-proxy-svc:
       loadBalancer:
         servers:
-          - url: "http://{{ x99_backend_ip | default('10.0.1.2') }}:80"
+          - url: "http://{{ x99_backend_ip }}:80"
         passHostHeader: true

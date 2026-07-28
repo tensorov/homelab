@@ -1,0 +1,21 @@
+---
+- name: Converge — authentik
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    domain: auth.test.example.com
+    vault_authentik_secret_key: test-secret-key-32-chars-min!!
+    vault_authentik_postgres_password: test-pg-password
+    vault_authentik_bootstrap_token: test-bootstrap-token
+    vault_authentik_bootstrap_password: test-bootstrap-password
+    vault_authentik_email_password: test-email-password
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+  roles:
+    - role: authentik

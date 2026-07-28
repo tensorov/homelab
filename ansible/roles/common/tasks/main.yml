@@ -10,9 +10,6 @@
       - curl
       - gnupg
       - software-properties-common
-      - python3-pip
-      - python3-venv
-      - openssl
     state: present
     update_cache: true
   become: true
@@ -65,6 +62,6 @@
 
 - name: Create traefik Docker network
   community.docker.docker_network:
-    name: traefik
+    name: "{{ traefik_network | default('traefik') }}"
     driver: bridge
     state: present

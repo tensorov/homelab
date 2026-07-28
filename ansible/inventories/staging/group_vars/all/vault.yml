@@ -30,16 +30,6 @@
 # vault_gitlab_email_reply_to: "CHANGE_ME"
 # vault_gitlab_oauth_client_secret: "CHANGE_ME"
 
-# ── Matrix ────────────────────────────────────────────
-# vault_matrix_postgres_password: "CHANGE_ME"
-# vault_matrix_registration_shared_secret: "CHANGE_ME"
-# vault_matrix_macaroon_secret: "CHANGE_ME"
-# vault_matrix_form_secret: "CHANGE_ME"
-# vault_matrix_oidc_client_id: "CHANGE_ME"
-# vault_matrix_oidc_client_secret: "CHANGE_ME"
-# vault_matrix_syncv3_password: "CHANGE_ME"
-# vault_matrix_syncv3_secret: "CHANGE_ME"
-# vault_matrix_admin_password: "CHANGE_ME"
 
 # ── SMTP ──────────────────────────────────────────────
 # vault_smtp_password: "CHANGE_ME"

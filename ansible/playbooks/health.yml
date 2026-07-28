@@ -13,7 +13,8 @@
         method: GET
         status_code: 200
         validate_certs: no
-      ignore_errors: yes
+      failed_when: false
+      changed_when: false
       register: health_traefik
 
     - name: Check Authentik
@@ -22,7 +23,8 @@
         method: GET
         status_code: 200
         validate_certs: no
-      ignore_errors: yes
+      failed_when: false
+      changed_when: false
       register: health_authentik
 
     - name: Check GitLab
@@ -31,7 +33,8 @@
         method: GET
         status_code: 200
         validate_certs: no
-      ignore_errors: yes
+      failed_when: false
+      changed_when: false
       register: health_gitlab
 
     - name: Check Supabase
@@ -41,6 +44,7 @@
         status_code: 200
         validate_certs: no
       failed_when: false
+      changed_when: false
       register: health_supabase
 
     - name: Check SearXNG
@@ -50,6 +54,7 @@
         status_code: 200
         validate_certs: no
       failed_when: false
+      changed_when: false
       register: health_searxng
 
     - name: Check MiroTalk
@@ -59,12 +64,14 @@
         status_code: 200
         validate_certs: no
       failed_when: false
+      changed_when: false
       register: health_mirotalk
 
     - name: Check SMTP container
       community.docker.docker_container_info:
         name: smtp
       register: health_smtp
+      changed_when: false
       failed_when: health_smtp.exists == false
 
     - name: Check Jupyter
@@ -74,7 +81,28 @@
         status_code: 200
         validate_certs: no
       failed_when: false
+      changed_when: false
       register: health_jupyter
+
+    - name: Check Prometheus
+      uri:
+        url: "https://{{ prometheus_domain | default('prometheus.' + domain) }}/api/v1/status/runtimeinfo"
+        method: GET
+        status_code: 200
+        validate_certs: no
+      failed_when: false
+      changed_when: false
+      register: health_prometheus
+
+    - name: Check Grafana
+      uri:
+        url: "https://{{ grafana_domain | default('grafana.' + domain) }}/api/health"
+        method: GET
+        status_code: 200
+        validate_certs: no
+      failed_when: false
+      changed_when: false
+      register: health_grafana
 
     - name: Print health summary
       debug:
@@ -87,3 +115,5 @@
           MiroTalk:  {{ 'OK' if not health_mirotalk.failed else 'FAIL' }}
           SMTP:      {{ 'OK' if health_smtp is defined and health_smtp.container.State.Status == 'running' else 'FAIL' }}
           Jupyter:   {{ 'OK' if not health_jupyter.failed else 'FAIL' }}
+          Prometheus: {{ 'OK' if not health_prometheus.failed else 'FAIL' }}
+          Grafana:    {{ 'OK' if not health_grafana.failed else 'FAIL' }}

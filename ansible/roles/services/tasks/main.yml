@@ -7,7 +7,7 @@
     path: "/opt/services/{{ item }}"
     state: directory
     mode: '0755'
-  loop: "{{ ansible_services | default([]) }}"
+  loop: "{{ service_list | default([]) }}"
   when: item is string
 
 # ── SearXNG ────────────────────────────────────────────
@@ -97,38 +97,9 @@
   when: opencode_web_enable | default(false)
 
 # ── Start all service stacks ───────────────────────────
-- name: Start SearXNG
+- name: Start service stacks
   community.docker.docker_compose_v2:
-    project_src: /opt/services/searxng
+    project_src: "/opt/services/{{ item }}"
     state: present
-  when: searxng_enable | default(true)
-
-- name: Start MiroTalk
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/mirotalk
-    state: present
-  when: mirotalk_enable | default(true)
-
-- name: Start Jupyterhub
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/jupyter
-    state: present
-  when: jupyter_enable | default(false)
-
-- name: Start SMTP
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/smtp
-    state: present
-  when: smtp_enable | default(true)
-
-- name: Start opencode-webhook
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/opencode-webhook
-    state: present
-  when: opencode_webhook_enable | default(false)
-
-- name: Start opencode-web
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/opencode-web
-    state: present
-  when: opencode_web_enable | default(false)
+  loop: "{{ service_list }}"
+  when: "lookup('vars', item | replace('-', '_') + '_enable') | bool"

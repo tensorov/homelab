@@ -47,6 +47,7 @@
     - guacamole.yml
     - multica-authentik-callback.yml
     - onlybridge.yml
+    - opencode-webhook.yml
     - polymarket.yml
     - renderfarm.yml
   notify: restart traefik

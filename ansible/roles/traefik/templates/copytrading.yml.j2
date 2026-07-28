@@ -14,4 +14,4 @@ http:
     copytrading-dashboard:
       loadBalancer:
         servers:
-          - url: "http://{{ copytrading_backend_ip | default('172.22.0.31') }}:80"
+          - url: "http://{{ copytrading_backend_ip }}:80"
