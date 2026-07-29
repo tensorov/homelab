@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+
+http:
+  routers:
+    minio:
+      rule: "Host(`{{ minio_hostname | default('minio.' + domain) }}`)"
+      entryPoints:
+        - web-secure
+      middlewares:
+        - opencode-auth
+      service: minio-svc
+      tls:
+        certResolver: default
+      priority: 100
+
+  services:
+    minio-svc:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:9001"
+        passHostHeader: true

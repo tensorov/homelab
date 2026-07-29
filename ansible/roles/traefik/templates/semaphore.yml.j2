@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+
+http:
+  routers:
+    semaphore:
+      rule: "Host(`{{ semaphore_hostname | default('semaphore.' + domain) }}`)"
+      entryPoints:
+        - web-secure
+      middlewares:
+        - opencode-auth
+      service: semaphore-svc
+      tls:
+        certResolver: default
+      priority: 100
+
+  services:
+    semaphore-svc:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:3000"
+        passHostHeader: true

@@ -36,6 +36,11 @@ mirotalk_domain: "meet.{{ domain }}"
 supabase_domain: "supabase.{{ domain }}"
 searxng_domain: "searxng.{{ domain }}"
 opencode_web_domain: "opencode.{{ domain }}"
+semaphore_domain: "semaphore.{{ domain }}"
+registry_domain: "registry.{{ domain }}"
+ntfy_domain: "ntfy.{{ domain }}"
+uptime_kuma_domain: "status.{{ domain }}"
+minio_domain: "minio.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
 service_list:

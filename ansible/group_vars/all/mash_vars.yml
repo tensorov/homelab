@@ -8,12 +8,14 @@ semaphore_enabled: false
 semaphore_hostname: "semaphore.{{ domain }}"
 semaphore_data_path: /opt/services/semaphore/data
 semaphore_config_path: /opt/services/semaphore/config
+semaphore_container_http_host_bind_port: "127.0.0.1:3000"
 
 # ── Docker Registry ───────────────────────────────────
 # Galaxy role: docker_registry (vendor/mash-playbook/roles/galaxy/docker_registry)
 docker_registry_enabled: false
 docker_registry_hostname: "registry.{{ domain }}"
 docker_registry_data_path: /opt/services/docker-registry/data
+docker_registry_container_http_host_bind_port: "127.0.0.1:5000"
 
 # ── Ntfy push notifications ──────────────────────────
 # Galaxy role: ntfy (vendor/mash-playbook/roles/galaxy/ntfy)
@@ -21,12 +23,14 @@ ntfy_enabled: false
 ntfy_hostname: "ntfy.{{ domain }}"
 ntfy_data_path: /opt/services/ntfy/data
 ntfy_config_path: /opt/services/ntfy/config
+ntfy_container_http_host_bind_port: "127.0.0.1:8080"
 
 # ── Uptime Kuma health dashboard ─────────────────────
 # Galaxy role: uptime_kuma (vendor/mash-playbook/roles/galaxy/uptime_kuma)
 uptime_kuma_enabled: false
 uptime_kuma_hostname: "status.{{ domain }}"
 uptime_kuma_data_path: /opt/services/uptime-kuma/data
+uptime_kuma_container_http_host_bind_port: "127.0.0.1:3001"
 
 # ── MinIO S3-compatible object storage ────────────────
 # Custom role: minio (ansible/roles/minio)

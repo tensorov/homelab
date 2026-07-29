@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+
+http:
+  routers:
+    registry:
+      rule: "Host(`{{ docker_registry_hostname | default('registry.' + domain) }}`)"
+      entryPoints:
+        - web-secure
+      middlewares:
+        - opencode-auth
+      service: registry-svc
+      tls:
+        certResolver: default
+      priority: 100
+
+  services:
+    registry-svc:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:5000"
+        passHostHeader: true

@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+
+http:
+  routers:
+    uptime-kuma:
+      rule: "Host(`{{ uptime_kuma_hostname | default('status.' + domain) }}`)"
+      entryPoints:
+        - web-secure
+      middlewares:
+        - opencode-auth
+      service: uptime-kuma-svc
+      tls:
+        certResolver: default
+      priority: 100
+
+  services:
+    uptime-kuma-svc:
+      loadBalancer:
+        servers:
+          - url: "http://127.0.0.1:3001"
+        passHostHeader: true
