@@ -1,0 +1,37 @@
+---
+# ── mash-playbook global ──────────────────────────────
+mash_playbook_generated_markers_enabled: true
+
+# ── MinIO S3-compatible object storage ────────────────
+mash_minio_enabled: false
+# mash_minio_data_path: /opt/services/minio/data
+# mash_minio_container_image_minio_server: docker.io/minio/minio:latest
+# mash_minio_container_image_minio_client: docker.io/minio/mc:latest
+# mash_minio_config_path: /opt/services/minio/config
+# mash_minio_systemd_required_services_list_custom: []
+
+# ── Semaphore Ansible web UI ──────────────────────────
+mash_semaphore_enabled: false
+# mash_semaphore_hostname: semaphore.{{ domain }}
+# mash_semaphore_data_path: /opt/services/semaphore/data
+# mash_semaphore_config_path: /opt/services/semaphore/config
+# Uses SQLite by default (no external DB dependency)
+
+# ── Docker Registry ───────────────────────────────────
+mash_docker_registry_enabled: false
+# mash_docker_registry_hostname: registry.{{ domain }}
+# mash_docker_registry_data_path: /opt/services/docker-registry/data
+# mash_docker_registry_container_image_nginx: docker.io/library/nginx:1.27-alpine
+# mash_docker_registry_container_image_registry: docker.io/library/registry:3.1.0
+
+# ── Ntfy push notifications ──────────────────────────
+mash_ntfy_enabled: false
+# mash_ntfy_hostname: ntfy.{{ domain }}
+# mash_ntfy_data_path: /opt/services/ntfy/data
+# mash_ntfy_container_image_ntfy: docker.io/binwiederhier/ntfy:latest
+
+# ── Uptime Kuma health dashboard ─────────────────────
+mash_uptime_kuma_enabled: false
+# mash_uptime_kuma_hostname: status.{{ domain }}
+# mash_uptime_kuma_data_path: /opt/services/uptime-kuma/data
+# mash_uptime_kuma_container_image: docker.io/louislam/uptime-kuma:latest

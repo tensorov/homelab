@@ -1,0 +1,23 @@
+# ── THIS IS A SAMPLE — REPLACE WITH REAL ENCRYPTED VALUES ──
+# Usage: ansible-vault encrypt group_vars/all/mash_vault.yml
+# (or include in main vault.yml)
+#
+# All vault_mash_* variables referenced by mash roles must be defined here.
+#
+# Template:
+#   ansible-vault encrypt_string --vault-id vault-password 'your-secret' --name 'vault_mash_minio_root_user'
+
+# ── MinIO ──────────────────────────────────────────────
+# vault_mash_minio_root_user:                            # MinIO root username (default: minioadmin)
+# vault_mash_minio_root_password:                        # MinIO root password (min 8 chars)
+
+# ── Semaphore ──────────────────────────────────────────
+# vault_mash_semaphore_admin_user:                       # Semaphore admin login
+# vault_mash_semaphore_admin_password:                   # Semaphore admin password
+
+# ── Docker Registry ────────────────────────────────────
+# vault_mash_docker_registry_htpasswd:                   # (optional) registry auth htpasswd entry
+
+# ── Ntfy ───────────────────────────────────────────────
+# vault_mash_ntfy_default_user:                          # (optional) Ntfy admin user
+# vault_mash_ntfy_default_password:                      # (optional) Ntfy admin password

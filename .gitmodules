@@ -1,3 +1,6 @@
 [submodule "ansible/vendor/ssh-rtg"]
 	path = ansible/vendor/ssh-rtg
 	url = git@github.com:tensorov/ssh-rtg.git
+[submodule "ansible/vendor/mash-playbook"]
+	path = ansible/vendor/mash-playbook
+	url = https://github.com/mother-of-all-self-hosting/mash-playbook.git
