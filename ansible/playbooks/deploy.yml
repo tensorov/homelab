@@ -62,6 +62,61 @@
       ansible.builtin.include_role:
         name: monitoring
 
+# ── Semaphore Ansible web UI ─────────────────────────────────────
+- name: Deploy Semaphore
+  hosts: all
+  become: yes
+  tags: [semaphore, devops]
+
+  tasks:
+    - name: Include Semaphore role
+      ansible.builtin.include_role:
+        name: semaphore
+
+# ── Docker Registry ─────────────────────────────────────────────
+- name: Deploy Docker Registry
+  hosts: all
+  become: yes
+  tags: [docker_registry, storage]
+
+  tasks:
+    - name: Include docker_registry role
+      ansible.builtin.include_role:
+        name: docker_registry
+
+# ── Ntfy push notifications ────────────────────────────────────
+- name: Deploy Ntfy
+  hosts: all
+  become: yes
+  tags: [ntfy, notifications]
+
+  tasks:
+    - name: Include ntfy role
+      ansible.builtin.include_role:
+        name: ntfy
+
+# ── Uptime Kuma health dashboard ───────────────────────────────
+- name: Deploy Uptime Kuma
+  hosts: all
+  become: yes
+  tags: [uptime_kuma, monitoring]
+
+  tasks:
+    - name: Include uptime_kuma role
+      ansible.builtin.include_role:
+        name: uptime_kuma
+
+# ── MinIO S3-compatible object storage ─────────────────────────
+- name: Deploy MinIO
+  hosts: all
+  become: yes
+  tags: [minio, storage]
+
+  tasks:
+    - name: Include MinIO role
+      ansible.builtin.include_role:
+        name: minio
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):
