@@ -77,7 +77,7 @@
 - name: Deploy Docker Registry
   hosts: all
   become: yes
-  tags: [docker_registry, storage]
+  tags: [docker_registry, devops]
 
   tasks:
     - name: Include docker_registry role
