@@ -147,17 +147,21 @@ This is the pattern every new service must follow — including Phase B services
   **security note (§12)**: credentials were staging-only `CHANGE_ME` placeholders, so
   rotation is a flagged follow-up, not an emergency.
 
-### P1 — devture vendor dirs are gitlinks, not submodules (broken checkout)
+### P1 — devture vendor dirs were gitlinks, not submodules (broken checkout)
 
-- **Evidence**: `.gitmodules` maps only `ssh-rtg` and `mash-playbook`. The 4
-  `vendor/devture/*` dirs are gitlinks (mode `160000`, `git ls-files -s`), unmapped.
+- **Evidence**: `.gitmodules` mapped only `ssh-rtg` and `mash-playbook`. The 4
+  `vendor/devture/*` dirs were gitlinks (mode `160000`, `git ls-files -s`), unmapped.
 - **Impact**: `git submodule status` FATAL — `no submodule mapping found in .gitmodules for
   path 'ansible/vendor/devture/com.devture.ansible.role.docker_sdk_for_python'`. CI
   `checkout@v4` with `submodules: 'recursive'` **cannot complete** → lint/syntax jobs cannot
   even run on a fresh clone. Local clones work only because gitlink dirs happen to be present
   from a pre-existing checkout.
-- **Fix path**: convert gitlinks to real submodules (add 4 `.gitmodules` entries) or vendor
-  the roles as files.
+- **Fix status**: ✅ **RESOLVED (2026-08-14, commit `fix: repair devture submodule mappings`)** —
+  4 `.gitmodules` entries added pointing at the `devture` GitHub org
+  (`https://github.com/devture/com.devture.ansible.role.<name>.git`), SHAs pinned to the
+  existing index entries (verified resolvable upstream: `542a2d68`, `ea8c5cc7`, `9e72ba42`,
+  `171edd6e`). `git submodule init` + `git submodule update --init --recursive` exit 0;
+  `git submodule status` lists all 6 submodules cleanly.
 
 ### P2 — README.md drifted from ground truth
 

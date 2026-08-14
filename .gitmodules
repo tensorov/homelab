@@ -4,3 +4,15 @@
 [submodule "ansible/vendor/mash-playbook"]
 	path = ansible/vendor/mash-playbook
 	url = https://github.com/mother-of-all-self-hosting/mash-playbook.git
+[submodule "ansible/vendor/devture/com.devture.ansible.role.docker_sdk_for_python"]
+	path = ansible/vendor/devture/com.devture.ansible.role.docker_sdk_for_python
+	url = https://github.com/devture/com.devture.ansible.role.docker_sdk_for_python.git
+[submodule "ansible/vendor/devture/com.devture.ansible.role.playbook_help"]
+	path = ansible/vendor/devture/com.devture.ansible.role.playbook_help
+	url = https://github.com/devture/com.devture.ansible.role.playbook_help.git
+[submodule "ansible/vendor/devture/com.devture.ansible.role.systemd_docker_base"]
+	path = ansible/vendor/devture/com.devture.ansible.role.systemd_docker_base
+	url = https://github.com/devture/com.devture.ansible.role.systemd_docker_base.git
+[submodule "ansible/vendor/devture/com.devture.ansible.role.systemd_service_manager"]
+	path = ansible/vendor/devture/com.devture.ansible.role.systemd_service_manager
+	url = https://github.com/devture/com.devture.ansible.role.systemd_service_manager.git
