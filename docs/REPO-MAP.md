@@ -7,7 +7,7 @@
 >
 > Verified: 2026-08-14, HEAD `702da5e`, branch `main`, remote `git@github.com:tensorov/homelab.git` (GitHub only).
 
-## 1. Roles inventory (8 first-party roles)
+## 1. Roles inventory (15 first-party roles)
 
 All roles live in `ansible/roles/` and follow the **service-role pattern** (section 7):
 one `defaults/main.yml` (feature gate `*_enable: false`), one `tasks/main.yml` (compose
@@ -23,7 +23,14 @@ render + `community.docker.docker_compose_v2`), one `handlers/main.yml` (same mo
 | `supabase` | 1 | 1 | 1 | 3 | 0 | Postgres + Auth + Storage + Realtime; `supabase_enable: false` (never deployed) |
 | `services` | 1 | 1 | 1 | 21 | 0 | searxng, mirotalk, jupyter, smtp, opencode-web, opencode-webhook |
 | `monitoring` | 1 | 1 | 1 | 3 | 0 | Prometheus + Grafana + Loki + node_exporter |
-| `minio` | 1 | 1 | 1 | 1 | 0 | S3 object storage (see Finding P3) |
+| `garage` | 1 | 1 | 1 | 2 | 0 | S3-compatible storage; replaces MinIO (removed in T5) |
+| `mlflow` | 1 | 1 | 1 | 1 | 0 | Experiment tracking; SQLite backend, garage S3 artifacts |
+| `ollama` | 1 | 1 | 1 | 1 | 0 | LLM runtime; CPU default, reconciles live stack |
+| `open-webui` | 1 | 1 | 1 | 1 | 0 | Chat UI; reconciles live `chat.zeitoven.ru` stack |
+| `litellm` | 1 | 1 | 1 | 2 | 0 | LLM gateway; models via ollama |
+| `llama-factory` | 1 | 1 | 1 | 1 | 0 | Fine-tuning |
+| `unsloth` | 1 | 1 | 1 | 1 | 0 | Fine-tuning; CPU default (GPU blocked by NVML mismatch) |
+| `meilisearch` | 1 | 1 | 1 | 1 | 0 | Search; `search.{{ domain }}` |
 
 Each role is a single `main.yml` per directory (counts above are file counts).
 
@@ -34,13 +41,13 @@ Each role is a single `main.yml` per directory (counts above are file counts).
 | Playbook | Purpose | Key tags / notes |
 |----------|---------|------------------|
 | `bootstrap.yml` | First-run host provisioning | base OS + Docker |
-| `deploy.yml` | Full stack deployment | tags: `base`, `devops`, `communication`, `database`, `services`, `storage`, `monitoring`, plus per-service tags (`semaphore`, `docker_registry`, `ntfy`, `uptime_kuma`, `minio` at `deploy.yml:113`); tunnel block commented out (lines 130–138) |
+| `deploy.yml` | Full stack deployment | tags: `base`, `devops`, `communication`, `database`, `services`, `storage`, `monitoring`, `ml`, `search`, plus per-service tags (`semaphore`, `docker_registry`, `ntfy`, `uptime_kuma`, `garage` at `deploy.yml:113`); tunnel block commented out (lines 130–138) |
 | `deploy-tunnels.yml` | Reverse SSH tunnels (vendor) | standalone tunnel deployment |
 | `update.yml` | Pull latest images + restart | per-stack |
 | `backup.yml` | DB dumps + restic remote sync | tags: `local`, `remote` |
 | `restore.yml` | Restore from backup | manual recovery |
 | `rotate-secrets.yml` | Vault + service secret rotation | |
-| `health.yml` | HTTP health checks | 8 services; MinIO checks at lines 107–115, 170 |
+| `health.yml` | HTTP health checks | 22 services; Garage + Phase B checks at lines 107–217 |
 
 Plus support files: `logrotate.conf.j2`, `notify/` directory.
 
@@ -109,21 +116,24 @@ checkouts for infra-wide changes.
   var-naming[no-role-prefix], schema[meta]. warn_list: command-instead-of-module,
   no-changed-when, unnamed-task. exclude_paths: `.git/`, `.github/`, `extras/`.
 
-## 7. Service-role pattern (canonical reference: `minio`)
+## 7. Service-role pattern (canonical reference: `garage`)
 
 Every deployable service role follows this shape:
 
-1. `defaults/main.yml` → `minio_enable: false` (feature gate, default OFF)
-2. `tasks/main.yml` → render compose template `when: minio_enable | default(false)` →
-   `community.docker.docker_compose_v2` (`ansible/roles/minio/tasks/main.yml:25`)
+1. `defaults/main.yml` → `garage_enable: false` (feature gate, default OFF)
+2. `tasks/main.yml` → render compose template `when: garage_enable | default(false)` →
+   `community.docker.docker_compose_v2` (`ansible/roles/garage/tasks/main.yml:39`)
 3. `handlers/main.yml` → same module with `state: absent`
-4. template → `# {{ ansible_managed }}` header, `container_name: minio`,
+4. template → `# {{ ansible_managed }}` header, `container_name: garage`,
    ports bound to `127.0.0.1` only, healthcheck via curl
 
-`docker_compose_v2` appears in **14 places** across 7 roles (tasks+handlers):
-`authentik` tasks:33 / handlers:3, `gitlab` tasks:44 / handlers:3, `minio` tasks:25 /
+`docker_compose_v2` appears in **28 places** across 14 roles (tasks+handlers):
+`authentik` tasks:33 / handlers:3, `gitlab` tasks:44 / handlers:3, `garage` tasks:39 /
 handlers:3, `monitoring` tasks:35 / handlers:3, `services` tasks:101 / handlers:3,
-`supabase` tasks:41 / handlers:3, `traefik` tasks:65 / handlers:3.
+`supabase` tasks:41 / handlers:3, `traefik` tasks:66 / handlers:3, `mlflow` tasks:19 /
+handlers:3, `ollama` tasks:19 / handlers:3, `open-webui` tasks:19 / handlers:3,
+`litellm` tasks:27 / handlers:3, `llama-factory` tasks:28 / handlers:3, `unsloth`
+tasks:19 / handlers:3, `meilisearch` tasks:19 / handlers:3.
 
 This is the pattern every new service must follow — including Phase B services (section 11).
 
@@ -174,6 +184,10 @@ This is the pattern every new service must follow — including Phase B services
 - **Impact**: operators following README will look for services that don't exist and miss
   services that do. `ansible/README.md` also references Matrix-adjacent tag `communication`.
 - **Fix path**: rewrite README from this REPO-MAP (drift-corrected), or point README at it.
+- **Fix status**: ✅ **RESOLVED (2026-08-14, commit `docs: fix README drift`)** — Matrix
+  rows (lines 45, 108, 122, 259) marked "planned, unexecuted"; traefik template count
+  corrected to 22; repo URLs verified; `communication` tag marked Planned. Phase B roles are
+  NOT in the README Services table (they are authored but disabled by default — see §11).
 
 ### P3 — MinIO role exists but is never deployed; no vector DB
 
@@ -186,6 +200,11 @@ This is the pattern every new service must follow — including Phase B services
   (supabase never deployed), the only live Postgres is Authentik's (auth DB, not for app data).
   Any Phase B feature needing embeddings/vector storage has no backend to attach to.
 - **Fix path**: deploy MinIO under `/opt/services/minio` (or defer vector needs until then).
+- **Fix status**: ✅ **RESOLVED (2026-08-14, commit `feat(ansible): garage S3 role replaces minio`)** —
+  MinIO role/templates **removed entirely** (dead role deleted, not deployed); `garage`
+  (S3-compatible) role replaces it at `deploy.yml:113`, tag `storage` now live. Vector/embedding
+  needs remain deferred (no pgvector; garage serves as plain S3 object store for mlflow
+  artifacts).
 
 ## 9. Lint baseline (pre-existing, NOT caused by this document)
 
@@ -242,10 +261,15 @@ Host constraints verified 2026-08-14:
   `ALL_PROXY=socks5://host.docker.internal:3128`, external `traefik` network) + `ollama`
   (auto-pulls `nomic-embed-text`) with volumes `open-webui-data`/`ollama-models`.
 
-Planned Phase B services (proposed, NOT yet in repo): garage (S3-compatible storage),
-mlflow (experiment tracking), ollama (LLM runtime), open-webui (chat UI), litellm (LLM
-gateway), llama-factory (fine-tuning), unsloth (fine-tuning), meilisearch (search).
-Each must follow the service-role pattern (section 7) and the MinIO template as reference.
+Phase B service roles (all authored in repo, all disabled by default via `*_enable: false`):
+garage (S3-compatible storage, replaces MinIO; MinIO role/templates removed), mlflow
+(experiment tracking, SQLite backend, artifacts to garage S3), ollama (LLM runtime, CPU
+default), open-webui (chat UI, reconciles live `chat.zeitoven.ru` stack), litellm (LLM
+gateway, models via ollama), llama-factory (fine-tuning), unsloth (fine-tuning, CPU
+default — GPU blocked by NVML mismatch), meilisearch (search, `search.{{ domain }}`).
+Each follows the service-role pattern (section 7) with the garage template as reference.
+Backup coverage: mlflow SQLite dump + meilisearch data + garage data mirrored in
+`playbooks/backup.yml`; health coverage in `playbooks/health.yml` for all of the above.
 
 ## 12. Security note (exposure recap)
 

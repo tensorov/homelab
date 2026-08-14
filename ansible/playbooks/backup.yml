@@ -71,6 +71,57 @@
         - supabase_dump is succeeded
       tags: [db-supabase]
 
+    # ── MLflow (SQLite backend) ───────────────────────
+    - name: Dump MLflow SQLite DB
+      community.docker.docker_container_exec:
+        container: mlflow
+        command: python -c "import sqlite3; src=sqlite3.connect('/mlflow/mlflow.db'); dst=sqlite3.connect('/tmp/mlflow-backup.db'); src.backup(dst); dst.close(); src.close()"
+      when: mlflow_enable | default(false)
+      ignore_errors: yes
+      register: mlflow_backup
+      tags: [db-mlflow]
+
+    - name: Copy MLflow backup
+      command:
+        cmd: docker cp mlflow:/tmp/mlflow-backup.db "{{ backup_dir }}/mlflow-{{ ts }}.db"
+      changed_when: true
+      when:
+        - mlflow_enable | default(false)
+        - mlflow_backup is succeeded
+      tags: [db-mlflow]
+
+    # ── Meilisearch (snapshot via API, no CLI in image) ─
+    - name: Trigger Meilisearch snapshot
+      community.docker.docker_container_exec:
+        container: meilisearch
+        command: 'curl -sf -X POST "http://127.0.0.1:7700/snapshots" -H "Authorization: Bearer {{ vault_meili_master_key }}" -o /dev/null || true'
+      when: meilisearch_enable | default(false)
+      ignore_errors: yes
+      register: meilisearch_snapshot
+      tags: [db-meilisearch]
+
+    - name: Copy Meilisearch snapshot
+      command:
+        cmd: docker cp meilisearch:/meili_data/snapshots/. "{{ backup_dir }}/meilisearch-snapshot-{{ ts }}"
+      changed_when: true
+      when:
+        - meilisearch_enable | default(false)
+        - meilisearch_snapshot is succeeded
+      tags: [db-meilisearch]
+
+    # ── Garage (bucket data via mc, host-side conditional) ─
+    - name: Mirror Garage buckets (mc)
+      command:
+        cmd: >-
+          mc mirror --overwrite --preserve
+          garage/ "{{ backup_dir }}/garage-{{ ts }}"
+      changed_when: true
+      when:
+        - garage_enable | default(false)
+        - mc_binary is defined
+      ignore_errors: yes
+      tags: [db-garage]
+
     # ── Traefik config ───────────────────────────────
     - name: Archive Traefik dynamic configs
       community.general.archive:
