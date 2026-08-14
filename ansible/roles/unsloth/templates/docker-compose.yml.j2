@@ -1,0 +1,38 @@
+# {{ ansible_managed }}
+
+services:
+  unsloth:
+    image: {{ unsloth_container_image }}
+    container_name: unsloth
+    restart: unless-stopped
+{% if unsloth_gpu | default(false) %}
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+{% endif %}
+    volumes:
+      - unsloth-data:/workspace
+    ports:
+      - "127.0.0.1:{{ unsloth_port }}:{{ unsloth_port }}"
+    networks:
+      - traefik
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:{{ unsloth_port }}', timeout=10).status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+{% if unsloth_expose | default(false) %}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.unsloth.rule=Host(`{{ unsloth_hostname }}`)"
+      - "traefik.http.routers.unsloth.entrypoints=web-secure"
+      - "traefik.http.routers.unsloth.tls.certresolver=letsencrypt"
+      - "traefik.http.services.unsloth.loadbalancer.server.port={{ unsloth_port }}"
+{% endif %}
+
+volumes:
+  unsloth-data:
+
+networks:
+  traefik:
+    external: true

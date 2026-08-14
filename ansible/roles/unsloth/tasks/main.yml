@@ -1,0 +1,22 @@
+---
+# unsloth: fast LLM fine-tuning (LoRA/QLoRA) in a Jupyter workspace
+
+- name: Create unsloth data directory
+  file:
+    path: "{{ unsloth_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy unsloth docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ unsloth_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart unsloth
+  when: unsloth_enable | default(false)
+
+- name: Start unsloth stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ unsloth_data_path }}"
+    state: present
+  when: unsloth_enable | default(false)

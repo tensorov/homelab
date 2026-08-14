@@ -1,0 +1,14 @@
+---
+# unsloth: fast LLM fine-tuning (LoRA/QLoRA) in a Jupyter workspace
+
+unsloth_enable: false
+unsloth_hostname: "unsloth.{{ domain }}"
+unsloth_data_path: /opt/services/unsloth
+unsloth_container_image: unslothai/unsloth:latest
+unsloth_port: 8888
+unsloth_network: traefik
+# Host GPU currently reports an NVML driver/library mismatch (reboot pending).
+# Default to CPU so the role degrades gracefully; set true after reboot.
+unsloth_gpu: false
+# No public exposure by default: expose only when explicitly opted in.
+unsloth_expose: false

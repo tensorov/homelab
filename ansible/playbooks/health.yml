@@ -164,6 +164,16 @@
       changed_when: false
       register: health_llamafactory
 
+    - name: Check unsloth
+      uri:
+        url: "http://127.0.0.1:8888"
+        method: GET
+        status_code: 200
+        validate_certs: no
+      failed_when: false
+      changed_when: false
+      register: health_unsloth
+
     - name: Check Semaphore
       uri:
         url: "http://127.0.0.1:3000/api/ping"
@@ -223,6 +233,7 @@
           open-webui: {{ 'OK' if not health_openwebui.failed else 'FAIL' }}
           litellm:     {{ 'OK' if not health_litellm.failed else 'FAIL' }}
           llama-factory: {{ 'OK' if not health_llamafactory.failed else 'FAIL' }}
+          unsloth:     {{ 'OK' if not health_unsloth.failed else 'FAIL' }}
           Semaphore:   {{ 'OK' if not health_semaphore.failed else 'FAIL' }}
           Registry:    {{ 'OK' if not health_registry.failed else 'FAIL' }}
           Ntfy:        {{ 'OK' if not health_ntfy.failed else 'FAIL' }}

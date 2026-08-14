@@ -172,6 +172,17 @@
       ansible.builtin.include_role:
         name: llama-factory
 
+# ── unsloth fast fine-tuning workspace ────────────────────────────
+- name: Deploy unsloth
+  hosts: all
+  become: yes
+  tags: [unsloth, ml]
+
+  tasks:
+    - name: Include unsloth role
+      ansible.builtin.include_role:
+        name: unsloth
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):
