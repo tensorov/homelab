@@ -1,0 +1,8 @@
+---
+# ollama: LLM inference server (reconciles live open-webui stack)
+
+ollama_enable: false
+ollama_hostname: "ollama.{{ domain }}"
+ollama_data_path: /opt/services/ollama
+ollama_container_image: ollama/ollama:latest
+ollama_network: traefik

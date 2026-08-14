@@ -128,6 +128,17 @@
       ansible.builtin.include_role:
         name: mlflow
 
+# ── ollama LLM inference ─────────────────────────────────────────
+- name: Deploy Ollama
+  hosts: all
+  become: yes
+  tags: [ollama, ml]
+
+  tasks:
+    - name: Include Ollama role
+      ansible.builtin.include_role:
+        name: ollama
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):

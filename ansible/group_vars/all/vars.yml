@@ -42,6 +42,7 @@ ntfy_domain: "ntfy.{{ domain }}"
 uptime_kuma_domain: "status.{{ domain }}"
 garage_domain: "garage.{{ domain }}"
 mlflow_domain: "mlflow.{{ domain }}"
+ollama_domain: "ollama.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
 service_list:

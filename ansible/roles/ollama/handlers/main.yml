@@ -1,0 +1,5 @@
+---
+- name: restart ollama
+  community.docker.docker_compose_v2:
+    project_src: "{{ ollama_data_path }}"
+    state: restarted

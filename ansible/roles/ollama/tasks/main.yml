@@ -1,0 +1,22 @@
+---
+# ollama: LLM inference server (reconciles live open-webui stack)
+
+- name: Create Ollama data directory
+  file:
+    path: "{{ ollama_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy Ollama docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ ollama_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart ollama
+  when: ollama_enable | default(false)
+
+- name: Start Ollama stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ ollama_data_path }}"
+    state: present
+  when: ollama_enable | default(false)

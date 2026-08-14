@@ -124,6 +124,16 @@
       changed_when: false
       register: health_mlflow
 
+    - name: Check Ollama
+      uri:
+        url: "http://127.0.0.1:11434/api/tags"
+        method: GET
+        status_code: 200
+        validate_certs: no
+      failed_when: false
+      changed_when: false
+      register: health_ollama
+
     - name: Check Semaphore
       uri:
         url: "http://127.0.0.1:3000/api/ping"
@@ -179,6 +189,7 @@
           Grafana:     {{ 'OK' if not health_grafana.failed else 'FAIL' }}
           Garage:      {{ 'OK' if not health_garage.failed else 'FAIL' }}
           MLflow:      {{ 'OK' if not health_mlflow.failed else 'FAIL' }}
+          Ollama:      {{ 'OK' if not health_ollama.failed else 'FAIL' }}
           Semaphore:   {{ 'OK' if not health_semaphore.failed else 'FAIL' }}
           Registry:    {{ 'OK' if not health_registry.failed else 'FAIL' }}
           Ntfy:        {{ 'OK' if not health_ntfy.failed else 'FAIL' }}
