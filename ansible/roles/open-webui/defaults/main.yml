@@ -1,0 +1,9 @@
+---
+# open-webui: chat UI for ollama (reconciles live open-webui stack)
+
+openwebui_enable: false
+openwebui_domain: "openwebui.{{ domain }}"
+openwebui_data_path: /opt/services/open-webui
+openwebui_container_image: ghcr.io/open-webui/open-webui:main
+openwebui_port: 8080
+openwebui_network: traefik

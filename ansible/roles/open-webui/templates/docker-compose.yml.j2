@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+
+services:
+  open-webui:
+    image: {{ openwebui_container_image }}
+    container_name: open-webui
+    restart: unless-stopped
+    environment:
+      ALL_PROXY: socks5://host.docker.internal:3128
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; exit(0) if urllib.request.urlopen('http://127.0.0.1:{{ openwebui_port }}/health', timeout=10).status == 200 else exit(1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - open-webui-data:/app/backend/data
+    ports:
+      - "127.0.0.1:{{ openwebui_port }}:{{ openwebui_port }}"
+    networks:
+      - traefik
+    depends_on:
+      - ollama
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.openwebui.rule=Host(`chat.zeitoven.ru`)"
+      - "traefik.http.routers.openwebui.entrypoints=web-secure"
+      - "traefik.http.routers.openwebui.tls=true"
+      - "traefik.http.routers.openwebui.tls.certresolver=default"
+      - "traefik.http.services.openwebui.loadbalancer.server.port={{ openwebui_port }}"
+
+volumes:
+  open-webui-data:
+
+networks:
+  traefik:
+    external: true

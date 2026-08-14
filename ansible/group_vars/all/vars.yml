@@ -43,6 +43,7 @@ uptime_kuma_domain: "status.{{ domain }}"
 garage_domain: "garage.{{ domain }}"
 mlflow_domain: "mlflow.{{ domain }}"
 ollama_domain: "ollama.{{ domain }}"
+openwebui_domain: "openwebui.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
 service_list:

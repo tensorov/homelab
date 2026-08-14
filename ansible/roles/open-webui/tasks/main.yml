@@ -1,0 +1,22 @@
+---
+# open-webui: chat UI for ollama (reconciles live open-webui stack)
+
+- name: Create open-webui data directory
+  file:
+    path: "{{ openwebui_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy open-webui docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ openwebui_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart open-webui
+  when: openwebui_enable | default(false)
+
+- name: Start open-webui stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ openwebui_data_path }}"
+    state: present
+  when: openwebui_enable | default(false)

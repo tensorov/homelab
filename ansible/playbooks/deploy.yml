@@ -139,6 +139,17 @@
       ansible.builtin.include_role:
         name: ollama
 
+# ── open-webui chat UI ───────────────────────────────────────────
+- name: Deploy open-webui
+  hosts: all
+  become: yes
+  tags: [open-webui, ml]
+
+  tasks:
+    - name: Include open-webui role
+      ansible.builtin.include_role:
+        name: open-webui
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):
