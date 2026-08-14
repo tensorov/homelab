@@ -44,6 +44,7 @@
     - copytrading.yml
     - distill-api-redirect.yml
     - distill-app.yml
+    - garage.yml
     - guacamole.yml
     - multica-authentik-callback.yml
     - onlybridge.yml

@@ -104,15 +104,15 @@
       changed_when: false
       register: health_grafana
 
-    - name: Check MinIO
+    - name: Check Garage
       uri:
-        url: "http://127.0.0.1:9001/minio/health/live"
+        url: "http://127.0.0.1:3903/health"
         method: GET
         status_code: 200
         validate_certs: no
       failed_when: false
       changed_when: false
-      register: health_minio
+      register: health_garage
 
     - name: Check Semaphore
       uri:
@@ -167,7 +167,7 @@
           Jupyter:   {{ 'OK' if not health_jupyter.failed else 'FAIL' }}
           Prometheus:  {{ 'OK' if not health_prometheus.failed else 'FAIL' }}
           Grafana:     {{ 'OK' if not health_grafana.failed else 'FAIL' }}
-          MinIO:       {{ 'OK' if not health_minio.failed else 'FAIL' }}
+          Garage:      {{ 'OK' if not health_garage.failed else 'FAIL' }}
           Semaphore:   {{ 'OK' if not health_semaphore.failed else 'FAIL' }}
           Registry:    {{ 'OK' if not health_registry.failed else 'FAIL' }}
           Ntfy:        {{ 'OK' if not health_ntfy.failed else 'FAIL' }}

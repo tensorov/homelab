@@ -1,0 +1,36 @@
+# {{ ansible_managed }}
+
+services:
+  garage:
+    image: {{ garage_container_image }}
+    container_name: garage
+    restart: unless-stopped
+    command: server --single-node --default-bucket
+    environment:
+      GARAGE_RPC_SECRET: "{{ vault_garage_rpc_secret }}"
+      GARAGE_ADMIN_TOKEN: "{{ vault_garage_admin_token }}"
+      GARAGE_METRICS_TOKEN: "{{ vault_garage_metrics_token }}"
+      GARAGE_DEFAULT_ACCESS_KEY: "{{ vault_garage_default_access_key }}"
+      GARAGE_DEFAULT_SECRET_KEY: "{{ vault_garage_default_secret_key }}"
+      GARAGE_DEFAULT_BUCKET: "{{ garage_default_bucket }}"
+    volumes:
+      - "{{ garage_config_path }}/garage.toml:/etc/garage.toml:ro"
+      - "{{ garage_data_path }}:/var/lib/garage/data"
+      - "{{ garage_meta_path }}:/var/lib/garage/meta"
+    ports:
+      - "127.0.0.1:{{ garage_s3_api_port }}:{{ garage_s3_api_port }}"
+      - "127.0.0.1:{{ garage_s3_web_port }}:{{ garage_s3_web_port }}"
+      - "127.0.0.1:{{ garage_admin_port }}:{{ garage_admin_port }}"
+    networks:
+      - traefik
+    healthcheck:
+      # Image ships only the /garage binary (no curl/wget/shell);
+      # `garage status` contacts the local node via RPC, exit 0 when up.
+      test: ["CMD", "/garage", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  traefik:
+    external: true

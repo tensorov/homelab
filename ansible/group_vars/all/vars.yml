@@ -40,7 +40,7 @@ semaphore_domain: "semaphore.{{ domain }}"
 registry_domain: "registry.{{ domain }}"
 ntfy_domain: "ntfy.{{ domain }}"
 uptime_kuma_domain: "status.{{ domain }}"
-minio_domain: "minio.{{ domain }}"
+garage_domain: "garage.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
 service_list:

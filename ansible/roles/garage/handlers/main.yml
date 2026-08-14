@@ -1,5 +1,5 @@
 ---
-- name: restart minio
+- name: restart garage
   community.docker.docker_compose_v2:
-    project_src: /opt/services/minio
+    project_src: /opt/services/garage
     state: restarted

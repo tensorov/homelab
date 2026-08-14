@@ -106,16 +106,16 @@
       ansible.builtin.include_role:
         name: uptime_kuma
 
-# ── MinIO S3-compatible object storage ─────────────────────────
-- name: Deploy MinIO
+# ── garage S3-compatible object storage ────────────────────────
+- name: Deploy Garage
   hosts: all
   become: yes
-  tags: [minio, storage]
+  tags: [garage, storage]
 
   tasks:
-    - name: Include MinIO role
+    - name: Include Garage role
       ansible.builtin.include_role:
-        name: minio
+        name: garage
 
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.

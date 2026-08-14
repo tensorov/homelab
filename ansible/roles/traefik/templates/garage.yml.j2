@@ -2,20 +2,20 @@
 
 http:
   routers:
-    minio:
-      rule: "Host(`{{ minio_hostname | default('minio.' + domain) }}`)"
+    garage:
+      rule: "Host(`{{ garage_hostname | default('garage.' + domain) }}`)"
       entryPoints:
         - web-secure
       middlewares:
         - opencode-auth
-      service: minio-svc
+      service: garage-svc
       tls:
         certResolver: default
       priority: 100
 
   services:
-    minio-svc:
+    garage-svc:
       loadBalancer:
         servers:
-          - url: "http://127.0.0.1:9001"
+          - url: "http://127.0.0.1:3902"
         passHostHeader: true

@@ -32,10 +32,11 @@ uptime_kuma_hostname: "status.{{ domain }}"
 uptime_kuma_data_path: /opt/services/uptime-kuma/data
 uptime_kuma_container_http_host_bind_port: "127.0.0.1:3001"
 
-# ── MinIO S3-compatible object storage ────────────────
-# Custom role: minio (ansible/roles/minio)
+# ── Garage S3-compatible object storage ───────────────
+# Custom role: garage (ansible/roles/garage)
 # Uses bare var names (not mash_ prefix) since this is a custom role, not a mash galaxy role
-minio_enable: false
-minio_hostname: "minio.{{ domain }}"
-minio_data_path: /opt/services/minio/data
-minio_config_path: /opt/services/minio/config
+garage_enable: false
+garage_hostname: "garage.{{ domain }}"
+garage_data_path: /opt/services/garage/data
+garage_meta_path: /opt/services/garage/meta
+garage_config_path: /opt/services/garage/config

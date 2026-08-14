@@ -7,9 +7,12 @@
 # Template:
 #   ansible-vault encrypt_string --vault-id vault-password 'your-secret' --name 'vault_mash_minio_root_user'
 
-# ── MinIO ──────────────────────────────────────────────
-# vault_mash_minio_root_user:                            # MinIO root username (default: minioadmin)
-# vault_mash_minio_root_password:                        # MinIO root password (min 8 chars)
+# ── Garage ─────────────────────────────────────────────
+# vault_garage_rpc_secret:                               # Garage RPC secret (openssl rand -base64 32)
+# vault_garage_admin_token:                              # Garage admin API token (openssl rand -base64 32)
+# vault_garage_metrics_token:                            # Garage metrics token (openssl rand -base64 32)
+# vault_garage_default_access_key:                       # Default bucket access key
+# vault_garage_default_secret_key:                       # Default bucket secret key
 
 # ── Semaphore ──────────────────────────────────────────
 # vault_mash_semaphore_admin_user:                       # Semaphore admin login

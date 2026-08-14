@@ -1,0 +1,15 @@
+---
+# garage: S3-compatible object storage
+
+garage_enable: false
+garage_hostname: "garage.{{ domain }}"
+garage_data_path: /opt/services/garage/data
+garage_meta_path: /opt/services/garage/meta
+garage_config_path: /opt/services/garage/config
+garage_container_image: docker.io/dxflrs/garage:v2.3.0
+garage_s3_api_port: 3900
+garage_rpc_port: 3901
+garage_s3_web_port: 3902
+garage_admin_port: 3903
+garage_default_bucket: "default"
+garage_network: traefik

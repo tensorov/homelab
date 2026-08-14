@@ -1,0 +1,42 @@
+---
+# garage: S3-compatible object storage
+
+- name: Create Garage data directory
+  file:
+    path: "{{ garage_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Create Garage metadata directory
+  file:
+    path: "{{ garage_meta_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Create Garage config directory
+  file:
+    path: "{{ garage_config_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy Garage garage.toml
+  template:
+    src: garage.toml.j2
+    dest: "{{ garage_config_path }}/garage.toml"
+    mode: '0644'
+  notify: restart garage
+  when: garage_enable | default(false)
+
+- name: Deploy Garage docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/services/garage/docker-compose.yml
+    mode: '0644'
+  notify: restart garage
+  when: garage_enable | default(false)
+
+- name: Start Garage stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/services/garage
+    state: present
+  when: garage_enable | default(false)
