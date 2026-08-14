@@ -42,7 +42,7 @@
 |  +----------------------------------------------------+  |
 |  | LAYER 3: Applications                               |  |
 |  |  GitLab (CE + Postgres + Redis + Runner)           |  |
-|  |  Matrix  (Synapse + Element + Sliding Sync + Bridges)|  |
+|  |  Matrix (planned, unexecuted)                    |  |
 |  |  Supabase (Postgres + Auth + Storage + Realtime)   |  |
 |  +----------------------------------------------------+  |
 |                         |                                |
@@ -105,9 +105,10 @@ ansible-playbook playbooks/deploy.yml --tags traefik,authentik
 | **traefik** | Reverse proxy + TLS | Routes traffic via dynamic config |
 | **authentik** | SSO / IdP | Server + worker + Postgres + Redis |
 | **gitlab** | Git + CI/CD | CE + Postgres + Redis + Runner |
-| **matrix** | Messaging | Synapse + Element + Sliding Sync + bridges |
+| **matrix** | Messaging (Planned) | Synapse + Element + Sliding Sync + bridges — approved plan, unexecuted |
 | **supabase** | Backend-as-a-Service | Postgres + Auth + Storage + Realtime |
 | **services** | Auxiliary | SearXNG, MiroTalk, Jupyter, SMTP, opencode-webhook, opencode-web |
+| **monitoring** | Observability | Prometheus + Grafana + Loki + node_exporter |
 
 ## Tags
 
@@ -119,7 +120,7 @@ ansible-playbook playbooks/deploy.yml --tags <tag>
 |-----|-----------------|
 | `base` | Traefik + Authentik |
 | `devops` | GitLab (CE + Postgres + Redis + Runner) |
-| `communication` | Matrix (Synapse + Element + bridges) |
+| `communication` | Matrix (Planned — approved plan, unexecuted) |
 | `database` | Supabase (Postgres + Auth + Storage + Realtime) |
 | `services` | SearXNG, MiroTalk, SMTP, Jupyter, opencode-webhook, opencode-web |
 
@@ -253,10 +254,10 @@ ansible/
     staging/                               # Staging overrides
   roles/
     common/                                # Packages, Docker, UFW, sysctl
-    traefik/                               # Reverse proxy, 17+ dynamic config templates
+    traefik/                               # Reverse proxy, 22 dynamic config templates
     authentik/                             # Identity provider (SSO)
     gitlab/                                # Git + CI/CD
-    matrix/                                # Synapse + Element + bridges
+    matrix/                                # Synapse + Element + bridges (Planned — unexecuted)
     supabase/                              # Postgres + Auth + Storage + Realtime
     services/                              # SearXNG, MiroTalk, Jupyter, SMTP, etc.
   playbooks/

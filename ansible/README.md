@@ -83,7 +83,7 @@ ansible/
 │
 ├── roles/
 │   ├── common/                          # base: packages, Docker, UFW, sysctl
-│   ├── traefik/                         # reverse proxy v3 + 17 dynamic configs
+│   ├── traefik/                         # reverse proxy v3 + 22 dynamic configs
 │   │   └── templates/                   # Jinja2 templates per service
 │   ├── authentik/                       # identity provider (server + worker + Postgres + Redis)
 │   ├── gitlab/                          # GitLab CE + runner + Postgres + Redis
