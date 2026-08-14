@@ -117,6 +117,17 @@
       ansible.builtin.include_role:
         name: garage
 
+# ── mlflow ML experiment tracking ────────────────────────────────
+- name: Deploy MLflow
+  hosts: all
+  become: yes
+  tags: [mlflow, ml]
+
+  tasks:
+    - name: Include MLflow role
+      ansible.builtin.include_role:
+        name: mlflow
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):

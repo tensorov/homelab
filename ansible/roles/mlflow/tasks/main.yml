@@ -1,0 +1,22 @@
+---
+# mlflow: MLflow tracking server (sqlite backend, garage S3 artifacts)
+
+- name: Create MLflow data directory
+  file:
+    path: "{{ mlflow_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy MLflow docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ mlflow_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart mlflow
+  when: mlflow_enable | default(false)
+
+- name: Start MLflow stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ mlflow_data_path }}"
+    state: present
+  when: mlflow_enable | default(false)

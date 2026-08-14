@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+
+services:
+  mlflow:
+    image: {{ mlflow_container_image }}
+    container_name: mlflow
+    restart: unless-stopped
+    command: mlflow server --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root s3://mlflow/ --host 0.0.0.0 --port {{ mlflow_port }}
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: "http://garage:3900"
+      AWS_ACCESS_KEY_ID: "{{ vault_mlflow_access_key_id }}"
+      AWS_SECRET_ACCESS_KEY: "{{ vault_mlflow_secret_access_key }}"
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "127.0.0.1:{{ mlflow_port }}:{{ mlflow_port }}"
+    networks:
+      - traefik
+    healthcheck:
+      # Official image = python:3.11-slim + pip mlflow (no curl/wget);
+      # use python urllib against the tracking server /health endpoint.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:{{ mlflow_port }}/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mlflow-data:
+
+networks:
+  traefik:
+    external: true

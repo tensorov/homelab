@@ -14,6 +14,10 @@
 # vault_garage_default_access_key:                       # Default bucket access key
 # vault_garage_default_secret_key:                       # Default bucket secret key
 
+# ── MLflow ─────────────────────────────────────────────
+# vault_mlflow_access_key_id:                            # Garage S3 access key for mlflow bucket
+# vault_mlflow_secret_access_key:                        # Garage S3 secret key for mlflow bucket
+
 # ── Semaphore ──────────────────────────────────────────
 # vault_mash_semaphore_admin_user:                       # Semaphore admin login
 # vault_mash_semaphore_admin_password:                   # Semaphore admin password

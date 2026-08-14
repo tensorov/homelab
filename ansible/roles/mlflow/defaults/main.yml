@@ -1,0 +1,9 @@
+---
+# mlflow: MLflow tracking server (sqlite backend, garage S3 artifacts)
+
+mlflow_enable: false
+mlflow_hostname: "mlflow.{{ domain }}"
+mlflow_data_path: /opt/services/mlflow
+mlflow_container_image: ghcr.io/mlflow/mlflow:3.15.1
+mlflow_port: 5000
+mlflow_network: traefik
