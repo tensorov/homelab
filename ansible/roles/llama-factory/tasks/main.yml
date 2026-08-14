@@ -1,0 +1,31 @@
+---
+# llama-factory: unified fine-tuning interface (LoRA/QLoRA, web UI)
+
+- name: Create llama-factory data directory
+  file:
+    path: "{{ llamafactory_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Create llama-factory models directory
+  file:
+    path: "{{ llamafactory_models_dir }}"
+    state: directory
+    mode: '0755'
+  when:
+    - llamafactory_enable | default(false)
+    - llamafactory_models_dir | default('') | length > 0
+
+- name: Deploy llama-factory docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ llamafactory_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart llama-factory
+  when: llamafactory_enable | default(false)
+
+- name: Start llama-factory stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ llamafactory_data_path }}"
+    state: present
+  when: llamafactory_enable | default(false)

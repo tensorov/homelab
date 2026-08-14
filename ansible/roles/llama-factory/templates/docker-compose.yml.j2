@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+
+services:
+  llama-factory:
+    image: {{ llamafactory_container_image }}:{{ llamafactory_container_tag }}
+    container_name: llama-factory
+    restart: unless-stopped
+{% if llamafactory_models_dir | default('') | length > 0 %}
+    volumes:
+      - llama-factory-data:/app/data
+      - "{{ llamafactory_models_dir }}:/models:ro"
+{% else %}
+    volumes:
+      - llama-factory-data:/app/data
+{% endif %}
+    ports:
+      - "127.0.0.1:7860:7860"
+    networks:
+      - traefik
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:7860"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+{% if llamafactory_expose | default(false) %}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.llama-factory.rule=Host(`{{ llamafactory_hostname }}`)"
+      - "traefik.http.routers.llama-factory.entrypoints=web-secure"
+      - "traefik.http.routers.llama-factory.tls.certresolver=letsencrypt"
+      - "traefik.http.services.llama-factory.loadbalancer.server.port=7860"
+{% endif %}
+
+volumes:
+  llama-factory-data:
+
+networks:
+  traefik:
+    external: true

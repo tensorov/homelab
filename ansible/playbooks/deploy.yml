@@ -161,6 +161,17 @@
       ansible.builtin.include_role:
         name: litellm
 
+# ── llama-factory fine-tuning UI ─────────────────────────────────
+- name: Deploy llama-factory
+  hosts: all
+  become: yes
+  tags: [llama-factory, ml]
+
+  tasks:
+    - name: Include llama-factory role
+      ansible.builtin.include_role:
+        name: llama-factory
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):

@@ -1,0 +1,14 @@
+---
+# llama-factory: unified fine-tuning interface (LoRA/QLoRA, web UI)
+
+llamafactory_enable: false
+llamafactory_data_path: /opt/services/llama-factory
+llamafactory_container_image: ghcr.io/hiyouga/llama-factory
+llamafactory_container_tag: latest
+llamafactory_network: traefik
+# No public exposure by default: expose only when explicitly opted in.
+llamafactory_expose: false
+llamafactory_hostname: "llama-factory.{{ domain }}"
+# Optional host directory mounted read-only for model weights (created if
+# defined). The role NEVER downloads weights itself.
+llamafactory_models_dir: ""
