@@ -1,0 +1,11 @@
+---
+# meilisearch: fast typo-tolerant search engine
+
+meilisearch_enable: false
+meilisearch_hostname: "search.{{ domain }}"
+meilisearch_data_path: /opt/services/meilisearch
+meilisearch_container_image: getmeili/meilisearch:v1.12
+meilisearch_port: 7700
+meilisearch_network: traefik
+# No public exposure by default: expose only when explicitly opted in.
+meilisearch_expose: false

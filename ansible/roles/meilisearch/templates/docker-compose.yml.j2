@@ -1,0 +1,36 @@
+# {{ ansible_managed }}
+
+services:
+  meilisearch:
+    image: {{ meilisearch_container_image }}
+    container_name: meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: "{{ vault_meili_master_key }}"
+      MEILI_ENV: production
+    volumes:
+      - meilisearch-data:/meili_data
+    ports:
+      - "127.0.0.1:{{ meilisearch_port }}:{{ meilisearch_port }}"
+    networks:
+      - traefik
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:{{ meilisearch_port }}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+{% if meilisearch_expose | default(false) %}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.meilisearch.rule=Host(`{{ meilisearch_hostname }}`)"
+      - "traefik.http.routers.meilisearch.entrypoints=web-secure"
+      - "traefik.http.routers.meilisearch.tls.certresolver=letsencrypt"
+      - "traefik.http.services.meilisearch.loadbalancer.server.port={{ meilisearch_port }}"
+{% endif %}
+
+volumes:
+  meilisearch-data:
+
+networks:
+  traefik:
+    external: true

@@ -1,0 +1,5 @@
+---
+- name: restart meilisearch
+  community.docker.docker_compose_v2:
+    project_src: "{{ meilisearch_data_path }}"
+    state: restarted

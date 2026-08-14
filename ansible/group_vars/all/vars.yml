@@ -47,6 +47,7 @@ openwebui_domain: "openwebui.{{ domain }}"
 litellm_domain: "litellm.{{ domain }}"
 llamafactory_domain: "llama-factory.{{ domain }}"
 unsloth_domain: "unsloth.{{ domain }}"
+meilisearch_domain: "search.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
 service_list:

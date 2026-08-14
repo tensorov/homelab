@@ -51,6 +51,9 @@
 # vault_pgadmin_email:
 # vault_pgadmin_password:
 #
+# ── Search ─────────────────────────────────────────────
+# vault_meili_master_key:                               # Meilisearch admin key (MEILI_MASTER_KEY)
+#
 # ── Cloudflare DNS ────────────────────────────────────
 # Used by Traefik for DNS-01 ACME challenge (Let's Encrypt / ZeroSSL).
 # Generate an API token at https://dash.cloudflare.com/profile/api-tokens

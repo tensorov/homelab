@@ -1,0 +1,22 @@
+---
+# meilisearch: fast typo-tolerant search engine
+
+- name: Create meilisearch data directory
+  file:
+    path: "{{ meilisearch_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy meilisearch docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ meilisearch_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart meilisearch
+  when: meilisearch_enable | default(false)
+
+- name: Start meilisearch stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ meilisearch_data_path }}"
+    state: present
+  when: meilisearch_enable | default(false)
