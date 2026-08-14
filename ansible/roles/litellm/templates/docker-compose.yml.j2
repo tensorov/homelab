@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+
+services:
+  litellm:
+    image: {{ litellm_container_image }}
+    container_name: litellm
+    restart: unless-stopped
+    command: --config /app/config.yaml --port {{ litellm_port }}
+    environment:
+      LITELLM_MASTER_KEY: "{{ vault_litellm_master_key }}"
+    volumes:
+      - "{{ litellm_data_path }}/config.yaml:/app/config.yaml"
+      - litellm-data:/app/litellm
+    ports:
+      - "127.0.0.1:{{ litellm_port }}:{{ litellm_port }}"
+    networks:
+      - traefik
+    healthcheck:
+      # Runtime image = wolfi-base + python3 (no curl); python urllib against /health/live.
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:{{ litellm_port }}/health/live', timeout=10).status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  litellm-data:
+
+networks:
+  traefik:
+    external: true

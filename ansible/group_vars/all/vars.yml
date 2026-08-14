@@ -44,6 +44,7 @@ garage_domain: "garage.{{ domain }}"
 mlflow_domain: "mlflow.{{ domain }}"
 ollama_domain: "ollama.{{ domain }}"
 openwebui_domain: "openwebui.{{ domain }}"
+litellm_domain: "litellm.{{ domain }}"
 
 # ── Service directories ───────────────────────────────
 service_list:

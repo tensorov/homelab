@@ -1,0 +1,5 @@
+---
+- name: restart litellm
+  community.docker.docker_compose_v2:
+    project_src: "{{ litellm_data_path }}"
+    state: restarted

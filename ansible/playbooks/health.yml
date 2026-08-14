@@ -144,6 +144,16 @@
       changed_when: false
       register: health_openwebui
 
+    - name: Check litellm
+      uri:
+        url: "http://127.0.0.1:4000/health/live"
+        method: GET
+        status_code: 200
+        validate_certs: no
+      failed_when: false
+      changed_when: false
+      register: health_litellm
+
     - name: Check Semaphore
       uri:
         url: "http://127.0.0.1:3000/api/ping"
@@ -201,6 +211,7 @@
           MLflow:      {{ 'OK' if not health_mlflow.failed else 'FAIL' }}
           Ollama:      {{ 'OK' if not health_ollama.failed else 'FAIL' }}
           open-webui: {{ 'OK' if not health_openwebui.failed else 'FAIL' }}
+          litellm:     {{ 'OK' if not health_litellm.failed else 'FAIL' }}
           Semaphore:   {{ 'OK' if not health_semaphore.failed else 'FAIL' }}
           Registry:    {{ 'OK' if not health_registry.failed else 'FAIL' }}
           Ntfy:        {{ 'OK' if not health_ntfy.failed else 'FAIL' }}

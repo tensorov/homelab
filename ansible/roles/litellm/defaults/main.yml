@@ -1,0 +1,17 @@
+---
+# litellm: LLM proxy gateway (ollama-only models)
+
+litellm_enable: false
+litellm_hostname: "litellm.{{ domain }}"
+litellm_data_path: /opt/services/litellm
+litellm_container_image: ghcr.io/berriai/litellm:main-stable
+litellm_port: 4000
+litellm_network: traefik
+litellm_ollama_base_url: "http://ollama:11434"
+litellm_models:
+  - model_name: nomic-embed-text
+    litellm_params:
+      model: ollama/nomic-embed-text
+  - model_name: llama3
+    litellm_params:
+      model: ollama/llama3

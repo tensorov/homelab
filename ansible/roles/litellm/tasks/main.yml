@@ -1,0 +1,30 @@
+---
+# litellm: LLM proxy gateway (ollama-only models)
+
+- name: Create litellm data directory
+  file:
+    path: "{{ litellm_data_path }}"
+    state: directory
+    mode: '0755'
+
+- name: Deploy litellm docker-compose.yml
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ litellm_data_path }}/docker-compose.yml"
+    mode: '0644'
+  notify: restart litellm
+  when: litellm_enable | default(false)
+
+- name: Deploy litellm config.yaml
+  template:
+    src: config.yaml.j2
+    dest: "{{ litellm_data_path }}/config.yaml"
+    mode: '0644'
+  notify: restart litellm
+  when: litellm_enable | default(false)
+
+- name: Start litellm stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ litellm_data_path }}"
+    state: present
+  when: litellm_enable | default(false)

@@ -150,6 +150,17 @@
       ansible.builtin.include_role:
         name: open-webui
 
+# ── litellm LLM proxy gateway ────────────────────────────────────
+- name: Deploy litellm
+  hosts: all
+  become: yes
+  tags: [litellm, ml]
+
+  tasks:
+    - name: Include litellm role
+      ansible.builtin.include_role:
+        name: litellm
+
 # ── Vendor addon: reverse SSH tunnels ─────────────────────────────
 # Uncomment the block below if you use the ssh-rtg vendor submodule.
 # Then add tunnel hosts to your inventory (see vendor/tunnels sample):

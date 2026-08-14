@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# litellm proxy config — self-hosted ollama models only (no paid providers).
+
+model_list:
+{% for m in litellm_models %}
+  - model_name: {{ m.model_name }}
+    litellm_params:
+      model: {{ m.litellm_params.model }}
+      api_base: {{ litellm_ollama_base_url }}
+{% endfor %}
+
+litellm_settings:
+  drop_params: true
