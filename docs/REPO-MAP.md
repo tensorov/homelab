@@ -129,17 +129,23 @@ This is the pattern every new service must follow — including Phase B services
 
 ## 8. Findings (P0–P3)
 
-### P0 — PLAINTEXT staging vault is git-tracked (security)
+### P0 — PLAINTEXT staging vault was git-tracked (security)
 
-- **Evidence**: `ansible/inventories/staging/group_vars/all/vault.yml` (3366 B) contains
+- **Evidence**: `ansible/inventories/staging/group_vars/all/vault.yml` (3366 B) contained
   **unencrypted** values — every secret is a commented placeholder:
-  `# ...: "CHANGE_ME"`. It is tracked in git (`git ls-files` confirms), added in commit
+  `# ...: "CHANGE_ME"`. It was tracked in git (`git ls-files` confirms), added in commit
   `8a6d9bb`.
 - **Risk**: plaintext secrets in history; `.gitignore` (`ansible/group_vars/all/vault.yml`
   + `ansible/.gitignore`) covers only the *production* path, NOT the staging path.
   Anyone with repo access reads all secrets.
 - **Impact**: HIGH (secret exposure). Rotation is flagged in the plan — **NOT executed here**.
-- **Fix path**: encrypt staging vault + add to `.gitignore` + purge from history (or rotate).
+- **Fix status**: ✅ **RESOLVED (2026-08-14, commit `fix: encrypt staging vault.yml`)** —
+  file encrypted in place with the existing shared `ansible/vault-password`
+  (AES256, `$ANSIBLE_VAULT;1.1`), values byte-identical (decrypt-compare SHA256 match
+  `4f72d95f…`), `vault_password_file = vault-password` added to `ansible/ansible.cfg`.
+  Plaintext history exposure remains (commit `8a6d9bb` + any before it) — see the
+  **security note (§12)**: credentials were staging-only `CHANGE_ME` placeholders, so
+  rotation is a flagged follow-up, not an emergency.
 
 ### P1 — devture vendor dirs are gitlinks, not submodules (broken checkout)
 
@@ -239,8 +245,11 @@ Each must follow the service-role pattern (section 7) and the MinIO template as 
 
 ## 12. Security note (exposure recap)
 
-1. **P0**: staging plaintext vault tracked in git history — rotate all secrets listed in
-   it, encrypt the file, and add the path to `.gitignore`. **Not executed in this plan**.
+1. **P0**: staging plaintext vault was tracked in git history (commit `8a6d9bb`) — **now
+   encrypted in place** (2026-08-14) with the shared `ansible/vault-password`; values
+   unchanged. The plaintext remains in git *history*; contents were staging-only
+   `CHANGE_ME` placeholders, so rotation is a flagged follow-up, not an emergency.
+   `vault_password_file = vault-password` is now set in `ansible/ansible.cfg`.
 2. **vault password wiring**: `ansible/decrypt_vault_password.sh` exists but is NOT
    configured in `ansible.cfg` (`vault_password_file` absent) — vault usage requires manual
    `--vault-password-file` or `ANSIBLE_VAULT_PASSWORD` env.
