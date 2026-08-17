@@ -16,3 +16,6 @@
 [submodule "ansible/vendor/devture/com.devture.ansible.role.systemd_service_manager"]
 	path = ansible/vendor/devture/com.devture.ansible.role.systemd_service_manager
 	url = https://github.com/devture/com.devture.ansible.role.systemd_service_manager.git
+[submodule "ansible/vendor/matrix-docker-ansible-deploy"]
+	path = ansible/vendor/matrix-docker-ansible-deploy
+	url = https://github.com/spantaleev/matrix-docker-ansible-deploy.git
