@@ -142,6 +142,28 @@
       when: authentik_enable | default(true)
       tags: [config-authentik]
 
+    # ── Matrix (mda postgres; local dump only) ───────
+    # matrix-postgres runs the official postgres image (pg_dump in PATH);
+    # user/db = matrix/matrix per vendor group_vars/matrix_servers (:4239/:4240).
+    - name: Matrix database backup
+      when: matrix_deploy_enabled | default(false) | bool
+      block:
+        - name: Dump Matrix DB
+          community.docker.docker_container_exec:
+            container: matrix-postgres
+            command: pg_dump -U matrix --clean --if-exists -d matrix -f /tmp/matrix-dump.sql
+          ignore_errors: yes
+          register: matrix_dump
+          tags: [db-matrix]
+
+        # docker cp has no Ansible module
+        - name: Copy Matrix dump
+          command:
+            cmd: docker cp matrix-postgres:/tmp/matrix-dump.sql "{{ backup_dir }}/matrix-{{ ts }}.sql"
+          changed_when: true
+          when: matrix_dump is succeeded
+          tags: [db-matrix]
+
     # ── Rotate old backups ──────────────────────────
     - name: Remove backups older than retention days
       find:
