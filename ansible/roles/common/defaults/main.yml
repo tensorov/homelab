@@ -42,3 +42,7 @@ common_hardening_ufw_rules:
   - rule: allow
     from_ip: 192.168.0.0/16
     comment: "Allow all from private LAN 192.168.0.0/16"
+
+# CIS-style hardening layer (devsec.hardening.os_hardening). Separate knob from
+# the lean baseline above; repo documents desired state, flipped at explicit deploy.
+cis_hardening_enable: false

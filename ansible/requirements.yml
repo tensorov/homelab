@@ -4,3 +4,4 @@ collections:
   - community.crypto
   - community.docker
   - community.general
+  - devsec.hardening

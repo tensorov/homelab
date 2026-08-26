@@ -69,3 +69,11 @@
 - name: Hardening baseline
   ansible.builtin.include_tasks: hardening.yml
   when: common_hardening_enable | default(false) | bool
+
+# CIS-style deep hardening via the devsec.hardening collection. Distinct from
+# the lean UFW/sysctl baseline above; inert unless explicitly armed at deploy
+# time with -e cis_hardening_enable=true.
+- name: CIS hardening layer (devsec.hardening)
+  ansible.builtin.include_role:
+    name: devsec.hardening.os_hardening
+  when: cis_hardening_enable | default(false) | bool
