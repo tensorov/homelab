@@ -1,6 +1,9 @@
 ---
 # ansible-lint configuration
 offline: true
+# Enforce at least the 'shared' profile in CI. Probe 2026-08-26: repo passes
+# with zero findings (production also passes today — headroom, not pinned).
+profile: shared
 skip_list:
   - fqcn-builtins       # allow ansible.builtin. prefix
   - fqcn[action-core]   # bare module names are acceptable
