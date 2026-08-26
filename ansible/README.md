@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tensorov/home-datacenter/actions/workflows/lint.yml/badge.svg)](https://github.com/tensorov/home-datacenter/actions/workflows/lint.yml)
 [![license](https://img.shields.io/github/license/tensorov/home-datacenter)](LICENSE)
-[![ansible-core](https://img.shields.io/badge/ansible--core-%3E%3D2.18%2C%3C2.19-blue)](https://github.com/ansible/ansible)
+[![ansible-core](https://img.shields.io/badge/ansible--core-%3E%3D2.18.19%2C%3C2.19-blue)](https://github.com/ansible/ansible)
 [![python](https://img.shields.io/badge/python-%3E%3D3.12-blue)](https://www.python.org/)
 
 Infrastructure-as-Code for a single-node homelab datacenter.
@@ -19,7 +19,7 @@ a high-level overview.
 | Tool | Version | Purpose |
 |------|---------|---------|
 | Python | 3.12+ | Runtime for Ansible |
-| ansible-core | >=2.18,<2.19 | Playbook engine |
+| ansible-core | >=2.18.19,<2.19 | Playbook engine |
 | ansible-lint | latest | Best-practice linting |
 | yamllint | latest | YAML style enforcement |
 | pre-commit | latest | Git hook runner |
@@ -28,7 +28,7 @@ a high-level overview.
 Install everything in one pass:
 
 ```bash
-pip install 'ansible-core>=2.18,<2.19' ansible-lint yamllint pre-commit
+pip install 'ansible-core>=2.18.19,<2.19' ansible-lint yamllint pre-commit
 ansible-galaxy collection install -r requirements.yml
 ```
 

@@ -29,11 +29,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          # Cache key = this workflow, so editing the pinned install line busts the cache.
+          cache: pip
+          cache-dependency-path: .github/workflows/lint.yml
 
       - name: Install tools
         run: |
           pip install --upgrade pip
-          pip install 'ansible-core>=2.13,<2.19' ansible-lint yamllint pre-commit
+          pip install 'ansible-core>=2.18.19,<2.19' ansible-lint yamllint pre-commit
           ansible-galaxy collection install community.docker community.general community.crypto ansible.posix
 
       - name: yamllint
