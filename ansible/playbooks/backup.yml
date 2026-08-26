@@ -130,6 +130,8 @@
           - /opt/services/traefik/letsencrypt/
         dest: "{{ backup_dir }}/traefik-config-{{ ts }}.tar.gz"
         format: gz
+        # explicit archive permissions (ansible-lint: risky-file-permissions)
+        mode: '0644'
       when: traefik_enable | default(true)
       tags: [config-traefik]
 
@@ -139,6 +141,8 @@
         path: /opt/services/authentik/media/
         dest: "{{ backup_dir }}/authentik-media-{{ ts }}.tar.gz"
         format: gz
+        # explicit archive permissions (ansible-lint: risky-file-permissions)
+        mode: '0644'
       when: authentik_enable | default(true)
       tags: [config-authentik]
 
