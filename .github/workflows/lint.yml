@@ -49,13 +49,35 @@ jobs:
             ansible-playbook --syntax-check "$pb"
           done
 
-      - name: ansible-playbook check mode (dry-run)
+      - name: ansible-playbook check mode (blocking, localhost stub)
         run: |
+          allowlist="${{ github.workspace }}/.github/ci-check-allowlist.txt"
+          if [ ! -f "$allowlist" ]; then
+            echo "::error::missing $allowlist"
+            exit 1
+          fi
+          set -o pipefail
+          failures=0
           for pb in playbooks/*.yml; do
+            base=$(basename "$pb")
             echo "=== $pb ==="
-            # --check is non-blocking: vault-dependent playbooks may fail
-            ansible-playbook --check "$pb" 2>&1 | tail -5 || true
+            # Stub inventory: throwaway localhost, connection=local. Never the
+            # production inventory, never SSH — safe dry-run on the CI runner.
+            out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local 2>&1 | tail -20) && rc=0 || rc=$?
+            echo "$out"
+            if [ "$rc" -eq 0 ]; then
+              echo "PASS: $base"
+            elif grep -qx "$base" "$allowlist"; then
+              echo "ALLOWED FAILURE: $base (documented in .github/ci-check-allowlist.txt)"
+            else
+              echo "FAIL: $base exited $rc and is not allowlisted"
+              failures=$((failures + 1))
+            fi
           done
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::$failures playbook(s) failed check-mode and are not in .github/ci-check-allowlist.txt"
+            exit 1
+          fi
 
       - name: pre-commit (ansible-focused)
         env:
