@@ -1,0 +1,18 @@
+# CODEOWNERS
+# Syntax subset used: directory patterns with trailing slash + GitHub username mentions.
+# Last matching pattern wins. Reviewers are requested automatically on PRs.
+
+# Default owner for everything in this repository.
+* @tensorov
+
+# Vendored content (git submodules + vendored playbooks/roles).
+#
+# SUBMODULE CAVEAT: most paths below are git submodules pointing at upstream
+# repositories. Ownership of their content follows upstream projects; direct
+# edits inside a submodule working tree are NOT accepted and will be lost on
+# the next submodule update. Changes must go through the pinned-submodule
+# update procedure (bump the recorded commit in this repo via a PR), never by
+# editing files under ansible/vendor/** directly.
+ansible/vendor/ @tensorov
+
+# First-party extras live outside vendor/ and follow the default rule above.
