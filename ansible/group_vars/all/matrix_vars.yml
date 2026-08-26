@@ -1,0 +1,137 @@
+---
+# ── Global inertness guard (REPO-LOCAL, not an mda variable) ──
+# matrix_deploy_enabled is consumed by playbooks/matrix.yml and the ops stanzas
+# (health/backup/update integration, added in later tasks of this plan) to make
+# every Matrix operation a no-op unless explicitly flipped on the command line.
+# This repo documents a FUTURE deployment only — nothing may connect to any host
+# until that future deploy happens.
+matrix_deploy_enabled: false
+
+# ── mda global ─────────────────────────────────────────
+# Custom role: matrix-base (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-base)
+matrix_domain: zeitoven.ru
+
+# Reverse proxy: the repo's own Traefik fronts Matrix (it publishes
+# 80/443/8008/8080/8448); TLS certificates come from traefik-certs-dumper,
+# so mda manages neither the reverse proxy nor certificates.
+matrix_playbook_reverse_proxy_type: external
+# NOTE: mda removed its SSL-retrieval toggle at the pinned submodule commit —
+#   matrix_ssl_retrieval_method: none
+# is recorded here as documentation only. roles/custom/matrix_playbook_migration/
+# tasks/validate_config.yml flags matrix_playbook_ssl_retrieval_method as
+# '<removed; see docs/configuring-playbook-ssl-certificates.md for alternatives>'.
+# With `external` proxying mda provisions no certificates at all.
+
+# ── Synapse homeserver ────────────────────────────────
+# Custom role: matrix-synapse (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-synapse)
+# Resolves to ghcr.io/element-hq/synapse:v1.144.0 (registry prefix + org/repo + tag).
+matrix_synapse_enabled: true
+matrix_synapse_version: v1.144.0
+
+# Workers: live stack runs 13 workers beside the main process across the type
+# families generic_worker / synchronization / federation / background (as observed).
+# Entry schema follows the documented matrix_synapse_workers_enabled_list format;
+# ids/ports below use mda's numbering convention as a representative split —
+# mda regenerates worker wiring and the instance map at deploy time.
+matrix_synapse_workers_enabled: true
+matrix_synapse_workers_enabled_list:
+  - { 'id': 'generic-worker-0', 'name': 'matrix-synapse-worker-generic-0', 'type': 'generic_worker', 'app': 'generic_worker', 'port': 18111, 'metrics_port': 19111, 'webserving': true }
+  - { 'id': 'generic-worker-1', 'name': 'matrix-synapse-worker-generic-1', 'type': 'generic_worker', 'app': 'generic_worker', 'port': 18112, 'metrics_port': 19112, 'webserving': true }
+  - { 'id': 'generic-worker-2', 'name': 'matrix-synapse-worker-generic-2', 'type': 'generic_worker', 'app': 'generic_worker', 'port': 18113, 'metrics_port': 19113, 'webserving': true }
+  - { 'id': 'generic-worker-3', 'name': 'matrix-synapse-worker-generic-3', 'type': 'generic_worker', 'app': 'generic_worker', 'port': 18114, 'metrics_port': 19114, 'webserving': true }
+  - { 'id': 'generic-worker-4', 'name': 'matrix-synapse-worker-generic-4', 'type': 'generic_worker', 'app': 'generic_worker', 'port': 18115, 'metrics_port': 19115, 'webserving': true }
+  - { 'id': 'generic-worker-5', 'name': 'matrix-synapse-worker-generic-5', 'type': 'generic_worker', 'app': 'generic_worker', 'port': 18116, 'metrics_port': 19116, 'webserving': true }
+  - { 'id': 'synchronization-0', 'name': 'matrix-synapse-worker-synchronization-0', 'type': 'synchronization', 'app': 'generic_worker', 'port': 18117, 'metrics_port': 19117, 'webserving': true }
+  - { 'id': 'synchronization-1', 'name': 'matrix-synapse-worker-synchronization-1', 'type': 'synchronization', 'app': 'generic_worker', 'port': 18118, 'metrics_port': 19118, 'webserving': true }
+  - { 'id': 'synchronization-2', 'name': 'matrix-synapse-worker-synchronization-2', 'type': 'synchronization', 'app': 'generic_worker', 'port': 18119, 'metrics_port': 19119, 'webserving': true }
+  - { 'id': 'federation-0', 'name': 'matrix-synapse-worker-federation-0', 'type': 'federation', 'app': 'generic_worker', 'port': 18120, 'metrics_port': 19120, 'webserving': true }
+  - { 'id': 'federation-1', 'name': 'matrix-synapse-worker-federation-1', 'type': 'federation', 'app': 'generic_worker', 'port': 18121, 'metrics_port': 19121, 'webserving': true }
+  - { 'id': 'background-0', 'name': 'matrix-synapse-worker-background-0', 'type': 'background', 'app': 'generic_worker', 'port': 18122, 'metrics_port': 19122, 'webserving': false }
+  - { 'id': 'background-1', 'name': 'matrix-synapse-worker-background-1', 'type': 'background', 'app': 'generic_worker', 'port': 18123, 'metrics_port': 19123, 'webserving': false }
+
+# Synapse reverse-proxy companion (nginx): generates server blocks for the
+# external Traefik via bind mounts /matrix/synapse/reverse-proxy-companion/
+# {nginx.conf,conf.d}. Auto-enabled with workers (role default:
+# matrix_synapse_enabled AND matrix_synapse_workers_enabled), so no explicit
+# toggle is set here; it joins the shared Traefik network so Traefik can reach it.
+matrix_synapse_reverse_proxy_companion_container_additional_networks_custom:
+  - traefik
+
+# ── Matrix Authentication Service (MAS) ───────────────
+# Custom role: matrix-authentication-service (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-authentication-service)
+matrix_authentication_service_enabled: true
+matrix_authentication_service_version: 1.8.0
+matrix_authentication_service_container_additional_networks_custom:
+  - traefik
+
+# ── Valkey (cache/pubsub; replaced redis upstream) ────
+# Galaxy role: valkey (vendor/matrix-docker-ansible-deploy/roles/galaxy/valkey)
+# Modern mda uses valkey — the toggle is valkey_enabled (there is no
+# matrix_redis_enabled anymore). Image tag becomes {{ valkey_version }}-alpine.
+valkey_enabled: true
+valkey_version: 9.0.1
+
+# ── Postgres ──────────────────────────────────────────
+# Galaxy role: postgres (vendor/matrix-docker-ansible-deploy/roles/galaxy/postgres)
+# The role auto-selects the image per major version; pinning the v18 build
+# reproduces the live stack (the -alpine suffix is appended automatically).
+postgres_enabled: true
+postgres_container_image_v18_version: "18.1"
+
+# ── Element Web client ────────────────────────────────
+# Custom role: matrix-client-element (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-client-element)
+# NOTE: this role's extra-networks var has NO _custom suffix (unlike most roles).
+matrix_client_element_enabled: true
+matrix_client_element_version: v1.12.7
+matrix_client_element_container_additional_networks:
+  - traefik
+
+# ── Hookshot bridge ───────────────────────────────────
+# Custom role: matrix-bridge-hookshot (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-bridge-hookshot)
+matrix_bridge_hookshot_enabled: true
+matrix_bridge_hookshot_version: 7.2.0
+matrix_bridge_hookshot_container_additional_networks_custom:
+  - traefik
+
+# ── baibot (bot) ──────────────────────────────────────
+# Custom role: matrix-bot-baibot (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-bot-baibot)
+matrix_bot_baibot_enabled: true
+matrix_bot_baibot_version: v1.12.0
+matrix_bot_baibot_container_additional_networks_custom:
+  - traefik
+
+# ── Exim relay (outgoing mail) ────────────────────────
+# Galaxy role: exim_relay (vendor/matrix-docker-ansible-deploy/roles/galaxy/exim_relay)
+# Upstream tags carry an alpine-build suffix (-rN-M); verify the exact suffix
+# against devture/exim-relay tags at deploy time.
+exim_relay_enabled: true
+exim_relay_version: 4.98.1-r0-2
+
+# ── appservice-double-puppet ──────────────────────────
+# Custom role: matrix-appservice-double-puppet (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-appservice-double-puppet)
+# The registration file lives at /matrix/appservice-double-puppet/config/
+# registration.yaml (bind-mounted into Synapse on the live stack); the tokens
+# inside it are vault material handled by matrix_vault.yml.sample in T4.
+matrix_appservice_double_puppet_enabled: true
+
+# ── traefik-certs-dumper ──────────────────────────────
+# Galaxy role: traefik_certs_dumper (vendor/matrix-docker-ansible-deploy/roles/galaxy/traefik_certs_dumper)
+# Dumps LE certs from the repo Traefik for reuse by non-Traefik consumers.
+traefik_certs_dumper_enabled: true
+traefik_certs_dumper_version: v2.10.0
+
+# ── Networks ──────────────────────────────────────────
+# mda creates one private network per component automatically, matching the
+# live stack: matrix-homeserver, matrix-postgres, matrix-valkey,
+# matrix-exim-relay. Front-facing components additionally join the shared
+# external `traefik` network via the *_container_additional_networks* vars in
+# the blocks above.
+#
+# NOTE: the live stack also runs a static-web-server container which has NO
+# mda toggle — it is managed outside mda and intentionally not modeled here.
+#
+# ── Data paths ────────────────────────────────────────
+# All state lives under /matrix/ on the target host (/matrix/synapse/config,
+# /matrix/synapse/storage, /matrix/postgres/data, ...) and is ROOT-OWNED there.
+# This file is repo-only documentation of a FUTURE deployment: nothing runs
+# now, so no access to those paths is needed or performed.
