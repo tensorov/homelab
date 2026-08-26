@@ -35,3 +35,18 @@
         state: restarted
       loop: "{{ stacks }}"
       when: not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
+
+    # ── Matrix (mda stack) ────────────────────────────────
+    # Matrix is NOT docker_compose_v2-managed: matrix-docker-ansible-deploy owns
+    # its own container lifecycle via systemd units and there is no compose
+    # project for it in this repo, so the pull/restart pattern above does not
+    # apply. Updates go through the guarded wrapper playbook instead — inert
+    # unless the operator arms it with -e matrix_deploy_enabled=true:
+    #   ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags install-all
+    - name: Remind how to update Matrix
+      when: matrix_deploy_enabled | default(false) | bool
+      debug:
+        msg: >-
+          Matrix is managed by matrix-docker-ansible-deploy (no docker-compose
+          project here). To update it, run:
+          ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags install-all
