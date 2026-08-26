@@ -22,6 +22,7 @@ exclude_paths:
   - .git/
   - .github/
   - extras/
+  - vendor/
 
 # Only lint our own roles, not galaxy content
 mock_modules: []

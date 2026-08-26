@@ -81,6 +81,11 @@ jobs:
             exit 1
           fi
           echo "vault.yml.sample is safe"
+          if grep -q '^\$ANSIBLE_VAULT' group_vars/all/matrix_vault.yml.sample 2>/dev/null; then
+            echo "matrix_vault.yml.sample contains real encrypted data!"
+            exit 1
+          fi
+          echo "matrix_vault.yml.sample is safe"
 
       - name: Check repos/templates consistency
         working-directory: ${{ github.workspace }}
