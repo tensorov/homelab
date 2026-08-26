@@ -105,7 +105,7 @@ ansible-playbook playbooks/deploy.yml --tags traefik,authentik
 | **traefik** | Reverse proxy + TLS | Routes traffic via dynamic config |
 | **authentik** | SSO / IdP | Server + worker + Postgres + Redis |
 | **gitlab** | Git + CI/CD | CE + Postgres + Redis + Runner |
-| **matrix** | Messaging (Planned) | Synapse + Element + Sliding Sync + bridges — approved plan, unexecuted |
+| **matrix** | Messaging | Synapse + Element + bridges via the matrix-docker-ansible-deploy submodule (vendored, pinned) |
 | **supabase** | Backend-as-a-Service | Postgres + Auth + Storage + Realtime |
 | **services** | Auxiliary | SearXNG, MiroTalk, Jupyter, SMTP, opencode-webhook, opencode-web |
 | **monitoring** | Observability | Prometheus + Grafana + Loki + node_exporter |
@@ -153,6 +153,35 @@ ansible-playbook playbooks/backup.yml --tags remote
 Remote sync requires `restic_repository` and `vault_restic_password` in your vault.
 
 **Retention:** 30 daily snapshots, 12 monthly snapshots. Old snapshots are pruned automatically by restic.
+
+## Matrix (mda) — future deployment
+
+Matrix is provided by the vendored `matrix-docker-ansible-deploy` submodule (pinned in `.gitmodules`). This section documents the exact sequence for a **future deploy only** — nothing executes against any host until that explicit deploy. The wrapper playbook `playbooks/matrix.yml` refuses to run unless armed with `-e matrix_deploy_enabled=true` on the command line.
+
+```bash
+# From the repo root: fetch the pinned submodule
+git submodule update --init --recursive
+
+# Install the Galaxy roles mda requires (from ansible/)
+cd ansible && ansible-galaxy install -r vendor/matrix-docker-ansible-deploy/requirements.yml -p vendor/matrix-docker-ansible-deploy/roles/galaxy/ --force
+
+# Create the vault file from the sample, then fill in fresh secrets at deploy
+# time (never reuse secrets from another deployment)
+cp group_vars/all/matrix_vault.yml.sample group_vars/all/matrix_vault.yml
+
+# Deploy via the guarded wrapper (inert without -e matrix_deploy_enabled=true)
+ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags setup-all
+
+# Later image/component updates go through the same wrapper
+ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags install-all
+```
+
+Once deployed, Matrix is covered by the shared ops playbooks — their Matrix stanzas activate only when `matrix_deploy_enabled=true`:
+
+```bash
+ansible-playbook playbooks/backup.yml
+ansible-playbook playbooks/health.yml
+```
 
 ## Monitoring
 
