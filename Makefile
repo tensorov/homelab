@@ -1,8 +1,9 @@
 ANSIBLE_DIR := ansible
 PLAYBOOKS   := $(ANSIBLE_DIR)/playbooks
 VAULT_ARG   := $(shell [ -f $(ANSIBLE_DIR)/vault-password ] && echo "--vault-password-file $(ANSIBLE_DIR)/vault-password")
+ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
 
-.PHONY: lint deploy backup update health shellcheck pre-commit all
+.PHONY: lint deploy backup update health shellcheck pre-commit all check-mode molecule
 
 all: lint
 
@@ -53,3 +54,38 @@ syntax-check:
 		echo "=== $$pb ==="; \
 		ansible-playbook --syntax-check $$pb; \
 	done
+
+# ── Check mode (mirrors CI 'ansible-playbook check mode' step) ──
+# Same semantics as .github/workflows/lint.yml: stub localhost inventory,
+# pipefail rc capture, allowlist via .github/ci-check-allowlist.txt (the
+# single source of truth — never duplicated here).
+
+check-mode:
+	@if [ ! -f "$(ALLOWLIST)" ]; then \
+		echo "ERROR: missing $(ALLOWLIST)"; exit 1; \
+	fi; \
+	cd $(ANSIBLE_DIR) && set -o pipefail; \
+	failures=0; \
+	for pb in playbooks/*.yml; do \
+		base=$$(basename "$$pb"); \
+		echo "=== $$pb ==="; \
+		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local 2>&1 | tail -20) && rc=0 || rc=$$?; \
+		echo "$$out"; \
+		if [ "$$rc" -eq 0 ]; then \
+			echo "PASS: $$base"; \
+		elif grep -qx "$$base" "$(ALLOWLIST)"; then \
+			echo "ALLOWED FAILURE: $$base (documented in .github/ci-check-allowlist.txt)"; \
+		else \
+			echo "FAIL: $$base exited $$rc and is not allowlisted"; \
+			failures=$$((failures + 1)); \
+		fi; \
+	done; \
+	if [ "$$failures" -gt 0 ]; then \
+		echo "ERROR: $$failures playbook(s) failed check-mode and are not in .github/ci-check-allowlist.txt"; \
+		exit 1; \
+	fi
+
+# ── Molecule (placeholder — real wiring lands in plan task T23) ──
+
+molecule:
+	@echo "molecule not wired yet (plan task T23)"; exit 1
