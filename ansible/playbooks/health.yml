@@ -224,6 +224,52 @@
       changed_when: false
       register: health_uptime_kuma
 
+    # ── Matrix (mda stack) ────────────────────────────────
+    # Inert unless matrix_deploy_enabled is flipped on (group_vars/all/matrix_vars.yml).
+    # Container names follow mda conventions, verified against the vendored
+    # submodule: --name= in each role's systemd template and *_identifier
+    # overrides in vendor/matrix-docker-ansible-deploy/group_vars/matrix_servers.
+    - name: Check Matrix containers
+      when: matrix_deploy_enabled | default(false) | bool
+      block:
+        - name: Check Matrix containers presence
+          community.docker.docker_container_info:
+            name: "{{ item }}"
+          loop:
+            - matrix-synapse
+            - matrix-synapse-worker-generic-0
+            - matrix-synapse-worker-generic-1
+            - matrix-synapse-worker-generic-2
+            - matrix-synapse-worker-generic-3
+            - matrix-synapse-worker-generic-4
+            - matrix-synapse-worker-generic-5
+            - matrix-synapse-worker-synchronization-0
+            - matrix-synapse-worker-synchronization-1
+            - matrix-synapse-worker-synchronization-2
+            - matrix-synapse-worker-federation-0
+            - matrix-synapse-worker-federation-1
+            - matrix-synapse-worker-background-0
+            - matrix-synapse-worker-background-1
+            - matrix-authentication-service
+            - matrix-valkey
+            - matrix-postgres
+            - matrix-client-element
+            - matrix-hookshot
+            - matrix-bot-baibot
+            - matrix-exim-relay
+            - matrix-synapse-reverse-proxy-companion
+            - matrix-traefik-certs-dumper
+          register: health_matrix_containers
+          changed_when: false
+          failed_when: false
+
+        - name: Print Matrix health summary
+          debug:
+            msg: |
+              {% for r in health_matrix_containers.results %}
+              {{ r.item }}: {{ 'OK' if r.exists and r.container.State.Status == 'running' else 'FAIL' }}
+              {% endfor %}
+
     - name: Print health summary
       debug:
         msg: |
