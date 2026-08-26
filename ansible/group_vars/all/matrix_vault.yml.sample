@@ -1,0 +1,70 @@
+# ── THIS IS A SAMPLE — REPLACE WITH REAL ENCRYPTED VALUES ──
+# Usage: ansible-vault encrypt group_vars/all/matrix_vault.yml
+# (or include in main vault.yml)
+#
+# All matrix secret variables referenced by the vendored
+# matrix-docker-ansible-deploy (mda) roles must be defined here.
+# NOTE: unlike the repo's own vault_* convention, these use mda-NATIVE
+# variable names because the vendored roles look them up directly.
+#
+# Fresh secrets are generated at FUTURE deploy time (plan decision D6);
+# nothing here is a real credential. REQUIRED = the role's
+# tasks/validate_config.yml fails the run when the variable is empty.
+#
+# Template:
+#   ansible-vault encrypt_string --vault-id vault-password 'your-secret' --name 'matrix_synapse_macaroon_secret_key'
+
+# ── Synapse ────────────────────────────────────────────
+# matrix_synapse_macaroon_secret_key:                    # REQUIRED (openssl rand -base64 32)
+# matrix_synapse_registration_shared_secret:             # (optional) defaults to macaroon_secret_key if unset
+# matrix_synapse_form_secret:                            # (optional) defaults to macaroon_secret_key if unset
+# matrix_synapse_database_password:                      # REQUIRED - synapse DB user password (openssl rand -base64 24)
+# matrix_synapse_matrix_authentication_service_secret:   # REQUIRED while MAS enabled - must match MAS matrix_secret (openssl rand -hex 32)
+# matrix_synapse_redis_password:                         # (optional) only when matrix_synapse_redis_enabled
+
+# ── Matrix Authentication Service (MAS) ───────────────
+# matrix_authentication_service_config_secrets_encryption:  # REQUIRED - EXACTLY 64 hex chars (openssl rand -hex 32)
+# matrix_authentication_service_config_matrix_secret:       # REQUIRED - shared with Synapse (openssl rand -hex 32)
+# matrix_authentication_service_config_database_password:   # REQUIRED - MAS DB user password (openssl rand -base64 24)
+# matrix_authentication_service_config_email_password:      # (optional) SMTP password for outbound mail
+# matrix_authentication_service_config_captcha_site_key:    # (optional) only when captcha_service is set
+# matrix_authentication_service_config_captcha_secret_key:  # (optional) only when captcha_service is set
+
+# ── Postgres ───────────────────────────────────────────
+# postgres_connection_password:                          # REQUIRED - superuser password, max 99 chars (openssl rand -base64 24)
+
+# ── Valkey ─────────────────────────────────────────────
+# valkey_connection_password:                            # (optional) empty = no auth
+
+# ── Hookshot bridge ────────────────────────────────────
+# matrix_bridge_hookshot_appservice_token:               # REQUIRED (openssl rand -hex 32)
+# matrix_bridge_hookshot_homeserver_token:               # REQUIRED (openssl rand -hex 32)
+# matrix_bridge_hookshot_github_private_key:             # (optional) GitHub App private key PEM, only when GitHub enabled
+# matrix_bridge_hookshot_github_webhook_secret:          # (optional) "Webhook secret" from the GitHub App page
+# matrix_bridge_hookshot_github_oauth_client_secret:     # (optional) "Client Secret" from the GitHub App page
+# matrix_bridge_hookshot_gitlab_webhook_secret:          # (optional) GitLab webhook secret
+# matrix_bridge_hookshot_jira_webhook_secret:            # (optional) Jira webhook secret
+# matrix_bridge_hookshot_jira_oauth_client_secret:       # (optional) Jira OAuth client secret
+
+# ── baibot ─────────────────────────────────────────────
+# matrix_bot_baibot_config_user_password:                # bot account password - XOR with access_token below, not both
+# matrix_bot_baibot_config_user_access_token:            # alternative auth: access token + device_id instead of password
+# matrix_bot_baibot_config_persistence_session_encryption_key:  # (optional) 64 hex chars (openssl rand -hex 32)
+# matrix_bot_baibot_config_persistence_config_encryption_key:   # (optional) 64 hex chars (openssl rand -hex 32)
+# matrix_bot_baibot_config_agents_static_definitions_openai_config_api_key:     # (optional) provider API key
+# matrix_bot_baibot_config_agents_static_definitions_anthropic_config_api_key:  # (optional) provider API key
+# matrix_bot_baibot_config_agents_static_definitions_groq_config_api_key:       # (optional) provider API key
+# matrix_bot_baibot_config_agents_static_definitions_mistral_config_api_key:    # (optional) provider API key
+# matrix_bot_baibot_config_agents_static_definitions_venice_config_api_key:     # (optional) provider API key
+
+# ── Exim relay (outgoing SMTP) ─────────────────────────
+# exim_relay_relay_auth_username:                        # (optional) only when exim_relay_relay_auth: true
+# exim_relay_relay_auth_password:                        # (optional) only when exim_relay_relay_auth: true
+
+# ── appservice-double-puppet ───────────────────────────
+# matrix_appservice_double_puppet_registration_as_token: # REQUIRED (openssl rand -hex 32)
+# matrix_appservice_double_puppet_registration_hs_token: # REQUIRED - paired with as_token in registration.yaml (openssl rand -hex 32)
+
+# ── No secrets needed ──────────────────────────────────
+# Element Web (matrix_client_element_*) and traefik-certs-dumper expose no
+# secret-bearing variables in their role defaults.
