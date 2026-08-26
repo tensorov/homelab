@@ -8,9 +8,15 @@
 /certs/
 
 # Ansible
-ansible/vault-password
-ansible/group_vars/all/vault.yml
-ansible/group_vars/all/matrix_vault.yml
+# Vault secrets are ignored at ANY inventory depth (**/ patterns). EXCEPTION:
+# the staging vault below is deliberately tracked-and-encrypted — its plaintext
+# exposure history is documented in docs/REPO-MAP.md (Finding P0); rotation is
+# handled by ansible/playbooks/rotate-secrets.yml.
+**/group_vars/all/vault.yml
+**/group_vars/all/matrix_vault.yml
+**/group_vars/all/mash_vault.yml
+**/vault-password
+!ansible/inventories/staging/group_vars/all/vault.yml
 **/*.retry
 
 # OS files

@@ -1,9 +1,12 @@
-# Ansible vault
-group_vars/all/vault.yml
-group_vars/all/matrix_vault.yml
-
-# Vault password (never commit)
-vault-password
+# Ansible vault secrets: ignored at ANY inventory depth (**/ patterns).
+# EXCEPTION: the staging vault below is deliberately tracked-and-encrypted —
+# its plaintext exposure history is documented in ../docs/REPO-MAP.md
+# (Finding P0); rotation is handled by playbooks/rotate-secrets.yml.
+**/group_vars/all/vault.yml
+**/group_vars/all/matrix_vault.yml
+**/group_vars/all/mash_vault.yml
+**/vault-password
+!inventories/staging/group_vars/all/vault.yml
 
 # Python/Ansible artifacts
 __pycache__/
