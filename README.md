@@ -42,7 +42,7 @@
 |  +----------------------------------------------------+  |
 |  | LAYER 3: Applications                               |  |
 |  |  GitLab (CE + Postgres + Redis + Runner)           |  |
-|  |  Matrix (planned, unexecuted)                    |  |
+|  |  Matrix via matrix-docker-ansible-deploy submodule |  |
 |  |  Supabase (Postgres + Auth + Storage + Realtime)   |  |
 |  +----------------------------------------------------+  |
 |                         |                                |
@@ -120,7 +120,7 @@ ansible-playbook playbooks/deploy.yml --tags <tag>
 |-----|-----------------|
 | `base` | Traefik + Authentik |
 | `devops` | GitLab (CE + Postgres + Redis + Runner) |
-| `communication` | Matrix (Planned — approved plan, unexecuted) |
+| `communication` | Matrix via guarded wrapper playbooks/matrix.yml (inert until armed) |
 | `database` | Supabase (Postgres + Auth + Storage + Realtime) |
 | `services` | SearXNG, MiroTalk, SMTP, Jupyter, opencode-webhook, opencode-web |
 
@@ -286,17 +286,19 @@ ansible/
     traefik/                               # Reverse proxy, 22 dynamic config templates
     authentik/                             # Identity provider (SSO)
     gitlab/                                # Git + CI/CD
-    matrix/                                # Synapse + Element + bridges (Planned — unexecuted)
     supabase/                              # Postgres + Auth + Storage + Realtime
     services/                              # SearXNG, MiroTalk, Jupyter, SMTP, etc.
   playbooks/
     bootstrap.yml                          # Initial provisioning
     deploy.yml                             # Full stack (tag-selectable)
+    matrix.yml                             # Guarded mda wrapper (inert until armed)
     update.yml                             # Pull latest images + restart
     backup.yml                             # DB dumps + restic remote sync
     health.yml                             # Health checks
     restore.yml                            # Restore from backup
     rotate-secrets.yml                     # Vault key rotation
+  vendor/
+    matrix-docker-ansible-deploy/          # Vendored mda submodule (pinned in .gitmodules)
 .github/workflows/lint.yml                 # CI pipeline
 Makefile                                   # Common tasks
 ```
