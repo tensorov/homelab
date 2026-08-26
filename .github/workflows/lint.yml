@@ -8,6 +8,10 @@ on:
   pull_request:
     branches: [main]
     paths: ["ansible/**", ".github/workflows/lint.yml", "Makefile", ".pre-commit-config.yaml"]
+  # Weekly audit run (Mondays 04:00 UTC). GitHub fires schedule events on the
+  # default branch only; path filters above do not apply to schedule events.
+  schedule:
+    - cron: '0 4 * * 1'
 
 concurrency:
   group: lint-${{ github.ref }}
