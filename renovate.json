@@ -1,0 +1,18 @@
+{
+  "enabledManagers": ["ansible-galaxy", "ansible", "docker-compose", "github-actions", "custom.regex"],
+  "schedule": ["before 5am on monday"],
+  "rangeStrategy": "replace",
+  "git-submodules": {
+    "enabled": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^ansible/roles/.*/templates/.*\\.ya?ml\\.j2$/"],
+      "matchStrings": [
+        "\\s+image:\\s*[\"']?(?<depName>[a-z0-9.\\/_-]+):(?<currentValue>[A-Za-z0-9._-]+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
