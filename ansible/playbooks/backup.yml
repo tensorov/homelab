@@ -208,6 +208,10 @@
       tags: [remote]
 
     - name: Restic remote operations
+      when:
+        - backup_remote_enable | default(false)
+        - restic_repository is defined
+        - vault_restic_password is defined
       block:
         - name: Sync backup dir to remote (restic)
           command:
@@ -227,10 +231,6 @@
               --password-file={{ restic_password_file.path }}
           changed_when: true
           tags: [remote]
-      when:
-        - backup_remote_enable | default(false)
-        - restic_repository is defined
-        - vault_restic_password is defined
       always:
         - name: Remove restic password file
           ansible.builtin.file:
