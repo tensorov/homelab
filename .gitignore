@@ -10,6 +10,7 @@
 # Ansible
 ansible/vault-password
 ansible/group_vars/all/vault.yml
+ansible/group_vars/all/matrix_vault.yml
 **/*.retry
 
 # OS files

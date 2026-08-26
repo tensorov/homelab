@@ -1,5 +1,6 @@
 # Ansible vault
 group_vars/all/vault.yml
+group_vars/all/matrix_vault.yml
 
 # Vault password (never commit)
 vault-password
