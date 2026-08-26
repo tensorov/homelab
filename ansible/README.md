@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tensorov/home-datacenter/actions/workflows/lint.yml/badge.svg)](https://github.com/tensorov/home-datacenter/actions/workflows/lint.yml)
 [![license](https://img.shields.io/github/license/tensorov/home-datacenter)](LICENSE)
-[![ansible-core](https://img.shields.io/badge/ansible--core-%3E%3D2.18-blue)](https://github.com/ansible/ansible)
+[![ansible-core](https://img.shields.io/badge/ansible--core-%3E%3D2.18%2C%3C2.19-blue)](https://github.com/ansible/ansible)
 [![python](https://img.shields.io/badge/python-%3E%3D3.12-blue)](https://www.python.org/)
 
 Infrastructure-as-Code for a single-node homelab datacenter.
@@ -19,7 +19,7 @@ a high-level overview.
 | Tool | Version | Purpose |
 |------|---------|---------|
 | Python | 3.12+ | Runtime for Ansible |
-| ansible-core | 2.18+ | Playbook engine |
+| ansible-core | >=2.18,<2.19 | Playbook engine |
 | ansible-lint | latest | Best-practice linting |
 | yamllint | latest | YAML style enforcement |
 | pre-commit | latest | Git hook runner |
@@ -88,6 +88,14 @@ ansible/
 │   ├── authentik/                       # identity provider (server + worker + Postgres + Redis)
 │   ├── gitlab/                          # GitLab CE + runner + Postgres + Redis
 │   ├── supabase/                        # Postgres + Auth + Storage + Realtime
+│   ├── garage/                          # S3-compatible object storage
+│   ├── mlflow/                          # MLflow tracking server (sqlite backend, Garage artifacts)
+│   ├── ollama/                          # LLM inference server
+│   ├── open-webui/                      # chat UI for Ollama
+│   ├── litellm/                         # LLM proxy gateway (Ollama-only models)
+│   ├── llama-factory/                   # unified fine-tuning interface (LoRA/QLoRA, web UI)
+│   ├── unsloth/                         # fast LLM fine-tuning (LoRA/QLoRA) in a Jupyter workspace
+│   ├── meilisearch/                     # fast typo-tolerant search engine
 │   └── services/                        # SearXNG, MiroTalk, SMTP, Jupyter, etc.
 │
 ├── playbooks/
@@ -98,6 +106,7 @@ ansible/
 │   ├── backup.yml                       # DB dumps + restic remote sync
 │   ├── restore.yml                      # restore from backup
 │   ├── rotate-secrets.yml               # vault + service secret rotation
+│   ├── matrix.yml                       # guarded Matrix (mda) deploy wrapper
 │   └── health.yml                       # HTTP health checks
 │
 ├── inventories/
@@ -106,7 +115,10 @@ ansible/
 │   └── vendor/tunnels/                  # SSH tunnel addon inventory (sample)
 │
 ├── vendor/
-│   └── ssh-rtg/                         # reverse-ssh-gateway (git submodule)
+│   ├── ssh-rtg/                         # reverse-ssh-gateway (git submodule)
+│   ├── mash-playbook/                   # vendor mash playbook collection (git submodule)
+│   ├── devture/                         # com.devture.* support roles for mda (git submodules)
+│   └── matrix-docker-ansible-deploy/    # matrix-docker-ansible-deploy (git submodule)
 │
 └── extras/
     └── molecule/                        # Molecule test scaffolding
@@ -126,6 +138,7 @@ ansible/
 | `restore.yml` | Restores databases from backup snapshots | Manual recovery |
 | `rotate-secrets.yml` | Re-keys the vault and rotates service-level secrets | Periodic rotation |
 | `health.yml` | Hits every service's health endpoint, reports status | `make health` |
+| `matrix.yml` | Guarded wrapper around the vendored matrix-docker-ansible-deploy playbook; inert unless armed with `-e matrix_deploy_enabled=true` | See root README [Matrix (mda)](../README.md) section |
 
 ---
 
