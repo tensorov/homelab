@@ -1,0 +1,31 @@
+# Gitleaks suppressions — deliberate full-repo pass (T27, 2026-08-26).
+# Scope: ONLY ansible/vendor/** content, which is vendored upstream material
+# (git submodules) whose docs/examples ship placeholder credentials.
+# First-party findings are NEVER suppressed here; repos/** is gitignored local
+# material outside repo content and is intentionally NOT listed below.
+#
+# --- vendor/mash-playbook (upstream mash playbook docs + galaxy role fixtures) ---
+# VERSIONS.md changelog lines embed example registry auth strings from upstream release notes.
+ansible/vendor/mash-playbook/VERSIONS.md:generic-api-key:52
+ansible/vendor/mash-playbook/VERSIONS.md:generic-api-key:67
+# apisix-gateway.md curl example with a placeholder Authorization header.
+ansible/vendor/mash-playbook/docs/services/apisix-gateway.md:curl-auth-header:83
+# semaphore molecule fixtures: well-known throwaway test passwords for throwaway containers.
+ansible/vendor/mash-playbook/roles/galaxy/semaphore/molecule/default/molecule.yml:generic-api-key:43
+ansible/vendor/mash-playbook/roles/galaxy/semaphore/molecule/mariadb/molecule.yml:generic-api-key:43
+ansible/vendor/mash-playbook/roles/galaxy/semaphore/molecule/postgres/molecule.yml:generic-api-key:43
+#
+# --- vendor/matrix-docker-ansible-deploy (upstream mda docs + galaxy roles) ---
+# Bot docs show curl calls with an explicit "replace ADMIN_ACCESS_TOKEN_HERE" placeholder.
+ansible/vendor/matrix-docker-ansible-deploy/docs/configuring-playbook-bot-draupnir.md:curl-auth-header:180
+ansible/vendor/matrix-docker-ansible-deploy/docs/configuring-playbook-bot-mjolnir.md:curl-auth-header:70
+# i18n translations of those same bot-doc curl examples.
+ansible/vendor/matrix-docker-ansible-deploy/i18n/locales/bg/LC_MESSAGES/docs/configuring-playbook-bot-matrix-registration-bot.po:generic-api-key:33
+ansible/vendor/matrix-docker-ansible-deploy/i18n/locales/jp/LC_MESSAGES/docs/configuring-playbook-bot-matrix-registration-bot.po:generic-api-key:32
+# matrix-authentication-service doc: example signing key snippet.
+ansible/vendor/matrix-docker-ansible-deploy/docs/configuring-playbook-matrix-authentication-service.md:generic-api-key:189
+# backup_borg doc: private-key block is base64 of literal "Lorem ipsum" (upstream example).
+ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/backup_borg/docs/configuring-backup-borg.md:private-key:87
+# hydrogen role defaults: public web-push applicationServerKey demo values from upstream defaults.
+ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/hydrogen/defaults/main.yml:generic-api-key:245
+ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/hydrogen/defaults/main.yml:generic-api-key:273
