@@ -1,0 +1,31 @@
+---
+# common: flag-gated UFW + sysctl hardening baseline
+# Inert unless common_hardening_enable=true (default false)
+
+- name: Hardening baseline
+  when: common_hardening_enable | default(false) | bool
+  block:
+    - name: Install UFW package
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+      become: true
+
+    - name: Apply UFW default policies and allow rules
+      community.general.ufw:
+      args: "{{ item }}"
+      loop: "{{ common_hardening_ufw_rules }}"
+      become: true
+
+    - name: Enable UFW
+      community.general.ufw:
+        state: enabled
+      become: true
+
+    - name: Enable IPv4 forwarding via sysctl
+      ansible.posix.sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        sysctl_set: true
+        reload: true
+      become: true

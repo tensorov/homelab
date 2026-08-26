@@ -65,3 +65,7 @@
     name: "{{ traefik_network | default('traefik') }}"
     driver: bridge
     state: present
+
+- name: Hardening baseline
+  ansible.builtin.include_tasks: hardening.yml
+  when: common_hardening_enable | default(false) | bool

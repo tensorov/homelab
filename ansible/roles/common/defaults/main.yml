@@ -8,3 +8,37 @@ docker_edition: ce
 docker_compose_version: v2.32.0
 # System timezone for the host
 timezone: Europe/Moscow
+
+# repo documents desired state; flipped at explicit deploy
+common_hardening_enable: false
+# Ordered UFW baseline applied sequentially via community.general.ufw when enabled.
+# Each entry is a verbatim community.general.ufw parameter set (policy+direction,
+# or rule+to_port/proto, or rule+from_ip) passed through the task-level args keyword.
+common_hardening_ufw_rules:
+  - policy: deny
+    direction: incoming
+    comment: "Default deny incoming"
+  - policy: allow
+    direction: outgoing
+    comment: "Default allow outgoing"
+  - rule: allow
+    to_port: "22"
+    proto: tcp
+    comment: "SSH"
+  - rule: allow
+    to_port: "80"
+    proto: tcp
+    comment: "HTTP"
+  - rule: allow
+    to_port: "443"
+    proto: tcp
+    comment: "HTTPS"
+  - rule: allow
+    from_ip: 10.0.0.0/8
+    comment: "Allow all from private LAN 10.0.0.0/8"
+  - rule: allow
+    from_ip: 172.16.0.0/12
+    comment: "Allow all from private LAN 172.16.0.0/12"
+  - rule: allow
+    from_ip: 192.168.0.0/16
+    comment: "Allow all from private LAN 192.168.0.0/16"
