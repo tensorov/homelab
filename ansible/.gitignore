@@ -8,6 +8,9 @@
 **/vault-password
 !inventories/staging/group_vars/all/vault.yml
 
+# Rotated credentials dumps (rotate-secrets.yml output)
+rotated-credentials-*.txt
+
 # Python/Ansible artifacts
 __pycache__/
 *.pyc
