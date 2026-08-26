@@ -192,7 +192,6 @@
     - name: Create restic password file
       ansible.builtin.tempfile:
         state: file
-        mode: '0600'
       register: restic_password_file
       when:
         - backup_remote_enable | default(false)
