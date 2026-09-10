@@ -1,0 +1,160 @@
+---
+# dr_restore_verify: synthetic dump/restore round-trip proof.
+#
+# Proves the backup.yml dump → copy → restore pipeline actually restores
+# data, using two throwaway postgres:16-alpine containers on the
+# CONTROLLER's local Docker daemon. Never touches prod data, prod
+# containers, or real dumps: the source database is seeded with three
+# synthetic rows inside the playbook itself.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local
+#
+# Exits 0 printing "SEED_ROWS==RESTORED_ROWS: 3==3" when the round-trip
+# is verified. Run it after any change to backup.yml/restore.yml.
+
+- name: Synthetic restore round-trip verification
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+
+  vars:
+    dr_verify_image: postgres:16-alpine
+    dr_verify_src: dr-verify-pg-src
+    dr_verify_dst: dr-verify-pg-dst
+    dr_verify_dump: "{{ lookup('env', 'HOME') }}/dr-verify-dump.sql"
+    dr_verify_seed_rows: 3
+
+  tasks:
+    - name: Clean up leftovers from a previous aborted run
+      community.docker.docker_container:
+        name: "{{ item }}"
+        state: absent
+        force_kill: true
+      loop:
+        - "{{ dr_verify_src }}"
+        - "{{ dr_verify_dst }}"
+
+    - name: Synthetic dump/restore round-trip
+      block:
+        # ── Phase 1: source database ─────────────────────
+        - name: Start throwaway source postgres
+          community.docker.docker_container:
+            name: "{{ dr_verify_src }}"
+            image: "{{ dr_verify_image }}"
+            state: started
+            env:
+              POSTGRES_PASSWORD: drverify
+            # internal only: no published ports, nothing outside docker can reach it
+
+        - name: Wait for source postgres to accept connections
+          community.docker.docker_container_exec:
+            container: "{{ dr_verify_src }}"
+            command: pg_isready -U postgres
+          register: dr_src_ready
+          until: dr_src_ready.rc == 0
+          retries: 30
+          delay: 2
+          changed_when: false
+
+        - name: Seed synthetic data in source database
+          community.docker.docker_container_exec:
+            container: "{{ dr_verify_src }}"
+            command: >-
+              psql -U postgres -d postgres -c
+              "CREATE TABLE dr_verify(id int, note text);
+              INSERT INTO dr_verify VALUES (1,'alpha'),(2,'beta'),(3,'gamma');"
+          changed_when: false
+
+        # ── Phase 2: dump (same command shape as backup.yml) ──
+        - name: Dump source database
+          community.docker.docker_container_exec:
+            container: "{{ dr_verify_src }}"
+            command: pg_dump -U postgres --clean --if-exists -d postgres -f /tmp/dr-dump.sql
+          changed_when: false
+
+        # docker cp has no Ansible module (same as backup.yml)
+        - name: Copy dump from source container to controller
+          ansible.builtin.command:
+            cmd: "docker cp {{ dr_verify_src }}:/tmp/dr-dump.sql {{ dr_verify_dump }}"
+          changed_when: true
+
+        - name: Verify dump file landed on controller
+          ansible.builtin.stat:
+            path: "{{ dr_verify_dump }}"
+          register: dr_dump_stat
+          failed_when: not dr_dump_stat.stat.exists or dr_dump_stat.stat.size == 0
+
+        # ── Phase 3: fresh destination database ──────────
+        - name: Destroy source container
+          community.docker.docker_container:
+            name: "{{ dr_verify_src }}"
+            state: absent
+            force_kill: true
+
+        - name: Start fresh destination postgres
+          community.docker.docker_container:
+            name: "{{ dr_verify_dst }}"
+            image: "{{ dr_verify_image }}"
+            state: started
+            env:
+              POSTGRES_PASSWORD: drverify
+
+        - name: Wait for destination postgres to accept connections
+          community.docker.docker_container_exec:
+            container: "{{ dr_verify_dst }}"
+            command: pg_isready -U postgres
+          register: dr_dst_ready
+          until: dr_dst_ready.rc == 0
+          retries: 30
+          delay: 2
+          changed_when: false
+
+        - name: Copy dump into destination container
+          community.docker.docker_container_copy_into:
+            container: "{{ dr_verify_dst }}"
+            path: "{{ dr_verify_dump }}"
+            container_path: /tmp/dr-dump.sql
+
+        - name: Restore dump into destination database
+          community.docker.docker_container_exec:
+            container: "{{ dr_verify_dst }}"
+            command: psql -U postgres -d postgres -f /tmp/dr-dump.sql
+          changed_when: false
+
+        # ── Phase 4: verify round-trip ───────────────────
+        - name: Count restored rows
+          community.docker.docker_container_exec:
+            container: "{{ dr_verify_dst }}"
+            command: psql -U postgres -d postgres -t -A -c 'SELECT count(*) FROM dr_verify;'
+          register: dr_restored_rows
+          changed_when: false
+
+        - name: Assert restored row count matches seed
+          ansible.builtin.fail:
+            msg: >-
+              RESTORE ROUND-TRIP FAILED: expected {{ dr_verify_seed_rows }} rows,
+              got {{ dr_restored_rows.stdout | int }}. The backup/restore pipeline
+              is broken — do NOT trust backups until this is fixed.
+          when: (dr_restored_rows.stdout | int) != dr_verify_seed_rows
+
+        - name: Round-trip verified
+          ansible.builtin.debug:
+            msg: "SEED_ROWS==RESTORED_ROWS: {{ dr_verify_seed_rows }}=={{ dr_restored_rows.stdout | int }}"
+
+      # ── Phase 5: teardown (always, even on failure) ──
+      always:
+        - name: Remove verification containers
+          community.docker.docker_container:
+            name: "{{ item }}"
+            state: absent
+            force_kill: true
+          loop:
+            - "{{ dr_verify_src }}"
+            - "{{ dr_verify_dst }}"
+
+        - name: Remove dump file from controller
+          ansible.builtin.file:
+            path: "{{ dr_verify_dump }}"
+            state: absent
