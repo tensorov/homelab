@@ -1,0 +1,209 @@
+# Disaster Recovery Runbook
+
+Operational procedures for restoring the zeitoven.ru homelab datacenter
+from backups. Every command below is either copied verbatim from a named
+source file in this repo or explicitly marked `NEEDS-TASK` (not yet
+automated — verify manually before relying on it).
+
+The authoritative backup producer is `ansible/playbooks/backup.yml`; the
+restore entry point is `ansible/playbooks/restore.yml`. The synthetic
+round-trip proof is `ansible/playbooks/dr_restore_verify.yml`.
+
+## Scope
+
+| Asset | Backup artifact (backup.yml) | Restore path |
+|-------|-------------------------------|--------------|
+| Traefik dynamic configs + letsencrypt | `traefik-config-<ts>.tar.gz` | § Traefik |
+| Authentik media | `authentik-media-<ts>.tar.gz` | § Authentik |
+| GitLab | `gitlab-<ts>.tar` (gitlab-backup) | § GitLab |
+| Supabase Postgres | `supabase-<ts>.sql` (pg_dump) | § Supabase |
+| Matrix Postgres | `matrix-<ts>.sql` (pg_dump) | § Matrix |
+| MLflow SQLite | `mlflow-<ts>.db` | § MLflow |
+| Meilisearch | `meilisearch-snapshot-<ts>` | § Meilisearch |
+| Garage buckets | `garage-<ts>/` (mc mirror) | § Garage |
+| Everything above | restic remote snapshots | § Restic |
+
+## 0. Verify the pipeline before you need it
+
+Run the synthetic round-trip proof (throwaway postgres containers, never
+touches prod data):
+
+```bash
+ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local
+```
+
+Expected output line: `SEED_ROWS==RESTORED_ROWS: 3==3`. Any other result
+means the dump/restore pipeline is broken — fix it before a disaster
+forces your hand.
+
+## 1. Traefik
+
+backup.yml archives `/opt/services/traefik/dynamic/` and
+`/opt/services/traefik/letsencrypt/` into `traefik-config-<ts>.tar.gz`.
+
+```bash
+# NEEDS-TASK: extract archive over /opt/services/traefik (manual, not automated)
+tar -xzf {{ backup_dir }}/traefik-config-<ts>.tar.gz -C /opt/services/traefik/
+```
+
+Then redeploy the reverse proxy so labels and config converge:
+
+```bash
+ansible-playbook playbooks/deploy.yml --tags traefik
+```
+
+## 2. Authentik
+
+backup.yml archives `/opt/services/authentik/media/` into
+`authentik-media-<ts>.tar.gz`. The database itself is inside the
+`authentik-postgres` container — its dump is NOT produced by backup.yml
+today.
+
+```bash
+# NEEDS-TASK: authentik postgres dump/restore is not automated in backup.yml
+docker cp authentik-media-<ts>.tar.gz authentik-server:/media/
+```
+
+Redeploy after media is in place:
+
+```bash
+ansible-playbook playbooks/deploy.yml --tags authentik
+```
+
+## 3. GitLab
+
+backup.yml runs `gitlab-backup create` inside the `gitlab` container and
+copies the newest `.tar` out. Restore uses the same tooling
+(restore.yml):
+
+```bash
+# From restore.yml: restore with the timestamp stripped from the filename
+ansible-playbook playbooks/restore.yml -e "service=gitlab" -e "backup_file={{ backup_dir }}/gitlab-<ts>.tar"
+```
+
+restore.yml executes, inside the container:
+
+```bash
+gitlab-backup restore BACKUP=<ts>
+```
+
+GitLab also needs its `/etc/gitlab/gitlab-secrets.json` matched to the
+backup — restore it from the same snapshot if secrets were rotated
+since.
+
+## 4. Supabase
+
+backup.yml dumps with the exact command:
+
+```bash
+pg_dump -U postgres --clean --if-exists -d postgres -f /tmp/supabase-dump.sql
+```
+
+Restore via restore.yml (drops + recreates the DB, then replays the
+dump):
+
+```bash
+ansible-playbook playbooks/restore.yml -e "service=supabase" -e "backup_file={{ backup_dir }}/supabase-<ts>.sql"
+```
+
+restore.yml executes, inside the container:
+
+```bash
+psql -U postgres -c 'DROP DATABASE IF EXISTS postgres; CREATE DATABASE postgres;'
+psql -U postgres -d postgres -f /tmp/restore.sql
+```
+
+## 5. Matrix (mda)
+
+Only when `matrix_deploy_enabled=true`. backup.yml dumps with:
+
+```bash
+pg_dump -U matrix --clean --if-exists -d matrix -f /tmp/matrix-dump.sql
+```
+
+```bash
+# NEEDS-TASK: matrix restore is not automated in restore.yml
+docker cp {{ backup_dir }}/matrix-<ts>.sql matrix-postgres:/tmp/restore.sql
+```
+
+```bash
+# NEEDS-TASK: then replay inside the container
+psql -U matrix -d matrix -f /tmp/restore.sql
+```
+
+Synapse media lives under `/matrix/synapse/storage` on the host — it is
+NOT covered by backup.yml today.
+
+## 6. MLflow
+
+backup.yml makes a hot SQLite copy via python `sqlite3.backup()` into
+`mlflow-<ts>.db`. Restore = stop container, replace file, start:
+
+```bash
+# NEEDS-TASK: mlflow restore is not automated
+docker cp {{ backup_dir }}/mlflow-<ts>.db mlflow:/mlflow/mlflow.db
+```
+
+## 7. Meilisearch
+
+backup.yml triggers a snapshot via the API and copies
+`/meili_data/snapshots/.` out. Restore = copy snapshot dir back and
+restart; Meilisearch loads the newest snapshot at boot.
+
+```bash
+# NEEDS-TASK: meilisearch restore is not automated
+docker cp {{ backup_dir }}/meilisearch-snapshot-<ts>/. meilisearch:/meili_data/snapshots/
+```
+
+## 8. Garage
+
+backup.yml mirrors all buckets with `mc mirror --overwrite --preserve`.
+Restore is the inverse mirror:
+
+```bash
+# NEEDS-TASK: garage restore mirror is not automated
+mc mirror --overwrite --preserve "{{ backup_dir }}/garage-<ts>/" garage/
+```
+
+## 9. Restic (remote snapshots)
+
+When `backup_remote_enable=true` and `restic_repository` +
+`vault_restic_password` are set, backup.yml syncs `{{ backup_dir }}` and
+prunes (30 daily / 12 monthly). The integrity stanza is INERT unless
+armed:
+
+```bash
+# From backup.yml (dr-check stanza; runs only with -e restic_check_enable=true)
+restic check --repo {{ restic_repository }} --password-file=<tmpfile>
+restic check --read-data-subset 5% --repo {{ restic_repository }} --password-file=<tmpfile>
+```
+
+Restore a file from a restic snapshot:
+
+```bash
+# NEEDS-TASK: restic restore is not automated
+restic restore latest --repo {{ restic_repository }} --password-file=<tmpfile> --target /tmp/restore
+```
+
+## 10. RTO / RPO
+
+| Service | RPO (data loss tolerance) | RTO (restore time) | Notes |
+|---------|---------------------------|--------------------|-------|
+| Traefik | 24h | 15 min | configs re-extractable from repo templates |
+| Authentik | 24h | 30 min | media + NEEDS-TASK db |
+| GitLab | 24h | 2 h | full gitlab-backup restore |
+| Supabase | 24h | 30 min | pg_dump replay |
+| Matrix | 24h | 1 h | only when deployed |
+| Garage | 24h | 2 h | bucket mirror size-dependent |
+
+Placeholders — measure during the first full DR drill and replace with
+observed values.
+
+## 11. DR drill checklist
+
+1. Run the synthetic round-trip proof (§0) — must print `SEED_ROWS==RESTORED_ROWS: 3==3`.
+2. Pick the newest backup set in `{{ backup_dir }}` (or restic `latest`).
+3. Restore each stack per its section above, on a scratch host first.
+4. Record actual RTO per service into the table in §10.
+5. Resolve every `NEEDS-TASK` marker into an automated playbook task or
+   a verified manual step.

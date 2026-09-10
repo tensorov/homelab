@@ -154,6 +154,8 @@ Remote sync requires `restic_repository` and `vault_restic_password` in your vau
 
 **Retention:** 30 daily snapshots, 12 monthly snapshots. Old snapshots are pruned automatically by restic.
 
+For restore procedures and the synthetic round-trip verification playbook, see [docs/runbooks/DR.md](docs/runbooks/DR.md).
+
 ## Matrix (mda) — future deployment
 
 Matrix is provided by the vendored `matrix-docker-ansible-deploy` submodule (pinned in `.gitmodules`). This section documents the exact sequence for a **future deploy only** — nothing executes against any host until that explicit deploy. The wrapper playbook `playbooks/matrix.yml` refuses to run unless armed with `-e matrix_deploy_enabled=true` on the command line.
