@@ -1,0 +1,69 @@
+---
+name: security-scan
+
+# Trivy misconfiguration scan — FIRST-PARTY SCOPE ONLY.
+#
+# Scope guardrail (plan T24 / Metis F8): the scan targets below are exactly
+# ansible/roles, ansible/playbooks, ansible/group_vars. vendor/** and extras/**
+# are NEVER scanned — vendored submodules are third-party code pinned by
+# commit and are out of scope for first-party misconfig policy.
+#
+# Exit policy: `--exit-code 1 --severity CRITICAL,HIGH` makes the job FAIL on
+# CRITICAL/HIGH misconfiguration findings (trivy only reports findings whose
+# check has a fix available when scanning config files, so the gate is
+# "CRITICAL/HIGH with fix available"). Everything below HIGH is report-only
+# in the job log. If trivy floods on jinja2 templates, add entries to
+# .trivyignore ONLY for confirmed false-positive check IDs with a rationale.
+#
+# Trivy version is pinned via the installer script argument (v0.74.0) so the
+# check bundle and CLI behavior are reproducible; bump deliberately.
+
+on:
+  push:
+    branches: [main]
+    paths: ["ansible/**", ".github/workflows/security-scan.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["ansible/**", ".github/workflows/security-scan.yml"]
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy-misconfig:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Install trivy (pinned v0.74.0)
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin v0.74.0
+          trivy --version
+
+      # trivy config accepts a single target per invocation, so scan each
+      # first-party path explicitly. DEFAULT_ROLES_PATH lets trivy's ansible
+      # scanner resolve `roles:` includes from playbooks (it does not read
+      # ansible.cfg roles_path).
+      - name: trivy config scan (first-party paths only)
+        working-directory: ansible
+        env:
+          DEFAULT_ROLES_PATH: ${{ github.workspace }}/ansible/roles
+        run: |
+          set -o pipefail
+          failures=0
+          for target in roles playbooks group_vars; do
+            echo "=== trivy config: ansible/$target ==="
+            trivy config --severity CRITICAL,HIGH --exit-code 1 "$target"
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              failures=$((failures + 1))
+              echo "::error::trivy config exited $rc for ansible/$target (CRITICAL/HIGH misconfigurations with fix available)"
+            fi
+          done
+          if [ "$failures" -gt 0 ]; then
+            exit 1
+          fi
