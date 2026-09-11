@@ -89,3 +89,10 @@ check-mode:
 
 molecule:
 	@echo "molecule not wired yet (plan task T23)"; exit 1
+
+# Regenerate CHANGELOG.md via git-cliff.
+# Binary: prebuilt release from https://github.com/orhun/git-cliff/releases (NOT cargo install).
+# Example: install to /usr/local/bin or adjust PATH below.
+changelog:
+	@git-cliff --config cliff.toml --output CHANGELOG.md
+	@echo "CHANGELOG.md regenerated"
