@@ -3,12 +3,12 @@
 dependency:
   name: galaxy
   options:
-    requirements-file: ../../requirements.yml
+    requirements-file: ${MOLECULE_PROJECT_DIRECTORY}/../requirements.yml
 driver:
   name: docker
 platforms:
   - name: gitlab-instance
-    image: "geerlingguy/docker-${MOLECULE_DISTRO:-debian12}-ansible:latest"
+    image: "geerlingguy/docker-${MOLECULE_DISTRO:-debian12}-ansible@${MOLECULE_IMAGE_DIGEST:-sha256:324494545c4da6fd1604c3fd702840a37242410254950d855199a4a540e592cf}"
     pre_build_image: true
     privileged: true
     volumes:
@@ -18,9 +18,10 @@ provisioner:
   name: ansible
   config_options:
     defaults:
-      stdout_callback: yaml
+      stdout_callback: default
+      callback_result_format: yaml
       ansible_python_interpreter: /usr/bin/python3
   env:
-    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/roles
+    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/../roles
 verifier:
   name: ansible
