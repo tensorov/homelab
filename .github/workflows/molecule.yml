@@ -1,0 +1,69 @@
+---
+name: molecule
+
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch:
+  # Weekly scenario-validity audit (Mondays 06:00 UTC).
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+env:
+  # Molecule runs keyless: skip SOPS decryption (encrypted files are committed).
+  SOPS_ANSIBLE_AWX_DISABLE_VARS_PLUGIN_TEMPORARILY: "true"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Molecule tooling
+        run: |
+          pip install --upgrade pip
+          pip install 'ansible-core>=2.18.20,<2.19' \
+            molecule 'molecule-plugins[docker]'
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: molecule syntax (all scenarios)
+        run: |
+          for s in authentik common gitlab services supabase traefik; do
+            echo "=== molecule syntax: $s ==="
+            ( cd ansible/extras && molecule syntax -s "$s" ) || exit 1
+          done
+
+  converge:
+    needs: syntax
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Molecule tooling
+        run: |
+          pip install --upgrade pip
+          pip install 'ansible-core>=2.18.20,<2.19' \
+            molecule 'molecule-plugins[docker]'
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: molecule test (common, traefik)
+        run: |
+          for s in common traefik; do
+            echo "=== molecule test: $s ==="
+            ( cd ansible/extras && molecule test -s "$s" ) || exit 1
+          done

@@ -1,9 +1,17 @@
 ANSIBLE_DIR := ansible
 PLAYBOOKS   := $(ANSIBLE_DIR)/playbooks
+INTEGRATION_BACKEND ?= firecracker
 VAULT_ARG   := $(shell [ -f $(ANSIBLE_DIR)/vault-password ] && echo "--vault-password-file $(ANSIBLE_DIR)/vault-password")
 ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
+# Extra vars for check-mode: real non-secret config + dummy vault values.
+CHECK_VARS  := -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml
+MOLECULE_DIR := $(ANSIBLE_DIR)/extras
+MOLECULE_SCENARIOS := authentik common gitlab services supabase traefik
+SOPS ?= sops
+AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
+STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy backup update health shellcheck pre-commit all check-mode molecule
+.PHONY: lint deploy backup update health shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check integration
 
 all: lint
 
@@ -22,7 +30,7 @@ yamllint:
 
 shellcheck:
 	@echo "--- shellcheck ---"
-	@find $(ANSIBLE_DIR) -name '*.sh' -not -path '*/vendor/*' -exec shellcheck {} + || true
+	@find . -name '*.sh' -not -path '*/vendor/*' -exec shellcheck {} + || true
 
 # ── Ansible ─────────────────────────────────────────
 
@@ -68,8 +76,12 @@ check-mode:
 	failures=0; \
 	for pb in playbooks/*.yml; do \
 		base=$$(basename "$$pb"); \
+		if [ "$$base" = "bootstrap.yml" ] && ! grep -qE '^(ID|ID_LIKE)=.*(debian|ubuntu)' /etc/os-release 2>/dev/null; then \
+			echo "SKIP: $$base (Debian/Ubuntu-only playbook; control host is not Debian)"; \
+			continue; \
+		fi; \
 		echo "=== $$pb ==="; \
-		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local 2>&1 | tail -20) && rc=0 || rc=$$?; \
+		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local $(CHECK_VARS) 2>&1 | tail -20) && rc=0 || rc=$$?; \
 		echo "$$out"; \
 		if [ "$$rc" -eq 0 ]; then \
 			echo "PASS: $$base"; \
@@ -85,10 +97,51 @@ check-mode:
 		exit 1; \
 	fi
 
-# ── Molecule (placeholder — real wiring lands in plan task T23) ──
+# ── Molecule ────────────────────────────────────────
 
-molecule:
-	@echo "molecule not wired yet (plan task T23)"; exit 1
+# Fast scenario-validity gate (runs in CI).
+molecule-syntax:
+	@for s in $(MOLECULE_SCENARIOS); do \
+		echo "=== molecule syntax: $$s ==="; \
+		( cd $(MOLECULE_DIR) && molecule syntax -s $$s ) || exit 1; \
+	done
+
+# Full converge/verify (heavy; run locally or via the molecule workflow).
+molecule-test:
+	@for s in $(MOLECULE_SCENARIOS); do \
+		echo "=== molecule test: $$s ==="; \
+		( cd $(MOLECULE_DIR) && molecule test -s $$s ) || exit 1; \
+	done
+
+molecule: molecule-syntax
+
+# ── Secrets (SOPS + age) ─────────────────────────────
+
+# Classic X25519 key (SOPS does not support PQ-hybrid age keys).
+secrets-keygen:
+	@command -v age-keygen >/dev/null || { echo "install age (age-keygen) first"; exit 1; }
+	@test -f "$(AGE_KEY_FILE)" || { mkdir -p "$$(dirname "$(AGE_KEY_FILE)")"; chmod 700 "$$(dirname "$(AGE_KEY_FILE)")"; age-keygen -pq=false -o "$(AGE_KEY_FILE)"; chmod 600 "$(AGE_KEY_FILE)"; }
+	@echo "recipient: $$(age-keygen -y "$(AGE_KEY_FILE)")"
+
+secrets-init:
+	scripts/secrets/init.sh
+
+secrets-edit:
+	$(SOPS) $(STAGING_SECRETS)
+
+secrets-view:
+	$(SOPS) --decrypt $(STAGING_SECRETS)
+
+secrets-encrypt:
+	$(SOPS) --encrypt --in-place $(STAGING_SECRETS)
+
+secrets-check:
+	@find $(ANSIBLE_DIR)/secrets -name '*.sops.y*ml' -print0 | xargs -0 -r scripts/secrets/check-encrypted.sh
+
+# ── Integration (disposable MicroVM) ────────────────
+
+integration:
+	INTEGRATION_BACKEND=$(INTEGRATION_BACKEND) bash scripts/integration/run.sh
 
 # Regenerate CHANGELOG.md via git-cliff.
 # Binary: prebuilt release from https://github.com/orhun/git-cliff/releases (NOT cargo install).

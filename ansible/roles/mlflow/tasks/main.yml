@@ -19,4 +19,6 @@
   community.docker.docker_compose_v2:
     project_src: "{{ mlflow_data_path }}"
     state: present
-  when: mlflow_enable | default(false)
+  when:
+    - mlflow_enable | default(false)
+    - not ansible_check_mode

@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # dr_restore_verify: synthetic dump/restore round-trip proof.
 #
 # Proves the backup.yml dump → copy → restore pipeline actually restores
@@ -37,6 +40,7 @@
         - "{{ dr_verify_dst }}"
 
     - name: Synthetic dump/restore round-trip
+      when: not ansible_check_mode
       block:
         # ── Phase 1: source database ─────────────────────
         - name: Start throwaway source postgres

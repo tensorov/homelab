@@ -7,6 +7,8 @@ services:
     restart: unless-stopped
     environment:
       ALL_PROXY: socks5://host.docker.internal:3128
+      OPENAI_API_BASE_URL: "{{ openwebui_openai_api_base }}"
+      OPENAI_API_KEY: "{{ openwebui_openai_api_key }}"
     extra_hosts:
       - host.docker.internal:host-gateway
     healthcheck:
@@ -21,11 +23,9 @@ services:
       - "127.0.0.1:{{ openwebui_port }}:{{ openwebui_port }}"
     networks:
       - traefik
-    depends_on:
-      - ollama
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.openwebui.rule=Host(`chat.zeitoven.ru`)"
+      - "traefik.http.routers.openwebui.rule=Host(`{{ openwebui_domain }}`)"
       - "traefik.http.routers.openwebui.entrypoints=web-secure"
       - "traefik.http.routers.openwebui.tls=true"
       - "traefik.http.routers.openwebui.tls.certresolver=default"

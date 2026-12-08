@@ -1,0 +1,68 @@
+=== TASK 2 EVIDENCE: ansible-matrix-mda-vendor ===
+Date: 2026-08-26T05:28:10Z
+Commit: e7e5847eea622e90286261048206d9f0ad8401f2 (feat(ansible): add mda roles_path + galaxy role install + vault gitignore)
+
+=== ASSERTION 1: roles_path in ansible/ansible.cfg (line 16 includes mda) ===
+roles_path = roles:vendor/ssh-rtg/ansible/roles:vendor/mash-playbook/roles:vendor/devture:vendor/matrix-docker-ansible-deploy/roles
+
+=== ASSERTION 2: ansible-galaxy install exit code + last 15 lines ===
+GALAXY_EXIT=0
+- changing role systemd_service_manager from v3.2.1-0 to v3.2.1-0
+- extracting systemd_service_manager to /home/izyabretatel/gits/gitlab/home-datacenter/ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/systemd_service_manager
+- systemd_service_manager (v3.2.1-0) was installed successfully
+- changing role timesync from v1.1.0-1 to v1.1.0-1
+- extracting timesync to /home/izyabretatel/gits/gitlab/home-datacenter/ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/timesync
+- timesync (v1.1.0-1) was installed successfully
+- changing role traefik from v3.7.10-0 to v3.7.10-0
+- extracting traefik to /home/izyabretatel/gits/gitlab/home-datacenter/ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/traefik
+- traefik (v3.7.10-0) was installed successfully
+- changing role traefik_certs_dumper from v2.11.4-0 to v2.11.4-0
+- extracting traefik_certs_dumper to /home/izyabretatel/gits/gitlab/home-datacenter/ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/traefik_certs_dumper
+- traefik_certs_dumper (v2.11.4-0) was installed successfully
+- changing role valkey from v9.1.1-0 to v9.1.1-0
+- extracting valkey to /home/izyabretatel/gits/gitlab/home-datacenter/ansible/vendor/matrix-docker-ansible-deploy/roles/galaxy/valkey
+- valkey (v9.1.1-0) was installed successfully
+
+=== ASSERTION 3: ls vendor/matrix-docker-ansible-deploy/roles/galaxy/ | head -20 ===
+auxiliary
+backup_borg
+cinny
+container_socket_proxy
+coturn
+ddclient
+docker
+docker_sdk_for_python
+etherpad
+exim_relay
+grafana
+hydrogen
+jitsi
+livekit_server
+ntfy
+playbook_help
+playbook_runtime_messages
+playbook_state_preserver
+postgres
+postgres_backup
+
+Role count total: 31
+
+=== ASSERTION 4: submodule porcelain (must be EMPTY = pristine) ===
+porcelain_exit=0 output_above_empty=true
+submodule HEAD: 41dffae7a06783dbb840a9ef2be869ee64a40630
+
+=== ASSERTION 5: matrix_vault gitignore entries ===
+ansible/.gitignore:group_vars/all/matrix_vault.yml
+.gitignore:ansible/group_vars/all/matrix_vault.yml
+
+=== ASSERTION 6: git show --stat HEAD ===
+commit e7e5847eea622e90286261048206d9f0ad8401f2
+Author: tensorov <krasnoglaziiik@vk.com>
+Date:   Wed Aug 26 01:26:49 2026 -0400
+
+    feat(ansible): add mda roles_path + galaxy role install + vault gitignore
+
+ .gitignore          | 1 +
+ ansible/.gitignore  | 1 +
+ ansible/ansible.cfg | 2 +-
+ 3 files changed, 3 insertions(+), 1 deletion(-)

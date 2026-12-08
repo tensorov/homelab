@@ -19,4 +19,6 @@
   community.docker.docker_compose_v2:
     project_src: "{{ meilisearch_data_path }}"
     state: present
-  when: meilisearch_enable | default(false)
+  when:
+    - meilisearch_enable | default(false)
+    - not ansible_check_mode

@@ -1,0 +1,124 @@
+=== TASK 10 EVIDENCE: ansible-matrix-mda-vendor ===
+Date: 2026-08-26
+Deliverable: root README.md — Services table Matrix row update + new "Matrix (mda) — future deployment" section
+Parent commit: a7c46bc (T9). This is the LAST implementation task before F1-F4.
+
+## 1. COMMAND VERBATIM VERIFICATION (grep -F against T1-T8 artifacts)
+
+V1. git submodule update --init --recursive
+    -> ansible/README.md:275 (`git submodule update --init --recursive   # fetch after clone`)
+    -> ansible/README.md:302 (verbatim)
+
+V2. cd ansible && ansible-galaxy install -r vendor/matrix-docker-ansible-deploy/requirements.yml -p vendor/matrix-docker-ansible-deploy/roles/galaxy/ --force
+    -> .omo/plans/ansible-matrix-mda-vendor.md:89 (T2 section): "Run the mda-idiomatic role install from `ansible/` dir:
+       `ansible-galaxy install -r vendor/matrix-docker-ansible-deploy/requirements.yml -p vendor/matrix-docker-ansible-deploy/roles/galaxy/ --force`"
+    (the `cd ansible &&` prefix encodes plan's "from ansible/ dir"; command body verbatim; execution proven by
+     .omo/evidence/task-2-ansible-matrix-mda-vendor.txt ASSERTION 2: GALAXY_EXIT=0, 31 roles installed)
+
+V3. cp group_vars/all/matrix_vault.yml.sample group_vars/all/matrix_vault.yml
+    -> .omo/plans/ansible-matrix-mda-vendor.md:180 (T10 section, verbatim backticked string)
+
+V4. ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags setup-all
+    -> .omo/plans/ansible-matrix-mda-vendor.md:32 AND :180 (both verbatim backticked strings)
+
+V5. ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags install-all
+    -> ansible/playbooks/update.yml:45 (comment) AND :52 (debug msg) — both verbatim
+
+V6. ansible-playbook playbooks/backup.yml / ansible-playbook playbooks/health.yml
+    -> pre-existing README.md Backup & Retention (:147) and Health Checks (now :226) sections;
+       playbook headers ansible/playbooks/backup.yml:2 ("backup: database dumps + restic remote sync"),
+       ansible/playbooks/health.yml:2 ("health: check all services are responsive");
+       Matrix stanzas inside both playbooks are guarded by matrix_deploy_enabled (T6/T7/T8 commits 5b0af34/220ca15/0d03e1e).
+
+NO invented commands: every command line in the new section matches an artifact byte-for-byte.
+
+## 2. REPO-ONLY STANCE (D5/D6) IN THE SECTION
+- Explicit sentence: "nothing executes against any host until that explicit deploy".
+- Wrapper refusal documented: "playbooks/matrix.yml refuses to run unless armed with
+  -e matrix_deploy_enabled=true" (matches wrapper fail-msg, T5 commit 0b98c0b).
+- Fresh-secrets note at the cp step (D6): "(never reuse secrets from another deployment)".
+- FORBIDDEN WORDING CHECK: grep over `git diff README.md` for '--check|--diff' => NO MATCHES (exit 1 = clean).
+  No dry-run or live-execution wording beyond the documented future-deploy commands themselves.
+- NO command was executed as part of this task (markdown-only change).
+
+## 3. DIFF SHAPE
+git diff README.md | grep -c '^@@' => 2 hunks exactly:
+  hunk 1 @@ -105,7 +105,7 @@ — Services table Matrix row replacement (1 del / 1 ins)
+  hunk 2 @@ -154,6 +154,35 @@ — inserted "Matrix (mda) — future deployment" ## section after Backup & Retention
+git diff --stat README.md => 1 file changed, 30 insertions(+), 1 deletion(-)
+Markdown sanity: fence count across README.md = 26 (BALANCED, even); table pipes intact (row edit is single-line);
+heading level of new section = '##' consistent with siblings (Monitoring, CI/CD, ...).
+Full diff follows:
+
+diff --git a/README.md b/README.md
+index b76d26e..062ee5c 100644
+--- a/README.md
++++ b/README.md
+@@ -105,7 +105,7 @@ ansible-playbook playbooks/deploy.yml --tags traefik,authentik
+ | **traefik** | Reverse proxy + TLS | Routes traffic via dynamic config |
+ | **authentik** | SSO / IdP | Server + worker + Postgres + Redis |
+ | **gitlab** | Git + CI/CD | CE + Postgres + Redis + Runner |
+-| **matrix** | Messaging (Planned) | Synapse + Element + Sliding Sync + bridges — approved plan, unexecuted |
++| **matrix** | Messaging | Synapse + Element + bridges via the matrix-docker-ansible-deploy submodule (vendored, pinned) |
+ | **supabase** | Backend-as-a-Service | Postgres + Auth + Storage + Realtime |
+ | **services** | Auxiliary | SearXNG, MiroTalk, Jupyter, SMTP, opencode-webhook, opencode-web |
+ | **monitoring** | Observability | Prometheus + Grafana + Loki + node_exporter |
+@@ -154,6 +154,35 @@ Remote sync requires `restic_repository` and `vault_restic_password` in your vau
+ 
+ **Retention:** 30 daily snapshots, 12 monthly snapshots. Old snapshots are pruned automatically by restic.
+ 
++## Matrix (mda) — future deployment
++
++Matrix is provided by the vendored `matrix-docker-ansible-deploy` submodule (pinned in `.gitmodules`). This section documents the exact sequence for a **future deploy only** — nothing executes against any host until that explicit deploy. The wrapper playbook `playbooks/matrix.yml` refuses to run unless armed with `-e matrix_deploy_enabled=true` on the command line.
++
++```bash
++# From the repo root: fetch the pinned submodule
++git submodule update --init --recursive
++
++# Install the Galaxy roles mda requires (from ansible/)
++cd ansible && ansible-galaxy install -r vendor/matrix-docker-ansible-deploy/requirements.yml -p vendor/matrix-docker-ansible-deploy/roles/galaxy/ --force
++
++# Create the vault file from the sample, then fill in fresh secrets at deploy
++# time (never reuse secrets from another deployment)
++cp group_vars/all/matrix_vault.yml.sample group_vars/all/matrix_vault.yml
++
++# Deploy via the guarded wrapper (inert without -e matrix_deploy_enabled=true)
++ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags setup-all
++
++# Later image/component updates go through the same wrapper
++ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags install-all
++```
++
++Once deployed, Matrix is covered by the shared ops playbooks — their Matrix stanzas activate only when `matrix_deploy_enabled=true`:
++
++```bash
++ansible-playbook playbooks/backup.yml
++ansible-playbook playbooks/health.yml
++```
++
+ ## Monitoring
+ 
+ A lightweight observability stack (Prometheus + Grafana + Loki + node_exporter) is available as the `monitoring` role.
+
+## 4. KNOWN DRIFT — RECORDED, NOT FIXED (outside this task's scope)
+Three OTHER README locations still describe Matrix as "planned, unexecuted" and were NOT touched
+(task constraint: "Must NOT touch other README sections"; diff above proves only 2 hunks):
+  1. Architecture diagram LAYER 3 box: "Matrix (planned, unexecuted)" (~line 45)
+  2. Tags table `communication` row: "Matrix (Planned — approved plan, unexecuted)" (~line 123)
+  3. Project Structure tree: "matrix/    # Synapse + Element + bridges (Planned — unexecuted)" (~line 260)
+These need a future docs pass once the real deploy happens.
+
+## 5. STAGING + COMMIT
+commit 0fb9bca2609c6bf8d25d6108dbd13fe5f8f5fcf5
+Author: tensorov <krasnoglaziiik@vk.com>
+Date:   Wed Aug 26 04:08:18 2026 -0400
+
+    docs(ansible): document matrix (mda) future deployment
+
+ README.md | 31 ++++++++++++++++++++++++++++++-
+ 1 file changed, 30 insertions(+), 1 deletion(-)
+
+## 6. POST-COMMIT STATE
+- git status README.md => clean (working tree matches HEAD for the deliverable).
+- Commit chain: a7c46bc (T9) -> 0fb9bca (T10). Staged set at commit time was EXACTLY [README.md]
+  (verified via `git diff --cached --name-only` before commit); all .omo/** dirty files left unstaged.

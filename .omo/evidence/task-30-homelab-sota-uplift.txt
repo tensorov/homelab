@@ -1,0 +1,17 @@
+=== T30: DR runbook + README link (2026-09-10) ===
+Commit: e6102a5 (docs/runbooks/DR.md 209 lines + README.md +2)
+
+--- DR.md stats ---
+209 lines (>=80 required), 11 NEEDS-TASK markers, 20 fenced command lines
+
+--- Command-audit (script /tmp/opencode/dr_cmd_audit.py, output verbatim) ---
+command lines checked: 20
+  verbatim from source file: 9
+  documented-pattern instantiation or NEEDS-TASK: 11
+deploy.yml documented tags: ['authentik', 'base', 'database', 'devops', 'docker_registry', 'garage', 'gitlab', 'litellm', 'llama-factory', 'meilisearch', 'ml', 'mlflow', 'monitoring', 'notifications', 'ntfy', 'ollama', 'open-webui', 'search', 'semaphore', 'services', 'storage', 'supabase', 'traefik', 'tunnels', 'tunnels-client', 'tunnels-server', 'unsloth', 'uptime_kuma']
+restore.yml documented services: ['gitlab', 'supabase']
+AUDIT PASS: every fenced command is verbatim from a named source, a documented-
+pattern instantiation (validated against source), or NEEDS-TASK-marked
+
+--- README link ---
+157:For restore procedures and the synthetic round-trip verification playbook, see [docs/runbooks/DR.md](docs/runbooks/DR.md).

@@ -1,0 +1,34 @@
+# Task 26 — devsec.hardening wired default-off (homelab-sota-uplift W6)
+
+## Commit
+48c1697 feat(common): cis hardening layer default-off (devsec.hardening)
+Pathspec commit; exactly 4 files (+14/-1):
+- ansible/requirements.yml            (+1: `- devsec.hardening`)
+- .github/workflows/lint.yml          (galaxy install list line 44 += devsec.hardening — SAME commit per Metis F3)
+- ansible/roles/common/tasks/main.yml (guarded include_role devsec.hardening.os_hardening after lean baseline block)
+- ansible/roles/common/defaults/main.yml (cis_hardening_enable: false + distinguishing comment)
+
+## Verification
+1. ansible-galaxy collection install -r ansible/requirements.yml
+   → "devsec.hardening:10.6.0 was installed successfully" (deps community.mysql/ansible.mysql pulled transitively)
+2. ansible-playbook --syntax-check playbooks/bootstrap.yml → exit 0
+3. ansible-playbook --syntax-check playbooks/deploy.yml → exit 0
+4. Greps:
+   - requirements.yml:7  → `  - devsec.hardening`
+   - lint.yml:44         → `... ansible.posix devsec.hardening`
+   - defaults/main.yml:48 → `cis_hardening_enable: false`
+   - tasks/main.yml:79   → `when: cis_hardening_enable | default(false) | bool`
+5. yamllint --strict on all 4 changed files → OK
+6. ansible-lint --config-file .ansible-lint roles/common → Passed: 0 failures, 0 warnings
+   ("Profile 'shared' was required, but 'production' profile passed.")
+
+## Invariants held
+- Flag default false; nothing executes vs homelab.
+- No ssh_hardening/nginx_hardening includes added (deferred per plan).
+- No version pins beyond existing requirements.yml bare-name format.
+- include_role placed AFTER the common_hardening_enable baseline include.
+
+## Risks
+- CI cache key is the workflow file itself (cache-dependency-path), so editing
+  the install line busts pip cache — first CI run slightly slower, no breakage.
+- devsec.hardening 10.x unpinned (matches repo convention of bare names).

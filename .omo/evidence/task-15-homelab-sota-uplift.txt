@@ -1,0 +1,54 @@
+# Task T15 — homelab-sota-uplift — rotate-secrets outputs to 0600 file, not stdout
+Date: 2026-08-26 | Commit: f3e90f8 | Branch: main
+
+## Changed files
+- ansible/playbooks/rotate-secrets.yml (debug-display block :31-47 replaced)
+- ansible/.gitignore (+3 lines: rotated-credentials-*.txt block)
+
+## What changed
+- OLD: debug task printed all 5 generated passwords to stdout (leak into
+  terminal scrollback / CI logs); second debug repeated next steps.
+- NEW:
+  1. copy task -> dest "./rotated-credentials-{{ lookup('pipe', 'date
+     +%Y%m%dT%H%M%S') }}.txt", mode '0600', content = same key:value block
+     (vault_supabase_postgres_password ... vault_searxng_secret_key).
+     no_log: true on THIS task only (params embed secret values).
+     register: rotated_credentials_file (no_log censors display, register
+     still populated -> real path available for feedback).
+  2. ONE debug task prints ONLY the output path + reminder: move values into
+     group_vars/all/vault.yml, re-encrypt, redeploy via playbooks/deploy.yml,
+     shred -u the file. No secret values in msg.
+- Generation set_fact (:23-29) byte-equivalent — verified by grep diff of
+  lookup('password', ...) lines.
+- gather_facts: false at play level -> timestamp via lookup('pipe','date...')
+  as planned (ansible_date_time unavailable).
+
+## Verification
+$ ansible-playbook --syntax-check ansible/playbooks/rotate-secrets.yml
+  exit=0 (only implicit-localhost warnings, expected without inventory)
+$ grep -n "mode: '0600'" rotate-secrets.yml  -> :42 (>=1 required)
+$ grep -n no_log                             -> :43, copy task ONLY
+$ grep -n "new_supabase\|new_authentik\|new_searxng"
+  :25-29 generation set_fact (unchanged), :37-41 copy content.
+  The single debug task (:47) references ONLY rotated_credentials_file.dest
+  (path) — zero secret values in any debug output.
+$ grep rotated-credentials ansible/.gitignore -> :12 match;
+  git check-ignore -v ansible/rotated-credentials-20260826T120000.txt
+  -> ansible/.gitignore:12:rotated-credentials-*.txt (IGNORED)
+$ yamllint -s -c .yamllint playbooks/rotate-secrets.yml (from ansible/)
+  exit=0 STRICT. GOTCHA: running yamllint from repo root ignores
+  ansible/.yamllint and applies default 80-col config -> false failures;
+  must pass -c or run from ansible/.
+$ ansible-lint playbooks/rotate-secrets.yml (from ansible/)
+  "Passed: 0 failure(s), 0 warning(s)... Profile 'shared' was required, but
+  'production' profile passed." exit=0
+
+## NOT done (per constraints)
+- Playbook NOT executed (generates credentials). Syntax-check only.
+
+## Risks
+- Credentials file lands on EACH target host in become-user cwd (~root),
+  not controller stdout — operator must collect per-host files; shred
+  reminder included in debug msg.
+- lookup('pipe','date...') re-evaluates per host -> per-host filenames may
+  differ by seconds; harmless (each host's debug prints its own real path).

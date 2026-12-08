@@ -2,6 +2,7 @@
 
 services:
   mirotalk:
+    # Rolling upstream tag: mirotalk/p2p publishes :latest only.
     image: mirotalk/p2p:latest
     container_name: mirotalk
     restart: unless-stopped

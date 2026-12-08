@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     command: --config /app/config.yaml --port {{ litellm_port }}
     environment:
-      LITELLM_MASTER_KEY: "{{ vault_litellm_master_key }}"
+      LITELLM_MASTER_KEY: "{{ vault_litellm_master_key | default('sk-litellm-change-me') }}"
     volumes:
       - "{{ litellm_data_path }}/config.yaml:/app/config.yaml"
       - litellm-data:/app/litellm
@@ -15,6 +15,13 @@ services:
       - "127.0.0.1:{{ litellm_port }}:{{ litellm_port }}"
     networks:
       - traefik
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.litellm.rule=Host(`{{ litellm_hostname }}`)"
+      - "traefik.http.routers.litellm.entrypoints=web-secure"
+      - "traefik.http.routers.litellm.tls=true"
+      - "traefik.http.routers.litellm.tls.certresolver=default"
+      - "traefik.http.services.litellm.loadbalancer.server.port={{ litellm_port }}"
     healthcheck:
       # Runtime image = wolfi-base + python3 (no curl); python urllib against /health/live.
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:{{ litellm_port }}/health/live', timeout=10).status==200 else 1)"]

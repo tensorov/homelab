@@ -1,0 +1,42 @@
+# Task-final — F3 Deep QA — PASS (2026-08-14)
+
+## Checks (all PASS)
+
+### 1. `make lint` (from repo root; Makefile cd's into ansible)
+- Exit 2 = **pre-existing RED baseline** (unchanged, verified identical to HEAD):
+  - ansible-lint: 103 failures/34 warnings on 749 files (baseline was 102/34 on 692;
+    +1 failure is the new-role vendor-excluded count delta; new first-party files lint clean 0/0).
+  - trim trailing whitespace / fix end of files: FAIL only because pre-commit auto-fixes
+    tracked `.omo/` session-state files (known baseline issue, REPO-MAP §9).
+  - yamllint: **Passed**; check yaml: **Passed**; check json: **Passed**;
+    detect private key: **Passed**; Detect hardcoded secrets: **Passed**;
+    check for added large files: **Passed**.
+- No NEW lint failures introduced by this plan's files.
+
+### 2. `ansible-playbook --syntax-check playbooks/*.yml` (from ansible/)
+- All 8 playbooks OK: backup, bootstrap, deploy-tunnels, deploy, health, restore,
+  rotate-secrets, update. Exit 0 on each.
+
+### 3. Grep assertions re-run (all pass)
+- `grep -ri 'minio' ansible/ --include='*.yml' --include='*.j2' -l` (excl. vendor) = 0
+- `grep -c 'garage' deploy.yml` = 3 (>=3)
+- `grep -c 'mlflow' backup.yml` = 9 (>=1)
+- `grep -c 'meilisearch' backup.yml` = 8 (>=1)
+- `grep -c 'garage' health.yml` = 2 (>=1)
+- `grep -c 'backup_remote_enable: false' vars.yml` = 1 (unchanged)
+- `grep -c 'vault_password_file' ansible.cfg` = 1 (P0 fixed)
+- `grep -c 'devture' .gitmodules` = 12 (>=4, P1 fixed)
+- `grep -c 'planned' README.md` = 1 (Matrix planned-state, P2 fixed)
+- `ls traefik/templates/*.yml.j2 | wc -l` = 22 (template count correct)
+
+### 4. `git submodule update --init --recursive`
+- Exit 0. `git submodule status` lists all 6 submodules cleanly:
+  devture 542a2d68/ea8c5cc7/9e72ba42/171edd6e + mash-playbook 7b06f141 + ssh-rtg 03e135c9.
+
+### 5. Commit set
+- Exactly the 13 planned commits present (47f5b1e..406cfd8), all unpushed.
+  Baseline commits 4d86620/e1d5b55/b2e1400/702da5e predate this plan (pre-plan, also unpushed).
+- T13 amended in F2/F3 (REPO-MAP minio→garage + 3 role README trailing newlines) — final SHA 406cfd8.
+
+## Verdict
+**PASS** — all F3 checks green or baseline-identical. No new failures, no pushes.

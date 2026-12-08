@@ -1,0 +1,35 @@
+# Task T33 Evidence — CODEOWNERS + SECURITY.md (homelab-sota-uplift)
+Date: 2026-08-26 | Branch: main | Commit: 891aeb79fc08efe08106dfafb308aa71e228d40c
+
+## Deliverables
+- .github/CODEOWNERS (18 lines): global `* @tensorov`; explicit `ansible/vendor/ @tensorov`
+  row with submodule caveat comment (ownership follows upstream; changes via
+  pinned-submodule update procedure, not direct edits).
+- SECURITY.md (45 lines, repo root): Supported scope (main branch, ansible/ IaC,
+  vendor/** out-of-scope → upstream), How to report (PRIVATE channel placeholder
+  clearly marked "TO-FILL BY OWNER: preferred contact" + GitHub Security Advisory
+  fallback), What to include, 90-day coordinated disclosure, Safe harbor note.
+
+## Review checklist
+[x] CODEOWNERS syntax subset used: directory patterns with trailing slash +
+    username mentions only (`*`, `ansible/vendor/`) — valid GitHub subset.
+    Last-match-wins semantics respected (vendor row after global row, same owner).
+[x] Author verified from git log: tensorov <krasnoglaziiik@vk.com> → @tensorov.
+    No invented emails/usernames anywhere in either file.
+[x] No secrets, no fake contacts; private-report placeholder explicitly TO-FILL.
+[x] SECURITY.md sections per spec: scope / report / contents / 90-day disclosure /
+    safe harbor. Concise and factual.
+[x] Submodule paths cross-checked against .gitmodules (7 submodules under
+    ansible/vendor/) — comment wording accurate for both submodules and vendored trees.
+[x] Commit contains EXACTLY the two files (git show --stat: 2 files changed,
+    63 insertions(+)); pathspec commit used (race-gotcha protection against foreign
+    staged files). Nothing else staged by this task; NOT pushed.
+[x] Evidence file unstaged (.omo/evidence/ untracked by convention).
+
+## Risks
+- Contact placeholder unfilled until owner sets preferred channel (GitHub Security
+  Advisory path works meanwhile). Flagged inline in SECURITY.md.
+- CODEOWNERS takes effect only on GitHub-hosted remote; on GitLab the equivalent
+  would need a separate CODEOWNERS config (out of scope for T33).
+- ansible/vendor/ row is documentation-grade (same owner as global rule); its value
+  is the caveat comment, not ownership differentiation.

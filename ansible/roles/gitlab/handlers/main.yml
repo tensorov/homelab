@@ -1,5 +1,6 @@
 ---
-- name: Restart gitlab
+- name: restart gitlab
   community.docker.docker_compose_v2:
     project_src: /opt/services/gitlab
     state: restarted
+  when: not ansible_check_mode

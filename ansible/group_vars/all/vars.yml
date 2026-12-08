@@ -1,6 +1,7 @@
 ---
 # ── General ───────────────────────────────────────────
 domain: zeitoven.ru
+secrets_env: production
 acme_email: "admin@{{ domain }}"
 timezone: Europe/Moscow
 
@@ -9,11 +10,11 @@ docker_edition: ce
 docker_compose_version: v2.32.0
 
 # ── Traefik ──────────────────────────────────────────
-traefik_image: traefik:v3.6.7
+traefik_image: traefik:v3.8.1
 traefik_network: traefik
 
 # ── Authentik ─────────────────────────────────────────
-authentik_image: ghcr.io/goauthentik/server:2025.12.3
+authentik_image: ghcr.io/goauthentik/server:2026.11.0
 authentik_postgres_version: 15-alpine
 authentik_redis_version: 7-alpine
 
@@ -43,8 +44,8 @@ uptime_kuma_domain: "status.{{ domain }}"
 garage_domain: "garage.{{ domain }}"
 mlflow_domain: "mlflow.{{ domain }}"
 ollama_domain: "ollama.{{ domain }}"
-openwebui_domain: "openwebui.{{ domain }}"
-litellm_domain: "litellm.{{ domain }}"
+openwebui_domain: "chat.{{ domain }}"
+litellm_hostname: "litellm.{{ domain }}"
 llamafactory_domain: "llama-factory.{{ domain }}"
 unsloth_domain: "unsloth.{{ domain }}"
 meilisearch_domain: "search.{{ domain }}"

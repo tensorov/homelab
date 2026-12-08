@@ -1,0 +1,95 @@
+# T5 evidence — ansible-matrix-mda-vendor (2026-08-26)
+Deliverable: ansible/playbooks/matrix.yml (guarded wrapper, parse-only verification)
+
+## File content: ansible/playbooks/matrix.yml
+---
+# matrix: guarded wrapper around the vendored matrix-docker-ansible-deploy playbook
+# INERT by default (repo-only stance) — accidental execution is impossible unless
+# the operator explicitly arms it:
+#   ansible-playbook -i inventories/production/hosts.yml \
+#     -e matrix_deploy_enabled=true playbooks/matrix.yml
+# matrix_deploy_enabled lives in group_vars/all/matrix_vars.yml (false); the CLI
+# -e override wins at runtime. mda's own tags (setup-all, install-all, start,
+# stop, ...) pass through unchanged — no tags are added here.
+
+- name: Matrix deployment guard (inert unless explicitly enabled)
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+    - name: Abort unless matrix_deploy_enabled is explicitly true
+      ansible.builtin.fail:
+        msg: >-
+          Matrix deployment is DISABLED in this repository (repo-only stance).
+          This wrapper refuses to run to prevent accidental execution of the
+          vendored matrix-docker-ansible-deploy playbook. To deploy for real,
+          review group_vars/all/matrix_vars.yml first, then re-run with
+          '-e matrix_deploy_enabled=true' on the command line.
+      when: not (matrix_deploy_enabled | default(false) | bool)
+
+- name: Import vendored matrix-docker-ansible-deploy setup playbook
+  ansible.builtin.import_playbook: ../vendor/matrix-docker-ansible-deploy/setup.yml
+  vars:
+    target: homelab
+
+## Verification (all run from ansible/ with PATH+=~/.local/bin)
+=== CMD: cd ansible && ansible-playbook --syntax-check playbooks/matrix.yml ===
+
+playbook: playbooks/matrix.yml
+EXIT=0
+
+=== CMD: cd ansible && yamllint --strict playbooks/matrix.yml ===
+EXIT=0
+
+=== GREP 1: import_playbook path ===
+27:  ansible.builtin.import_playbook: ../vendor/matrix-docker-ansible-deploy/setup.yml
+GREP1_EXIT=0
+
+=== GREP 2: target homelab ===
+29:    target: homelab
+GREP2_EXIT=0
+
+=== GREP 3: matrix_deploy_enabled ===
+6:#     -e matrix_deploy_enabled=true playbooks/matrix.yml
+7:# matrix_deploy_enabled lives in group_vars/all/matrix_vars.yml (false); the CLI
+16:    - name: Abort unless matrix_deploy_enabled is explicitly true
+23:          '-e matrix_deploy_enabled=true' on the command line.
+24:      when: not (matrix_deploy_enabled | default(false) | bool)
+GREP3_EXIT=0
+
+=== ASSERT: no connection strings in syntax-check output ===
+0
+NO_MATCHES (count=0)
+
+## Git state BEFORE staging
+ M .omo/boulder.json
+ M .omo/drafts/repo-analysis-improvements.md
+ M .omo/notepads/ansible-repo-improvements/learnings.md
+ M .omo/run-continuation/ses_078774774ffeiArRxdY66e2ZRF.json
+ M .omo/run-continuation/ses_092449fedffeK8eu7PVGpp718t.json
+ M .omo/run-continuation/ses_1099953ccffedEMj1KUhdqqXWA.json
+?? .omo/drafts/ansible-matrix-mda-vendor.md
+?? .omo/drafts/ansible-repo-analysis-fixes.md
+?? .omo/drafts/ansible-service-expansion.md
+?? .omo/evidence/
+?? .omo/notepads/ansible-matrix-mda-vendor/
+?? .omo/notepads/ansible-repo-analysis-fixes/
+?? .omo/notepads/ansible-service-expansion/
+?? .omo/plans/ansible-matrix-mda-vendor.md
+?? .omo/plans/ansible-repo-analysis-fixes.md
+?? .omo/plans/ansible-service-expansion.md
+?? .omo/run-continuation/ses_002ae99a3ffem6osIW045u40xH.json
+?? ansible/playbooks/matrix.yml
+
+## Commit
+commit 0b98c0b077d815b8613fc831ebd2e38aeef4c824
+Author: tensorov <krasnoglaziiik@vk.com>
+Date:   Wed Aug 26 02:18:38 2026 -0400
+
+    feat(ansible): add guarded matrix wrapper playbook
+
+ ansible/playbooks/matrix.yml | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+## Git state AFTER commit (staged must be empty)
+(end staged list)

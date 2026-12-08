@@ -3,7 +3,7 @@
 # Image tag, Docker network name, dashboard domain
 
 # Traefik container image tag
-traefik_image: traefik:v3.6.7
+traefik_image: traefik:v3.8.1
 # External Docker network for inter-service communication
 traefik_network: traefik
 # Fully qualified domain for the Traefik dashboard

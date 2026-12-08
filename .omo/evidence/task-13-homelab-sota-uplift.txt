@@ -1,0 +1,42 @@
+# Task T13 — Makefile check-mode parity with CI (homelab-sota-uplift)
+Date: 2026-08-26
+Commit: 61991c4 "build: make check-mode parity with CI" — 1 file changed, +37/-1, ONLY Makefile staged/committed.
+
+## Changed files
+- Makefile (repo root) — ONLY file in commit. No changes to .github/workflows/lint.yml or .github/ci-check-allowlist.txt (verified: git show --stat HEAD = Makefile only).
+
+## What was added
+1. `ALLOWLIST := $(CURDIR)/.github/ci-check-allowlist.txt` — absolute path var; allowlist file remains THE single source of truth (content never duplicated inline).
+2. `.PHONY` extended with check-mode molecule.
+3. `check-mode` target — mirrors .github/workflows/lint.yml step "ansible-playbook check mode (blocking, localhost stub)" semantics exactly:
+   - missing-allowlist guard → ERROR + exit 1
+   - `cd ansible && set -o pipefail` (CI working-directory: ansible)
+   - loop `playbooks/*.yml`; per-playbook: `out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local 2>&1 | tail -20) && rc=0 || rc=$?`
+   - PASS / ALLOWED FAILURE (`grep -qx "$base" "$ALLOWLIST"`) / FAIL → failures++
+   - final failures>0 → ERROR + exit 1
+4. `molecule` placeholder: `@echo "molecule not wired yet (plan task T23)"; exit 1`.
+
+## Verification
+### make -n check-mode
+Prints the full stub-inventory loop verbatim-equivalent to the CI step (allowlist guard, pipefail, tail -20 capture, grep -qx match, failure counter). Captured in session transcript.
+
+### Live `make check-mode` (full output /tmp/opencode/t13-check-mode-live.txt)
+EXIT=2. Per-playbook verdicts:
+- PASS: deploy-tunnels.yml (gate — matches CI expectation)
+- ALLOWED FAILURE ×7: backup.yml, deploy.yml, health.yml, matrix.yml, restore.yml, rotate-secrets.yml, update.yml — exactly the 7 entries in .github/ci-check-allowlist.txt
+- FAIL: bootstrap.yml exited 2 and is not allowlisted
+
+### bootstrap.yml divergence analysis (environmental, NOT a target defect)
+Local dev host is not Debian-family. Two stacked host artifacts:
+1. pre_task "Fail if not Debian" fires on `ansible_os_family != "Debian"` (bootstrap.yml:11).
+2. Diagnostic one-off with `-e ansible_os_family=Debian` (extra-var override, NOT part of the target): guard skipped (ok=1), then fails on `python3-apt must be installed to use check mode` — apt module needs python3-apt absent on this non-Debian host.
+On the CI ubuntu-latest runner neither layer exists (Debian family + python3-apt preinstalled) → bootstrap gates green in CI, as documented by the allowlist contract ("Playbooks NOT listed here must PASS check-mode in CI"). The allowlist pass/fail split itself is reproduced 1:1 locally.
+
+## Risks
+- Local `make check-mode` will always FAIL on non-Debian dev hosts via bootstrap.yml's OS guard — expected; CI is the authoritative gate for that playbook. Documented here so nobody "fixes" it by touching the guard or allowlist.
+- If a future playbook is added without an allowlist entry and cannot pass on a stub localhost, both CI and local make check-mode fail identically (parity holds).
+- molecule placeholder exits 1 by design until T23 wires real implementation — `make lint` does NOT depend on molecule, so no gate breakage.
+
+## Constraints honored
+- Nothing executed against homelab hosts (localhost stub only, --check --diff).
+- No push performed. Evidence unstaged (.omo/evidence/ untracked by convention).

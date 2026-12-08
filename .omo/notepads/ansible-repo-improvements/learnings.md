@@ -160,7 +160,7 @@ All 13 tasks meet or exceed their acceptance criteria. No blocking issues found.
 - **Impact**: `gitlab_backup_files.stdout_lines` will be empty → `docker cp` silently skipped.
 - **Fix**: Wrap in `/bin/sh -c "..."`.
 
-### Finding 2 (LOW) — health.yml Supabase URL inconsistency  
+### Finding 2 (LOW) — health.yml Supabase URL inconsistency
 - **File**: `ansible/playbooks/health.yml` line 39
 - **Problem**: URL uses `:8443/_/api/health` but supabase role's wait-for-health uses `/api/health` on standard port.
 - **Impact**: Likely false FAIL for Supabase in health summaries.

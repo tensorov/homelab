@@ -1,0 +1,48 @@
+# Task T14 — homelab-sota-uplift — depth-proof vault gitignores + staging exception
+Date: 2026-08-26 | Commit: 27421bf | Branch: main
+
+## Changed files
+- .gitignore (vault section :10-19 rewritten)
+- ansible/.gitignore (vault section :1-8 rewritten)
+
+## DECISION honored
+Staging vault ansible/inventories/staging/group_vars/all/vault.yml STAYS
+tracked-and-encrypted. NOT git rm --cached'd. Negation pattern placed AFTER
+the **/ globs (last match wins) in BOTH files:
+  root:      !ansible/inventories/staging/group_vars/all/vault.yml
+  ansible/:  !inventories/staging/group_vars/all/vault.yml   (relative to ansible/)
+Comment block above patterns cites docs/REPO-MAP.md Finding P0 (plaintext
+exposure history) + rotation via playbooks/rotate-secrets.yml.
+NOTE: ansible/.gitignore negation path is ansible/-relative by necessity —
+a literal "!ansible/inventories/..." inside ansible/.gitignore would resolve
+to ansible/ansible/inventories/... and never match. check-ignore proves intent.
+
+## Verification matrix
+$ git ls-files | grep -i vault            -> EXACTLY 5 entries:
+  ansible/decrypt_vault_password.sh
+  ansible/group_vars/all/mash_vault.yml.sample
+  ansible/group_vars/all/matrix_vault.yml.sample
+  ansible/group_vars/all/vault.yml.sample
+  ansible/inventories/staging/group_vars/all/vault.yml
+(count = 5)
+
+$ git check-ignore -v ansible/group_vars/all/vault.yml
+  ansible/.gitignore:5:**/group_vars/all/vault.yml  -> IGNORED (exit 0)
+$ git check-ignore -v ansible/inventories/production/group_vars/all/vault.yml
+  ansible/.gitignore:5:**/group_vars/all/vault.yml  -> IGNORED (exit 0)
+$ git check-ignore -v ansible/inventories/staging/group_vars/all/vault.yml
+  (no output) -> NOT ignored (exit 1)  [negation wins]
+$ git check-ignore -v ansible/some/deeper/vault-password
+  ansible/.gitignore:8:**/vault-password           -> IGNORED (exit 0)
+$ git check-ignore -v ansible/group_vars/all/vault.yml.sample
+  (no output) -> NOT ignored (exit 1)  [samples untouched]
+
+## Commit
+27421bf chore(secrets): depth-proof vault gitignores + annotated staging exception
+2 files changed, 18 insertions(+), 9 deletions(-) — pathspec commit on the 2 gitignores only.
+
+## Risks
+- **/vault-password now also ignores vault-password at any depth (vendor/**,
+  inventories/**) — strictly wider than before, intended depth-proofing.
+- Staging vault remains tracked; if it is ever decrypted in-tree it stays
+  visible to git (by design per P0 decision).

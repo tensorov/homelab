@@ -3,3 +3,4 @@
   community.docker.docker_compose_v2:
     project_src: "{{ unsloth_data_path }}"
     state: restarted
+  when: not ansible_check_mode

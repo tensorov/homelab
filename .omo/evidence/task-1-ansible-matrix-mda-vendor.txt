@@ -1,0 +1,30 @@
+T1: vendor matrix-docker-ansible-deploy submodule (pinned 41dffae7)
+Timestamp: 2026-08-17T07:42:00Z
+Plan: .omo/plans/ansible-matrix-mda-vendor.md
+Commit: 1c1d3ea54363aefc004a5ddc17ea3ba2c046ebd5
+Message: feat(ansible): vendor matrix-docker-ansible-deploy submodule (pinned 41dffae7)
+
+(a) git -C ansible/vendor/matrix-docker-ansible-deploy rev-parse HEAD
+41dffae7a06783dbb840a9ef2be869ee64a40630
+
+(b) grep -n "matrix-docker-ansible-deploy" .gitmodules
+19:[submodule "ansible/vendor/matrix-docker-ansible-deploy"]
+20:	path = ansible/vendor/matrix-docker-ansible-deploy
+21:	url = https://github.com/spantaleev/matrix-docker-ansible-deploy.git
+
+(c) git submodule status (clean = leading space)
+ 542a2d68db4e9a8e9bb4b508052760b900c7dce6 ansible/vendor/devture/com.devture.ansible.role.docker_sdk_for_python (heads/main)
+ ea8c5cc750c4e23d004c9a836dfd9eda82d45ff4 ansible/vendor/devture/com.devture.ansible.role.playbook_help (heads/main)
+ 9e72ba4230795ea5b0713b62810c437d02a587df ansible/vendor/devture/com.devture.ansible.role.systemd_docker_base (v1.5.0-0)
+ 171edd6e661767e6abd7d6a67eb21e790b9317c5 ansible/vendor/devture/com.devture.ansible.role.systemd_service_manager (v3.2.1-0)
+ 7b06f1419d79bcc4640113498c2a9a6c7bd1ea59 ansible/vendor/mash-playbook (heads/main)
+ 41dffae7a06783dbb840a9ef2be869ee64a40630 ansible/vendor/matrix-docker-ansible-deploy (41dffae7a)
+ 03e135c913c428f8a0ebf3cd336a670d85b807c1 ansible/vendor/ssh-rtg (heads/main)
+
+(d) git -C ansible/vendor/matrix-docker-ansible-deploy status --porcelain
+(empty)
+
+git show --stat HEAD (commit 1c1d3ea)
+ .gitmodules                                 | 3 +++
+ ansible/vendor/matrix-docker-ansible-deploy | 1 +
+ 2 files changed, 4 insertions(+)

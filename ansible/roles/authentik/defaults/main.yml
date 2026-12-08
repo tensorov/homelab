@@ -3,7 +3,7 @@
 # Image tags for server, Postgres, and Redis
 
 # Authentik server container image
-authentik_image: ghcr.io/goauthentik/server:2025.12.3
+authentik_image: ghcr.io/goauthentik/server:2026.11.0
 # Postgres image tag for the authentik database
 authentik_postgres_version: 15-alpine
 # Redis image tag for the authentik cache/queue

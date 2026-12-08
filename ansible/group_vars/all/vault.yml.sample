@@ -1,3 +1,8 @@
+# ── LEGACY ansible-vault sample (vendor roles only) ──────────
+# First-party secrets now use SOPS + age:
+#   ansible/group_vars/all/secrets.sops.yml.example
+#   ansible/secrets/<env>.sops.yml (encrypted, loaded by _load-secrets.yml)
+#
 # ── THIS IS A SAMPLE — REPLACE WITH REAL ENCRYPTED VALUES ──
 # Usage: ansible-vault encrypt group_vars/all/vault.yml
 #
@@ -53,6 +58,10 @@
 #
 # ── Search ─────────────────────────────────────────────
 # vault_meili_master_key:                               # Meilisearch admin key (MEILI_MASTER_KEY)
+#
+# ── LLM gateway ──
+# vault_litellm_master_key:                             # litellm master key (shared with open-webui)
+# vault_litellm_upstream_api_key:                       # upstream OpenAI-compatible API key
 #
 # ── Cloudflare DNS ────────────────────────────────────
 # Used by Traefik for DNS-01 ACME challenge (Let's Encrypt / ZeroSSL).

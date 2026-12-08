@@ -28,4 +28,6 @@
   community.docker.docker_compose_v2:
     project_src: "{{ llamafactory_data_path }}"
     state: present
-  when: llamafactory_enable | default(false)
+  when:
+    - llamafactory_enable | default(false)
+    - not ansible_check_mode

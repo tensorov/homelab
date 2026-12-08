@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # backup: database dumps + restic remote sync
 # Run manually or trigged by deploy.yml pre_tasks.
 # Requires: restic installed on host (for remote sync)
@@ -48,7 +51,7 @@
       when:
         - gitlab_enable | default(true)
         - gitlab_backup is succeeded
-        - gitlab_backup_files.stdout_lines | length > 0
+        - gitlab_backup_files.stdout_lines | default([]) | length > 0
       tags: [db-gitlab]
 
     # ── Supabase ────────────────────────────────────

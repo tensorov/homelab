@@ -14,6 +14,7 @@
 #   instead.
 
 domain: "staging.example.com"
+# secrets_env is set in host_vars/staging.yml (host_vars beat playbook group_vars).
 backup_dir: /opt/staging-services/backups
 traefik_enable: true
 authentik_enable: false

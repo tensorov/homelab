@@ -102,4 +102,6 @@
     project_src: "/opt/services/{{ item }}"
     state: present
   loop: "{{ service_list }}"
-  when: "lookup('vars', item | replace('-', '_') + '_enable') | bool"
+  when:
+    - "lookup('vars', item | replace('-', '_') + '_enable') | bool"
+    - not ansible_check_mode

@@ -1,5 +1,5 @@
 ---
-- name: Restart services stack
+- name: restart services stack
   community.docker.docker_compose_v2:
     project_src: "/opt/services/{{ item }}"
     state: restarted
@@ -10,3 +10,4 @@
     - smtp
     - opencode-webhook
     - opencode-web
+  when: not ansible_check_mode

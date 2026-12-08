@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # restore: restore databases from backup dumps
 # Usage: ansible-playbook restore.yml -e "backup_file=/opt/services/backups/supabase-2026-07-11.sql"
 

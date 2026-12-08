@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # matrix: guarded wrapper around the vendored matrix-docker-ansible-deploy playbook
 # INERT by default (repo-only stance) — accidental execution is impossible unless
 # the operator explicitly arms it:

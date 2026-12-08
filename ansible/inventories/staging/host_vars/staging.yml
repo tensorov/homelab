@@ -10,6 +10,9 @@
 # Domain — isolated DNS for staging (update your /etc/hosts or DNS)
 domain: "staging.example.com"
 
+# SOPS environment selection (host_vars beat group_vars/all)
+secrets_env: staging
+
 # Data paths — use staging prefix to avoid collision with production
 backup_dir: /opt/staging-services/backups
 

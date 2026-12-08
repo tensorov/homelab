@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # health: check all services are responsive
 
 - name: Health check
@@ -72,7 +75,8 @@
         name: smtp
       register: health_smtp
       changed_when: false
-      failed_when: health_smtp.exists == false
+      # Report-only: a missing container must not abort the whole health run.
+      failed_when: false
 
     - name: Check Jupyter
       uri:
@@ -279,7 +283,7 @@
           Supabase:  {{ 'OK' if not health_supabase.failed else 'FAIL' }}
           SearXNG:   {{ 'OK' if not health_searxng.failed else 'FAIL' }}
           MiroTalk:  {{ 'OK' if not health_mirotalk.failed else 'FAIL' }}
-          SMTP:      {{ 'OK' if health_smtp is defined and health_smtp.container.State.Status == 'running' else 'FAIL' }}
+          SMTP:      {{ 'OK' if health_smtp.container and health_smtp.container.State.Status == 'running' else 'FAIL' }}
           Jupyter:   {{ 'OK' if not health_jupyter.failed else 'FAIL' }}
           Prometheus:  {{ 'OK' if not health_prometheus.failed else 'FAIL' }}
           Grafana:     {{ 'OK' if not health_grafana.failed else 'FAIL' }}

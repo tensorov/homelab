@@ -1,0 +1,48 @@
+---
+name: integration
+
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  microvm:
+    # Requires a self-hosted runner with /dev/kvm, a usable tun/tap device,
+    # passwordless sudo (tap + NAT), firecracker (auto-downloaded), qemu-img,
+    # sfdisk, e2fsprogs (debugfs/e2fsck/resize2fs), xorriso and ssh.
+    # GitHub-hosted runners cannot run this (no nested KVM); local developers
+    # use `make integration`.
+    runs-on: [self-hosted, linux, kvm]
+    timeout-minutes: 60
+    env:
+      INTEGRATION_BACKEND: firecracker
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+
+      - name: Check microVM prerequisites
+        run: |
+          set -eux
+          test -r /dev/kvm
+          for b in qemu-img sfdisk debugfs e2fsck resize2fs xorriso iptables ip curl ssh flock; do
+            command -v "$b"
+          done
+          sudo -n true
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible
+        run: |
+          pip install --upgrade pip
+          pip install 'ansible-core>=2.18.20,<2.19'
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: Run MicroVM integration
+        run: make integration

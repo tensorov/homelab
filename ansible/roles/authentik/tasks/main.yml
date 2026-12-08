@@ -34,3 +34,4 @@
     project_src: /opt/services/authentik
     state: present
   register: authentik_output
+  when: not ansible_check_mode

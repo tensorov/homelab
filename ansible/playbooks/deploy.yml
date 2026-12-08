@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # deploy: main playbook — full stack deployment
 # Tags allow granular runs: --tags traefik,authentik,gitlab,supabase,services
 

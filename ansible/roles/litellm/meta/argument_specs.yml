@@ -1,0 +1,46 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy the litellm OpenAI-compatible gateway.
+    options:
+      domain:
+        type: str
+        required: true
+        description: Base DNS domain used to derive litellm_hostname.
+      litellm_enable:
+        type: bool
+        default: true
+        description: Deploy the litellm stack.
+      litellm_hostname:
+        type: str
+        description: Fully qualified public host for the gateway.
+      litellm_data_path:
+        type: str
+        default: /opt/services/litellm
+        description: Host directory for the compose project and config.
+      litellm_container_image:
+        type: str
+        default: ghcr.io/berriai/litellm:v1.112.3
+        description: litellm container image.
+      litellm_port:
+        type: int
+        default: 4000
+        description: Container/host port (bound to 127.0.0.1).
+      litellm_upstream_api_base:
+        type: str
+        default: https://api.openai.com/v1
+        description: Upstream OpenAI-compatible API base URL.
+      litellm_upstream_api_key:
+        type: str
+        default: ""
+        no_log: true
+        description: Upstream API key.
+      litellm_models:
+        type: list
+        elements: dict
+        description: model_list entries rendered into config.yaml.
+      vault_litellm_master_key:
+        type: str
+        default: sk-litellm-change-me
+        no_log: true
+        description: Master key clients (incl. open-webui) use against litellm.

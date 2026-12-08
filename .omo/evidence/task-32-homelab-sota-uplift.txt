@@ -1,0 +1,23 @@
+T32: CHANGELOG.md via git-cliff
+================================================================
+Deliverables:
+  cliff.toml      (git-cliff config, conventional commits, group_by, links)
+  CHANGELOG.md    (generated, 80 entries)
+  Makefile        (target `changelog` -> git-cliff --config cliff.toml --output CHANGELOG.md)
+
+Known defect fixed:
+  The pre-existing on-disk CHANGELOG.md had entries CONCATENATED with no newline
+  between them (e.g. "...([e1bf3e8](...))- Exclude extras/..."). The template on
+  disk (cliff.toml body) is correct (no trailing backslash on the commit-entry
+  line), so the artifact was regenerated after finalizing the template. The
+  concatenation defect no longer reproduces.
+
+Validation performed:
+  - regeneration: /tmp/opencode/git-cliff-2.14.1/git-cliff --config cliff.toml --output /tmp/opencode/cl-test.md
+  - 80 '- ' entries; grep '))-' finds ZERO concatenation defects
+  - spot-check hashes present: 657e583, 6c13fbd, 8fa132d
+  - `make -n changelog` expands correctly (target exists, recipe valid)
+
+Verdict: PASS. Committed 1e54472 "build: changelog via git-cliff".
+Deviation: git-cliff installed from prebuilt release tarball (not cargo install) —
+the binary is NOT vendored into the repo; Makefile comment documents installation.

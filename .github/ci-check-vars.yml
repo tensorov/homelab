@@ -1,0 +1,78 @@
+---
+# CI-only dummy values for `ansible-playbook --check` on the stub localhost
+# inventory. These are NOT secrets and must never be used for a real deploy.
+# Purpose: let check-mode render templates and exercise the playbooks instead
+# of failing early on undefined vault_* variables.
+#
+# Used by .github/workflows/lint.yml and `make check-mode`.
+
+# Core
+domain: ci.example.com
+acme_email: ci@example.com
+cf_api_email: ci@example.com
+cf_dns_api_token: ci-cloudflare-token
+
+# Authentik
+vault_authentik_secret_key: ci-authentik-secret-key
+vault_authentik_postgres_password: ci-pg
+vault_authentik_bootstrap_token: ci-token
+vault_authentik_bootstrap_password: ci-password
+vault_authentik_email_password: ci-email
+
+# GitLab
+vault_gitlab_root_password: ci-root
+vault_gitlab_secret_key: ci-secret
+vault_gitlab_runner_token: ci-runner-token
+vault_gitlab_postgres_password: ci-pg
+vault_gitlab_smtp_password: ci-smtp
+vault_gitlab_email_from: gitlab@ci.example.com
+vault_gitlab_email_reply_to: reply@ci.example.com
+vault_gitlab_oauth_client_secret: ci-oauth
+
+# Mail
+vault_smtp_password: ci-smtp
+vault_smtp_user: ci-smtp-user
+
+# Jupyter
+vault_jupyter_postgres_password: ci-pg
+vault_jupyterhub_crypt_key: ci-crypt-key
+vault_jupyter_oauth_client_id: ci-client
+vault_jupyter_oauth_client_secret: ci-client-secret
+
+# Services
+vault_searxng_secret_key: ci-searxng
+vault_mirotalk_oidc_client_id: ci-client
+vault_mirotalk_oidc_client_secret: ci-client-secret
+vault_opencode_web_oauth_client_id: ci-client
+vault_opencode_web_oauth_client_secret: ci-client-secret
+vault_pgadmin_email: ci@example.com
+vault_pgadmin_password: ci-password
+
+# Search
+vault_meili_master_key: ci-meili-master-key
+
+# Supabase
+vault_supabase_postgres_password: ci-pg
+vault_supabase_jwt_secret: ci-jwt
+vault_supabase_anon_key: ci-anon
+vault_supabase_service_role_key: ci-service
+vault_supabase_dashboard_password: ci-password
+vault_supabase_dashboard_username: admin
+
+# Storage / backups
+vault_restic_password: ci-restic
+vault_garage_rpc_secret: ci-garage-rpc
+vault_garage_admin_token: ci-garage-admin
+vault_garage_metrics_token: ci-garage-metrics
+vault_garage_default_access_key: ci-garage-access
+vault_garage_default_secret_key: ci-garage-secret
+
+# ML
+vault_mlflow_access_key_id: ci-mlflow-access
+vault_mlflow_secret_access_key: ci-mlflow-secret
+vault_litellm_master_key: ci-litellm-master
+vault_litellm_upstream_api_key: ci-litellm-upstream
+
+# Notifications
+vault_telegram_bot_token: ci-telegram
+vault_telegram_chat_id: "0"

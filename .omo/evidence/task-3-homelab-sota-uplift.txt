@@ -1,0 +1,18 @@
+# Task 3 evidence — homelab-sota-uplift T3
+date: 2026-08-26T12:05:59Z
+scope: ansible/playbooks/backup.yml ONLY
+change: pure key reorder of 'Restic remote operations' block task to canonical name -> when -> block -> always; zero semantic changes
+note: first attempt 722aedd accidentally captured externally-staged files (README.md, 8 roles/*/meta/main.yml staged by a concurrent process); rewritten via reset --soft + selective re-commit as 03c2be5 containing ONLY backup.yml (+4/-4). Commit order T1->T2->T3 preserved; nothing pushed.
+
+--- git show --stat HEAD ---
+03c2be5 fix(ansible): normalize task key order in restic stanza (lint debt 4/4 — file green)
+ ansible/playbooks/backup.yml | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+== T3 verification (after commit 3 — FINAL) ==
+WARNING  Skipped installing collection dependencies due to running in offline mode.
+
+Passed: 0 failure(s), 0 warning(s) in 1 files processed of 1 encountered. Last profile that met the validation criteria was 'production'.
+LINT_EXIT=0
+YAML_EXIT=0
+SYNTAX_EXIT=0

@@ -1,0 +1,27 @@
+=== T29: guarded restic integrity check stanza in backup.yml (2026-09-10) ===
+Commit: 9968b64 (backup.yml +46 lines only, pathspec commit)
+
+--- Guard default-false proof (grep) ---
+248:      when: restic_check_enable | default(false) | bool
+
+--- Syntax-check (parse-only, exit 0) ---
+ansible-playbook playbooks/backup.yml --syntax-check -i 'localhost,' -c local -> exit 0
+
+--- Inertness proof: --list-tasks shows stanza listed, never executed ---
+21:      Create restic password file	TAGS: [backup, remote]
+22:      Write restic password to file	TAGS: [backup, remote]
+23:      Sync backup dir to remote (restic)	TAGS: [backup, remote]
+24:      Forget old restic snapshots (retain 30 daily, 12 monthly)	TAGS: [backup, remote]
+25:      Create restic password file (check)	TAGS: [backup, dr-check]
+26:      Write restic password to file (check)	TAGS: [backup, dr-check]
+27:      Restic repository consistency check	TAGS: [backup, dr-check]
+28:      Restic spot-check 5% of backup data	TAGS: [backup, dr-check]
+list-tasks rc=0 (parse-only; stanza listed under dr-check tag)
+
+--- Lint gates ---
+yamllint: exit 0
+ansible-lint: 0 failures (production profile passed)
+
+--- AUTHORED-ONLY confirmation ---
+restic check stanza NEVER executed: no ansible-playbook run of backup.yml beyond
+--syntax-check/--list-tasks (parse-only). Real remote repo untouched.

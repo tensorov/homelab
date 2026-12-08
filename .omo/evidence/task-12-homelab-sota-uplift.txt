@@ -1,0 +1,59 @@
+# T12 — ansible-lint profile raise toward `shared` (2026-08-26)
+
+## STEP 1: Probe
+Command: `cd ansible && ansible-lint --profile shared .`
+Exit code: 0
+Full output (/tmp/opencode/t12-shared-probe.txt, 5 lines):
+- 3 WARNING lines only (offline-mode collection skip; vault.yml decryption warnings for
+  inventories/staging/group_vars/all/vault.yml — pre-existing, informational)
+- "Passed: 0 failure(s), 0 warning(s) in 153 files processed of 166 encountered.
+  Profile 'shared' was required, but 'production' profile passed."
+
+### Violation counts by rule at --profile shared
+ZERO rule findings. No `rule[tag]` lines anywhere in output (grep verified:
+0 matches). Nothing to count.
+
+Baseline comparison (`ansible-lint --config-file .ansible-lint .`, exit 0):
+"Last profile that met the validation criteria was 'production'." — identical
+file set, zero findings.
+
+## STEP 2: Decision gate
+NEW violations surfaced by shared profile vs current settings: **0**.
+Gate threshold <= 15 → **RAISE**.
+
+Note: repo actually satisfies the *production* profile today (debt zeroed earlier
+same day on backup.yml + T7 hardening work). `shared` is pinned as the CI floor
+per plan; production headroom documented but NOT pinned (plan target is shared;
+higher pin is a future decision for the plan owner).
+
+## Change applied
+ansible/.ansible-lint: added `profile: shared` (+ 2-line rationale comment).
+skip_list additions: NONE — zero rules newly surfaced, so no addition is
+justified. Existing skip_list untouched. exclude_paths untouched (.git/.github/
+extras/vendor preserved). No other file modified.
+
+backup.yml guard check: the original 4 violation classes (risky-file-permissions,
+args[module], key-order) remain genuinely fixed and are NOT skip-listed — no
+findings exist for them at any profile probed.
+
+## Final verification
+Command: `cd ansible && ansible-lint --config-file .ansible-lint .`
+Exit code: 0
+Output tail: "Passed: 0 failure(s), 0 warning(s) in 153 files processed of 166
+encountered. Profile 'shared' was required, but 'production' profile passed."
+
+## Commit
+chore(lint): raise ansible-lint profile to shared (probe clean, no skip-list deltas)
+Pathspec commit: ONLY ansible/.ansible-lint staged via `git commit -- ansible/.ansible-lint`.
+
+## Risks
+1. Future waves adding content (molecule wiring W5, devsec roles W6) may trip
+   shared-profile rules not exercised today; the pinned floor will then surface
+   them in CI — intended behavior, not a regression risk.
+2. args[module] templated-enum FATAL gotcha (T7): did NOT trigger at shared
+   profile in this probe; if a future edit reintroduces a dynamic enum module
+   arg outside the task-level `args:` keyword pattern, it would fail here.
+   Documented conflict path per inherited wisdom: such a finding must be fixed,
+   never papered over.
+3. Vault-decryption WARNINGs on staging vault.yml are cosmetic (offline mode,
+   no vault password in lint env); unchanged by this task.

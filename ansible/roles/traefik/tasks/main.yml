@@ -67,3 +67,4 @@
     project_src: /opt/services/traefik
     state: "{{ 'restarted' if traefik_force_restart | default(false) else 'present' }}"
   register: traefik_output
+  when: not ansible_check_mode

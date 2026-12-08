@@ -19,7 +19,7 @@
   template:
     src: config.yaml.j2
     dest: "{{ litellm_data_path }}/config.yaml"
-    mode: '0644'
+    mode: '0600'
   notify: restart litellm
   when: litellm_enable | default(false)
 
@@ -27,4 +27,6 @@
   community.docker.docker_compose_v2:
     project_src: "{{ litellm_data_path }}"
     state: present
-  when: litellm_enable | default(false)
+  when:
+    - litellm_enable | default(false)
+    - not ansible_check_mode

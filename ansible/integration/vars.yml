@@ -1,0 +1,16 @@
+---
+# Integration-test variables. Applied with -e @integration/vars.yml on the
+# disposable MicroVM only. Never used against a real host.
+domain: integration.test
+acme_email: admin@integration.test
+traefik_dashboard_domain: traefik.integration.test
+cf_api_email: integration@example.invalid
+cf_dns_api_token: integration-dummy-token
+
+# Keep the converge small and avoid contacting real DNS/ACME or other services.
+deploy_all_services: false
+traefik_log_level: INFO
+
+# Hardening is intentionally off in the test VM.
+common_hardening_enable: false
+cis_hardening_enable: false

@@ -46,7 +46,7 @@ Each role is a single `main.yml` per directory (counts above are file counts).
 | `update.yml` | Pull latest images + restart | per-stack |
 | `backup.yml` | DB dumps + restic remote sync | tags: `local`, `remote` |
 | `restore.yml` | Restore from backup | manual recovery |
-| `rotate-secrets.yml` | Vault + service secret rotation | |
+| `rotate-secrets.yml` | Service secret rotation (legacy vault wording) | |
 | `health.yml` | HTTP health checks | 22 services; Garage + Phase B checks at lines 107–217 |
 
 Plus support files: `logrotate.conf.j2`, `notify/` directory.
@@ -80,12 +80,14 @@ Plus support files: `logrotate.conf.j2`, `notify/` directory.
 | File | Size | Tracked | Content |
 |------|------|---------|---------|
 | `vars.yml` | 3008 B | ✅ | non-secret vars: domains, `service_list`, enable toggles, `backup_dir`, `docker_compose_version: v2.32.0` |
-| `vault.yml.sample` | 2641 B | ✅ | template for encrypted secrets |
+| `vault.yml.sample` | 2641 B | ✅ | legacy ansible-vault template (vendor roles) |
+| `secrets.sops.yml.example` | — | ✅ | plaintext SOPS template for first-party secrets |
 | `mash_vars.yml` | 2114 B | ✅ | mash-playbook role vars |
 | `mash_vault.yml.sample` | 1595 B | ✅ | mash secret template |
 
-⚠️ **No encrypted `vault.yml` exists** in `group_vars/all/`. The only real vault file lives in
-staging — see Finding P0.
+⚠️ First-party secrets migrated to SOPS (2026-12-08): `ansible/secrets/staging.sops.yml`
+(encrypted, placeholders) plus `secrets.sops.yml.example`. No plaintext `vault.yml` remains;
+`vault-password` is legacy for vendor roles only. See Finding P0.
 
 ## 5. repos/ mirrors
 
@@ -107,7 +109,7 @@ checkouts for infra-wide changes.
 - `Makefile` (repo **root**, not `ansible/`) — `lint: pre-commit ansible-lint yamllint shellcheck`;
   other targets: deploy/update/backup/restore/rotate-secrets/health/bootstrap/syntax-check.
   `ANSIBLE_DIR := ansible`.
-- `ansible/ansible.cfg` — `roles_path = roles:vendor/ssh-rtg/ansible/roles:vendor/mash-playbook/roles:vendor/devture` (line 16); **no `vault_password_file`** configured (though `decrypt_vault_password.sh` exists).
+- `ansible/ansible.cfg` — `roles_path = roles:vendor/ssh-rtg/ansible/roles:vendor/mash-playbook/roles:vendor/devture` (line 16). First-party secrets are loaded explicitly by `playbooks/_load-secrets.yml` via `community.sops.load_vars`; the community.sops vars plugin is intentionally disabled (host_group_vars precedence). `vault_password_file = vault-password` remains for legacy vendor roles.
 - `.pre-commit-config.yaml` (repo root) — ansible-lint v25.1.0, yamllint v1.35.1,
   pre-commit-hooks v5.0.0 (trailing-whitespace, end-of-file-fixer, check-yaml, check-json,
   check-added-large-files 500 KB, detect-private-key), gitleaks v8.24.0.
@@ -152,10 +154,12 @@ This is the pattern every new service must follow — including Phase B services
 - **Fix status**: ✅ **RESOLVED (2026-08-14, commit `fix: encrypt staging vault.yml`)** —
   file encrypted in place with the existing shared `ansible/vault-password`
   (AES256, `$ANSIBLE_VAULT;1.1`), values byte-identical (decrypt-compare SHA256 match
-  `4f72d95f…`), `vault_password_file = vault-password` added to `ansible/ansible.cfg`.
-  Plaintext history exposure remains (commit `8a6d9bb` + any before it) — see the
-  **security note (§12)**: credentials were staging-only `CHANGE_ME` placeholders, so
-  rotation is a flagged follow-up, not an emergency.
+  `4f72d95f…`).
+- **Migration (2026-12-08)**: staging vault replaced by `ansible/secrets/staging.sops.yml`
+  (SOPS + age, placeholders) loaded explicitly by `playbooks/_load-secrets.yml`. The old
+  shared `ansible/vault-password` still decrypts historical ciphertext, so **rotate all
+  production secrets** before treating it as retired. Plaintext history (commit `8a6d9bb`
+  and earlier) remains; contents were staging-only `CHANGE_ME` placeholders.
 
 ### P1 — devture vendor dirs were gitlinks, not submodules (broken checkout)
 
@@ -273,13 +277,14 @@ Backup coverage: mlflow SQLite dump + meilisearch data + garage data mirrored in
 
 ## 12. Security note (exposure recap)
 
-1. **P0**: staging plaintext vault was tracked in git history (commit `8a6d9bb`) — **now
-   encrypted in place** (2026-08-14) with the shared `ansible/vault-password`; values
-   unchanged. The plaintext remains in git *history*; contents were staging-only
-   `CHANGE_ME` placeholders, so rotation is a flagged follow-up, not an emergency.
-   `vault_password_file = vault-password` is now set in `ansible/ansible.cfg`.
-2. **vault password wiring**: `ansible/decrypt_vault_password.sh` exists but is NOT
-   configured in `ansible.cfg` (`vault_password_file` absent) — vault usage requires manual
-   `--vault-password-file` or `ANSIBLE_VAULT_PASSWORD` env.
+1. **P0**: staging plaintext vault was tracked in git history (commit `8a6d9bb`) — now
+   migrated to SOPS+age (`ansible/secrets/staging.sops.yml`, 2026-12-08). Plaintext history
+   and the old shared `vault-password` still exist, and the latter decrypts historical
+   ciphertext, so production secrets must be rotated. Contents were staging-only
+   `CHANGE_ME` placeholders.
+2. **Secret loading**: first-party secrets load via `playbooks/_load-secrets.yml`
+   (`community.sops.load_vars`); `vault-password` is legacy for vendor roles only. CI is
+   keyless (`SOPS_ANSIBLE_AWX_DISABLE_VARS_PLUGIN_TEMPORARILY=true`) and uses
+   `.github/ci-check-vars.yml` placeholders.
 3. **Ports**: all service ports bind `127.0.0.1` only (service-role pattern) — no
    unintended public exposure; public ingress is Traefik only.

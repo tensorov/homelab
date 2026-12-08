@@ -14,6 +14,7 @@
     - /opt/services/ai/supabase/docker/volumes/functions
     - /opt/services/ai/supabase/docker/volumes/logs
     - /opt/services/ai/supabase/docker/volumes/pooler
+  when: supabase_enable | default(false)
 
 - name: Deploy .env
   template:
@@ -21,6 +22,7 @@
     dest: /opt/services/ai/supabase/docker/.env
     mode: '0600'
   no_log: true
+  when: supabase_enable | default(false)
 
 - name: Deploy docker-compose.yml
   template:
@@ -29,6 +31,7 @@
     mode: '0644'
   notify: restart supabase
   no_log: true
+  when: supabase_enable | default(false)
 
 - name: Deploy Kong declarative config
   template:
@@ -36,6 +39,7 @@
     dest: /opt/services/ai/supabase/docker/volumes/api/kong.yml
     mode: '0644'
   notify: restart supabase
+  when: supabase_enable | default(false)
 
 - name: Start Supabase
   community.docker.docker_compose_v2:
@@ -43,6 +47,9 @@
     state: present
   register: supabase_output
   no_log: true
+  when:
+    - supabase_enable | default(false)
+    - not ansible_check_mode
 
 - name: Wait for Supabase health
   uri:
@@ -55,4 +62,6 @@
   until: supabase_result.status == 200
   retries: 10
   delay: 10
-  when: supabase_check_health | default(false)
+  when:
+    - supabase_enable | default(false)
+    - supabase_check_health | default(false)

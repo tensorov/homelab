@@ -20,17 +20,21 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    env:
+      # Keyless CI: do not try to decrypt SOPS files. Dummy vault_* values come
+      # from .github/ci-check-vars.yml via check-mode.
+      SOPS_ANSIBLE_AWX_DISABLE_VARS_PLUGIN_TEMPORARILY: "true"
     defaults:
       run:
         working-directory: ansible
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: 'recursive'
 
       - name: Install Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           # Cache key = this workflow, so editing the pinned install line busts the cache.
@@ -40,8 +44,14 @@ jobs:
       - name: Install tools
         run: |
           pip install --upgrade pip
-          pip install 'ansible-core>=2.18.19,<2.19' ansible-lint yamllint pre-commit
-          ansible-galaxy collection install community.docker community.general community.crypto ansible.posix devsec.hardening
+          pip install 'ansible-core>=2.18.20,<2.19' ansible-lint yamllint pre-commit molecule 'molecule-plugins[docker]'
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Install sops
+        run: |
+          curl -fsSL -o /tmp/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          sudo install -m 0755 /tmp/sops /usr/local/bin/sops
+          sops --version
 
       - name: yamllint
         run: yamllint --strict .
@@ -70,7 +80,10 @@ jobs:
             echo "=== $pb ==="
             # Stub inventory: throwaway localhost, connection=local. Never the
             # production inventory, never SSH — safe dry-run on the CI runner.
-            out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local 2>&1 | tail -20) && rc=0 || rc=$?
+            # -e group_vars/all/vars.yml loads non-secret config; ci-check-vars.yml
+            # supplies dummy vault_* values so templates actually render.
+            out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local \
+              -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml 2>&1 | tail -20) && rc=0 || rc=$?
             echo "$out"
             if [ "$rc" -eq 0 ]; then
               echo "PASS: $base"
@@ -85,6 +98,13 @@ jobs:
             echo "::error::$failures playbook(s) failed check-mode and are not in .github/ci-check-allowlist.txt"
             exit 1
           fi
+
+      - name: molecule syntax (scenario validity)
+        run: |
+          for s in authentik common gitlab services supabase traefik; do
+            echo "=== molecule syntax: $s ==="
+            ( cd extras && molecule syntax -s "$s" )
+          done
 
       - name: pre-commit (ansible-focused)
         env:
@@ -103,18 +123,30 @@ jobs:
             echo "No shell scripts found, skipping shellcheck"
           fi
 
-      - name: Validate vault sample
+      - name: Validate secret templates
+        working-directory: ${{ github.workspace }}
         run: |
-          if grep -q '^\$ANSIBLE_VAULT' group_vars/all/vault.yml.sample 2>/dev/null; then
+          if grep -q '^\$ANSIBLE_VAULT' ansible/group_vars/all/vault.yml.sample 2>/dev/null; then
             echo "vault.yml.sample contains real encrypted data!"
             exit 1
           fi
           echo "vault.yml.sample is safe"
-          if grep -q '^\$ANSIBLE_VAULT' group_vars/all/matrix_vault.yml.sample 2>/dev/null; then
+          if grep -q '^\$ANSIBLE_VAULT' ansible/group_vars/all/matrix_vault.yml.sample 2>/dev/null; then
             echo "matrix_vault.yml.sample contains real encrypted data!"
             exit 1
           fi
           echo "matrix_vault.yml.sample is safe"
+
+      - name: Validate SOPS secrets are encrypted
+        working-directory: ${{ github.workspace }}
+        run: |
+          mapfile -t files < <(git ls-files '*.sops.yml' '*.sops.yaml')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no SOPS files tracked"
+            exit 0
+          fi
+          scripts/secrets/check-encrypted.sh "${files[@]}"
+          git ls-files -z ':!ansible/vendor' | xargs -0 scripts/secrets/no-private-keys.sh
 
       - name: Check repos/templates consistency
         working-directory: ${{ github.workspace }}

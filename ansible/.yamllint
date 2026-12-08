@@ -3,6 +3,8 @@ extends: default
 
 ignore:
   - vendor/
+  # SOPS-encrypted blobs are not plain YAML; never lint their ciphertext.
+  - secrets/
 
 rules:
   line-length:

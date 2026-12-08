@@ -1,0 +1,13 @@
+=== T4: add MIT LICENSE — 2026-08-26T12:00:29Z ===
+
+## Verification
+$ test -f LICENSE && grep -q "MIT License" LICENSE && grep -q "tensorov" LICENSE
+VERIFY: ALL PASS
+
+## Commit
+7e2c683 chore: add MIT LICENSE (docs already claim it)
+ LICENSE | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+## Changed files (this commit)
+LICENSE

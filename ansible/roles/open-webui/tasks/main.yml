@@ -19,4 +19,6 @@
   community.docker.docker_compose_v2:
     project_src: "{{ openwebui_data_path }}"
     state: present
-  when: openwebui_enable | default(false)
+  when:
+    - openwebui_enable | default(false)
+    - not ansible_check_mode

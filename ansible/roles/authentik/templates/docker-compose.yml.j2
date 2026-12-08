@@ -1,7 +1,5 @@
 # {{ ansible_managed }}
 
-version: "3.8"
-
 services:
   postgresql:
     image: postgres:{{ authentik_postgres_version }}
@@ -38,7 +36,7 @@ services:
       - traefik
 
   authentik-static:
-    image: nginx:alpine
+    image: nginx:1.30.8-alpine
     container_name: authentik-static
     volumes:
       - authentik_media:/usr/share/nginx/html:ro

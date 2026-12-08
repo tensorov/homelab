@@ -4,6 +4,8 @@
 
 # Edition of Docker to install (ce = Community Edition)
 docker_edition: ce
+# Docker apt distribution path: Debian uses /linux/debian, everything else /linux/ubuntu
+docker_apt_os: "{{ 'debian' if ansible_distribution == 'Debian' else 'ubuntu' }}"
 # Version of Docker Compose plugin to install
 docker_compose_version: v2.32.0
 # System timezone for the host

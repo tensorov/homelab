@@ -1,0 +1,36 @@
+# T16 — Renovate dry-run coverage probe (homelab-sota-uplift)
+Date: 2026-08-26 | Repo: /home/izyabretatel/gits/gitlab/home-datacenter | branch main @ f3e90f8
+Full probe artifact: .omo/evidence/renovate-probe.txt
+
+## Command attempts
+1. `npx --yes renovate@latest --platform=local` -> FAIL: engines gate requires node
+   ^24.11.0, host node v26.7.0 ("Unsupported node environment detected").
+2. FALLBACK USED: official docker image renovate/renovate:latest (v44.46.3,
+   digest sha256:84b654a1...) with LOG_LEVEL=debug, platform=local.
+   - Pass A default config: /tmp/opencode/renovate-probe3.log (exit 0)
+   - Pass B draft config via RENOVATE_CONFIG_FILE mount:
+     /tmp/opencode/renovate-probe6.log (exit 0)
+
+## Per-manager matched-dependency counts (Pass B, draft config)
+| manager        | files | deps |
+|----------------|-------|------|
+| github-actions | 1     | 4    |
+| regex (custom) | 45 templates scanned | 8 |
+| ansible        | 16    | 0    |
+| ansible-galaxy | 1     | 0 (collections unpinned) |
+| docker-compose | 0 (.yml.j2 invisible to native pattern) | 0 |
+TOTAL: 7 files / 12 deps.
+
+## vs current dependabot baseline
+- dependabot docker x4 role dirs: EFFECTIVE 0 deps (cannot parse
+  docker-compose.yml.j2 templates).
+- dependabot github-actions monthly: 4 deps.
+=> baseline effective total 4 deps; renovate plan 12 deps (+8 docker surface).
+
+## Probe gotchas (documented in renovate-probe.txt)
+- platform=local reads GIT TREE: untracked config invisible -> draft fed via
+  RENOVATE_CONFIG_FILE mount (no premature commit).
+- matchStrings compiled WITHOUT multiline flag: \$ anchor = EOF-only ->
+  anchorless pattern required; jinja {{ excluded by charsets naturally.
+
+VERDICT: GO

@@ -17,6 +17,15 @@
 **/group_vars/all/mash_vault.yml
 **/vault-password
 !ansible/inventories/staging/group_vars/all/vault.yml
+
+# SOPS: encrypted *.sops.yml files ARE tracked; plaintext/decrypted copies are not.
+!ansible/inventories/staging/group_vars/all/secrets.sops.yml
+**/group_vars/all/secrets.yml
+**/*.sops.yml.dec
+**/*.decrypted.*
+**/*.plain.yml
+**/age-key*.txt
+**/keys.txt
 **/*.retry
 
 # OS files

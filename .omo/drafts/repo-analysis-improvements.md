@@ -10,8 +10,8 @@ approach: Research-first — comprehensive audit of codebase health, gaps, and o
 
 ## Executive Summary
 
-**home-datacenter** — Ansible IaC for zeitoven.ru homelab. 6 roles, 8 playbooks, 36 templates, 1 submodule. 
-После недавнего раунда улучшений (ansible-repo-improvements + three-initiatives) кодовая база в хорошем состоянии, 
+**home-datacenter** — Ansible IaC for zeitoven.ru homelab. 6 roles, 8 playbooks, 36 templates, 1 submodule.
+После недавнего раунда улучшений (ansible-repo-improvements + three-initiatives) кодовая база в хорошем состоянии,
 но остаётся 20+ потенциальных улучшений от косметических до архитектурных.
 
 ## Repository Topology

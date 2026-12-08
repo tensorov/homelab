@@ -26,6 +26,8 @@ exclude_paths:
   - .github/
   - extras/
   - vendor/
+  # SOPS-encrypted blobs are not plain YAML.
+  - secrets/
 
 # Only lint our own roles, not galaxy content
 mock_modules: []

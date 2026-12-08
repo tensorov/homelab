@@ -1,0 +1,174 @@
+T18 — homelab-sota-uplift: RAW molecule probe + per-scenario strategy table
+Date: 2026-08-26 | Executor: ox-alpha (Sisyphus-Junior) | Scope: EVIDENCE-ONLY, no repo file modified, nothing staged/committed
+Working dir: /home/izyabretatel/gits/gitlab/home-datacenter
+
+================================================================================
+1. TOOLCHAIN (venv OUTSIDE repo)
+================================================================================
+- venv: /tmp/opencode/molecule-venv  (python3.13 -m venv)
+- GOTCHA: system default python3 is 3.14.7 → ansible-compat hard-rejects:
+    "RuntimeError: Python 3.14 requires ansible-core version >= 2.20.0, and we
+     found 2.18.19" → first venv attempt on 3.14 was discarded; rebuilt on 3.13.
+- Installed: molecule 26.8.0 (>=25 OK), molecule-plugins 26.7.15 [docker driver],
+  ansible-core 2.18.19 (in range >=2.18.19,<2.19 OK).
+- PATH discipline: system has ~/.local/bin/ansible (2.21.1); molecule initially
+  reported "ansible:2.21.1" until venv bin was prepended to PATH. All runs used
+  PATH=/tmp/opencode/molecule-venv/bin:$PATH.
+- Host docker: docker info → ServerVersion 29.6.1, EndeavourOS. DOCKER_OK.
+- Collections resolved from user-level ~/.ansible/collections (pre-existing):
+  community.docker 5.2.1, community.general 13.1.0, ansible.posix 2.2.1,
+  devsec.hardening 10.6.0. NOTE: community.general 13.1.0 no longer ships the
+  `yaml` stdout callback (removed in 12.0.0).
+
+================================================================================
+2. RAW RUN — authentik scenario (PASS A: pure raw, zero overrides)
+================================================================================
+Invocation contract discovered: molecule 26 requires the PROJECT dir containing
+molecule/ (i.e. ansible/extras/) + `-s <scenario>`. Running from inside the
+scenario dir fails with:
+    CRITICAL 'molecule/default/molecule.yml' glob failed.  Exiting.
+Correct subcommand for this layout: cd ansible/extras && molecule test -s authentik
+
+Command: PATH=/tmp/opencode/molecule-venv/bin:$PATH molecule test -s authentik
+Log: /tmp/opencode/t18-authentik-raw.log — FULL TRANSCRIPT (24 lines):
+
+<unknown>:1: SyntaxWarning: invalid decimal literal
+CRITICAL 'molecule/default/molecule.yml' glob failed.  Exiting.
+INFO     default scenario not found, disabling shared state.
+INFO     [authentik > discovery] scenario test matrix: dependency, cleanup, destroy, syntax, create, prepare, converge, idempotence, side_effect, verify, cleanup, destroy
+INFO     [authentik > prerun] Performing prerun with role_name_check=0...
+INFO     [authentik > dependency] Executing
+WARNING  [authentik > dependency] Missing roles requirements file: requirements.yml
+WARNING  [authentik > dependency] Missing collections requirements file: requirements.yml
+WARNING  [authentik > dependency] Executed: 2 missing (Remove from test_sequence to suppress)
+INFO     [authentik > cleanup] Executing
+WARNING  [authentik > cleanup] Executed: Missing playbook (Remove from test_sequence to suppress)
+INFO     [authentik > destroy] Executing
+INFO     Sanity checks: 'docker'
+ERROR! [DEPRECATED]: community.general.yaml has been removed. The plugin has been superseded by the option `result_format=yaml` in callback plugin ansible.builtin.default from ansible-core 2.13 onwards. This feature was removed from community.general in version 12.0.0. Please update your playbooks.
+CRITICAL Ansible return code was 1, command was: ansible-playbook --inventory /home/izyabretatel/.ansible/tmp/molecule.gEi2.authentik/inventory --skip-tags molecule-notest,notest /tmp/opencode/molecule-venv/lib/python3.13/site-packages/molecule_plugins/docker/playbooks/destroy.yml
+ERROR    [authentik > destroy] Executed: Failed
+WARNING  [authentik > destroy] An error occurred during the test sequence action: 'destroy'. Cleaning up.
+INFO     [authentik > cleanup] Executing
+WARNING  [authentik > cleanup] Executed: Missing playbook (Remove from test_sequence to suppress)
+INFO     [authentik > destroy] Executing
+ERROR! [DEPRECATED]: community.general.yaml has been removed. [...same...]
+CRITICAL Ansible return code was 1, command was: ansible-playbook --inventory /home/izyabretatel/.ansible/tmp/molecule.gEi2.authentik/inventory --skip-tags molecule-notest,notest /tmp/opencode/molecule-venv/lib/python3.13/site-packages/molecule_plugins/docker/playbooks/destroy.yml
+ERROR    [authentik > destroy] Executed: Failed
+ERROR    Ansible return code was 1, command was: ansible-playbook [...] destroy.yml
+
+RAW VERDICT: FAIL before create/converge/verify. Two independent scaffolding
+defects proven live:
+  D-A dependency: molecule.yml `requirements-file: ../../requirements.yml`
+      resolves to ansible/extras/requirements.yml — DOES NOT EXIST (real file
+      is ansible/requirements.yml = ../../../requirements.yml).
+  D-B provisioner.config_options defaults.stdout_callback: yaml → plugin
+      removed from community.general ≥12 / absent from core → EVERY
+      ansible-playbook call rc=1, including molecule's own destroy playbook.
+
+================================================================================
+3. PASS B — env-only overrides (NO repo file touched; env beats generated cfg)
+================================================================================
+Command: ANSIBLE_STDOUT_CALLBACK=default ANSIBLE_ROLES_PATH=<abs>/ansible/roles \
+         molecule test -s authentik        Log: /tmp/opencode/t18-authentik-envoverride.log
+Result: EXIT_CODE=1 at SYNTAX step. Key transcript:
+
+INFO     [authentik > destroy] Executed: Successful          <- callback fix works
+PLAY RECAP localhost : ok=3 changed=1 unreachable=0 failed=0 skipped=1
+INFO     [authentik > syntax] Executing
+ERROR! the role 'authentik' was not found in
+  /home/.../ansible/extras/molecule/authentik/roles:
+  /home/.../ansible/extras/roles:
+  /home/.../ansible/extras/molecule/authentik
+The error appears to be in '.../extras/molecule/authentik/converge.yml': line 21
+CRITICAL Ansible return code was 1, command was: ansible-playbook [...] --syntax-check .../converge.yml
+ERROR    Molecule executed 1 scenario (1 failed)
+SCENARIO RECAP: authentik : actions=6 successful=2 disabled=0 skipped=0 missing=4 failed=1
+
+  D-C roles path unwired: molecule.yml sets ANSIBLE_ROLES_PATH to
+      ${MOLECULE_PROJECT_DIRECTORY}/roles (= extras/roles — nonexistent). Real
+      roles live in ansible/roles and are NEVER searched. Molecule's own env
+      construction overrides a caller-exported ANSIBLE_ROLES_PATH, so only an
+      in-repo fix (or correct relative path) repairs this.
+
+================================================================================
+4. PASS C — molecule create (docker layer proof) + container probe + cleanup
+================================================================================
+Command: ANSIBLE_STDOUT_CALLBACK=default molecule create -s authentik
+Log: /tmp/opencode/t18-authentik-create.log — EXIT_CODE=0
+  create: Executed: Successful ; SCENARIO RECAP actions=3 successful=1 missing=3 failed=0
+Container probe immediately after create:
+  docker ps   → authentik-instance  geerlingguy/docker-debian12-ansible:latest  Up
+  docker exec authentik-instance systemctl is-system-running → offline (systemd present, booting)
+  docker exec authentik-instance which docker → NOT FOUND (no output/binary)
+  docker exec authentik-instance ls /var/run/docker.sock → No such file or directory
+Cleanup: molecule destroy -s authentik → EXIT_CODE=0; containers left: 0.
+
+LIVE PROOF: geerlingguy platform images ship NO Docker daemon, NO docker CLI,
+NO docker.sock. Any community.docker.docker_network / docker_compose_v2 task
+executing INSIDE the platform cannot succeed without DinD or a host-socket
+mount. (systemd itself IS available — privileged + cgroup mounts work.)
+
+================================================================================
+5. STRATEGY TABLE — all 6 scenarios
+================================================================================
+Blocking-task sources: converge.yml pre_tasks + roles/<name>/tasks/main.yml +
+roles/<name>/handlers/main.yml (docker_compose_v2 count repo-wide: 14 roles ×
+{tasks+handlers} = 28 call sites; each scenario role has exactly 1 task-site +
+1 handler-site).
+
+| Scenario  | Blocking converge tasks (file:line)                                                                                     | Strategy |
+|-----------|--------------------------------------------------------------------------------------------------------------------------|----------|
+| common    | apt install docker-ce/compose-plugin (main.yml:30-46); service docker started/enabled = systemd (main.yml:56-61, OK in image); docker_network traefik (main.yml:63-67, needs dockerd — satisfied AFTER service start); hardening+CIS flag-gated OFF (main.yml:69-79). LATENT BUG: apt repo URL uses download.docker.com/linux/ubuntu + {{ansible_distribution_release}} → on debian12 "bookworm" absent from ubuntu dists → apt_repository/apt update fails. verify tests/test_default.yml asserts ufw active + ip_forward=1 — BOTH default-off → would-fail asserts. Also verifier layout defect: verifier=ansible expects verify.yml, common ships legacy tests/test_default.yml instead. | (b) real converge WITHOUT DinD — role installs its own dockerd inside privileged systemd container; render-only meaningless (no templates). Preconditions: distro pin MOLECULE_DISTRO=ubuntu* OR repo-URL fix; verify aligned to flag-off defaults. |
+| traefik   | pre_task docker_network (converge.yml:19-22) needs daemon; Start Traefik docker_compose_v2 (tasks/main.yml:65-69) NOT dodged — deploy_all_services:false only gates the 12 service-config templates (:36-55); handler Restart traefik docker_compose_v2 (handlers:3-5) fires on every template change. | (a) flag-off render-only + static compose validation [DEFAULT]. Render value HIGH (compose + static/dynamic config templates). Repair note: gate pre_task network + Start task behind a molecule-only var. |
+| authentik | Start Authentik docker_compose_v2 (tasks/main.yml:33-35) unconditional; handler restart (handlers:3). Daemon/socket absence LIVE-PROVEN (§4). verify.yml = stat-only ×4 (dirs/compose/.env/nginx-static.conf) → fully satisfiable render-only. | (a) flag-off render-only + static compose validation [DEFAULT]. |
+| gitlab    | docker_compose_v2 (tasks/main.yml:44) + handler (handlers:3). verify.yml stat-only ×6. | (a) flag-off render-only + static compose validation [DEFAULT]. |
+| supabase  | docker_compose_v2 (tasks/main.yml:41) + handler (handlers:3). verify.yml stat-only ×5 (incl. kong.yml). | (a) flag-off render-only + static compose validation [DEFAULT]. |
+| services  | docker_compose_v2 (tasks/main.yml:101) + handler (handlers:3); renders searxng/mirotalk/smtp stacks (service_list). verify.yml stat-only ×7. | (a) flag-off render-only + static compose validation [DEFAULT]. |
+
+Summary: 5×(a) + 1×(b). No scenario strictly requires DinD: (a)-rows assert via
+existing stat-based verifies + host-side `docker compose -f <rendered> config`;
+common is the only role whose value lives in package/service state, and it can
+reach real converge inside its own privileged container.
+
+UNIVERSAL SCAFFOLDING DEFECTS (apply to all 6 scenarios, must be fixed by later
+repair tasks before any strategy works):
+  U1 requirements-file path broken (D-A above) → collections never installed by
+     molecule; today they resolve accidentally from ~/.ansible (machine-local).
+  U2 stdout_callback: yaml invalid (D-B) → fatal on every ansible step.
+  U3 ANSIBLE_ROLES_PATH points at nonexistent dirs (D-C) → role resolution fail.
+  U4 Invocation contract: must run from ansible/extras with -s; scenario-dir cwd
+     fails glob. Document or add root-level wrapper.
+  U5 Platform images have no Docker daemon/socket (live-proven) → all (a)-rows
+     need the compose-start tasks gated off for molecule runs.
+
+================================================================================
+6. RISKS
+================================================================================
+- R1 molecule 26.8.0 vs scenarios written for older molecule: discovery/test
+  matrix semantics differ ("Missing ... Remove from test_sequence to suppress"
+  warnings); repair tasks should pin molecule version in docs/CI.
+- R2 geerlingguy/docker-*-ansible:latest floats — image drift can break runs
+  independently of repo fixes; pin digest or tag in repair wave.
+- R3 ~/.ansible/collections machine-local resolution masks U1 — CI or another
+  machine would fail differently (module-not-found). Fixes must not rely on
+  user-level collection state.
+- R4 common (b)-path depends on external network (download.docker.com) inside
+  container; flaky networks will flake the scenario.
+- R5 SyntaxWarning "invalid decimal literal" at molecule startup (python-side,
+  cosmetic) — ignore unless it escalates.
+- R6 PASS B/C used env-only overrides (ANSIBLE_STDOUT_CALLBACK=default) to peel
+  failure layers; these are NOT repairs and repo files were never modified.
+  Pure-raw behavior remains FAIL-at-destroy (PASS A transcript).
+
+================================================================================
+7. COMPLIANCE
+================================================================================
+- Repo modifications: NONE (git status shows only pre-existing .omo state from
+  other sessions; no ansible/**, no scenario files touched).
+- Remote hosts: NONE contacted (all activity local docker + localhost).
+- Commits/staging: NONE.
+- Raw logs preserved: /tmp/opencode/t18-authentik-raw.log (PASS A),
+  /tmp/opencode/t18-authentik-envoverride.log (PASS B),
+  /tmp/opencode/t18-authentik-create.log (PASS C),
+  /tmp/opencode/t18-authentik-destroy.log (cleanup).

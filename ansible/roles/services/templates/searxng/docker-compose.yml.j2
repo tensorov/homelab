@@ -2,6 +2,7 @@
 
 services:
   searxng:
+    # Rolling upstream tag: SearXNG publishes date-based tags only.
     image: searxng/searxng:latest
     container_name: searxng
     restart: unless-stopped

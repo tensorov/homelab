@@ -1,7 +1,5 @@
 # {{ ansible_managed }}
 
-version: "3.8"
-
 services:
   gitlab-postgresql:
     image: postgres:{{ gitlab_postgres_version }}
@@ -74,6 +72,7 @@ services:
       - "traefik.http.services.gitlab-pages.loadbalancer.server.scheme=http"
 
   gitlab-runner:
+    # Rolling tag: runner version is independent of the pinned GitLab server.
     image: gitlab/gitlab-runner:alpine
     container_name: gitlab-runner
     restart: unless-stopped

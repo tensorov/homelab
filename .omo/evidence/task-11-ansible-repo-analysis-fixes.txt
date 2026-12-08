@@ -1,0 +1,28 @@
+T11 — Phase B: unsloth role — DONE 2026-08-14
+Commit: 134c475 feat(ansible): add unsloth role (cpu-default, NVML caveat) (8 files +135). NO push.
+
+Deliverable
+- ansible/roles/unsloth/: defaults/main.yml (unsloth_enable: false, image unslothai/unsloth:latest, unsloth_gpu: false default, unsloth_expose: false, port 8888), tasks/main.yml (data dir + compose template + docker_compose_v2 start, gated when: unsloth_enable), handlers/main.yml (restart unsloth), templates/docker-compose.yml.j2 (container_name unsloth, runtime: nvidia + NVIDIA_VISIBLE_DEVICES=all ONLY when unsloth_gpu, volume unsloth-data:/workspace, 127.0.0.1:8888:8888, python urllib healthcheck, traefik labels ONLY when unsloth_expose), README.md (NVML driver/library mismatch caveat, cpu-default rationale, no weights downloaded).
+- Wiring: deploy.yml block tags [unsloth, ml]; health.yml Check unsloth (uri 127.0.0.1:8888) + summary row; vars.yml unsloth_domain: "unsloth.{{ domain }}".
+
+Gates (all PASS)
+- ls ansible/roles/unsloth/ = defaults handlers README.md tasks templates (complete)
+- grep -c 'unsloth' ansible/playbooks/deploy.yml = 5 (>=2)
+- grep -c 'unsloth_gpu' ansible/roles/unsloth/defaults/main.yml = 1 (>=1, false default)
+- grep -c 'NVML' ansible/roles/unsloth/README.md = 3 (>=1)
+- grep -c 'unsloth_domain' ansible/group_vars/all/vars.yml = 1
+- grep -c 'health_unsloth' ansible/playbooks/health.yml = 2
+- grep -riE 'sk-[A-Za-z0-9]{16,}' ansible/roles/unsloth/ = empty (no secrets)
+- grep -riE 'llama-2|llama3|mistral|qwen|falcon|phi-3' ansible/roles/unsloth/ = empty (no weights)
+- yamllint (repo config, from ansible/): unsloth files clean (EOF newlines fixed)
+- ansible-lint roles/unsloth/ = 0 failure(s), 0 warning(s) (5 files, profile production)
+- ansible-lint playbooks/deploy.yml playbooks/health.yml group_vars/all/vars.yml = 0/0 (48 files)
+- ansible-playbook --syntax-check playbooks/deploy.yml playbooks/health.yml = exit 0
+
+Deviations
+- Port 8888 (Jupyter) chosen over 7860 (gradio): unslothai/unsloth image is a Jupyter workspace; 7860 already used by llama-factory role (T10). Plan allowed "7860 (gradio) or 8888 jupyter".
+- Healthcheck uses python urllib (not curl): unslothai/unsloth image is CUDA/python-based, curl not guaranteed; matches litellm/open-webui precedent.
+
+Learnings
+- L-T11-1: bash `printf '\n' >> f1 f2 f3` redirects ONLY to f1 (extra args ignored) — append EOF newlines per-file, not multi-file.
+- L-T11-2: Write tool strips trailing newline from YAML files → yamllint new-line-at-end-of-file error. Always verify EOF after Write (od -c tail) and append \n if missing.

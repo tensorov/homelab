@@ -13,7 +13,7 @@
 
 <p align="center">
   Ansible-managed deployment for <code>/opt/services/</code> on bare-metal Ubuntu/Debian hosts.
-  Docker Compose stacks orchestrated by roles, secrets encrypted with <code>ansible-vault</code>,
+  Docker Compose stacks orchestrated by roles, secrets encrypted with <code>SOPS</code> + <code>age</code>,
   backups via restic with remote sync.
 </p>
 
@@ -61,7 +61,7 @@ All services sit behind Traefik, protected by Authentik forwardAuth. Each layer 
 - [Quick Start](#quick-start)
 - [Services](#services)
 - [Tags](#tags)
-- [Vault & Secrets](#vault--secrets)
+- [Secrets (SOPS + age)](#secrets-sops--age)
 - [Backup & Retention](#backup--retention)
 - [Monitoring](#monitoring)
 - [CI/CD](#cicd)
@@ -77,12 +77,14 @@ All services sit behind Traefik, protected by Authentik forwardAuth. Each layer 
 git clone https://github.com/tensorov/homelab.git
 cd homelab/ansible
 
-# 1. Set vault password
-echo "your-secret" > vault-password
-chmod 600 vault-password
+# 1. Generate an age key (classic X25519; SOPS-compatible)
+age-keygen -pq=false -o ~/.config/sops/age/keys.txt
+chmod 600 ~/.config/sops/age/keys.txt
 
-# 2. Encrypt secrets (from vault.yml.sample)
-ansible-vault encrypt group_vars/all/vault.yml
+# 2. Create and edit SOPS-encrypted secrets
+cp group_vars/all/secrets.sops.yml.example secrets/production.sops.yml
+sops --encrypt --in-place secrets/production.sops.yml
+sops secrets/production.sops.yml
 
 # 3. Bootstrap a fresh host
 ansible-playbook playbooks/bootstrap.yml
@@ -126,19 +128,45 @@ ansible-playbook playbooks/deploy.yml --tags <tag>
 
 Combine tags: `--tags base,devops`
 
-## Vault & Secrets
+## Secrets (SOPS + age)
 
-All sensitive values are encrypted with `ansible-vault` in `group_vars/all/vault.yml`.
+First-party secrets live in SOPS-encrypted files under `ansible/secrets/`:
+
+| File | Environment |
+|------|-------------|
+| `secrets/production.sops.yml` | production (`secrets_env: production`, default) |
+| `secrets/staging.sops.yml` | staging (`secrets_env: staging`) |
+
+Every playbook imports `playbooks/_load-secrets.yml`, which decrypts the file for the
+active `secrets_env` via `community.sops.load_vars`. The community.sops **vars plugin is
+intentionally not enabled**: on ansible-core 2.21 `host_group_vars` loads `*.sops.yml`
+first and wins with raw `ENC[...]` values.
+
+Prerequisites: `sops >= 3.13`, `age >= 1.2`, and a key at
+`~/.config/sops/age/keys.txt` (or `SOPS_AGE_KEY_FILE`).
 
 ```bash
-ansible-vault view group_vars/all/vault.yml
-ansible-vault edit group_vars/all/vault.yml
-ansible-vault re-key group_vars/all/vault.yml
+# one-time key (classic X25519; SOPS does not support PQ-hybrid age keys)
+age-keygen -pq=false -o ~/.config/sops/age/keys.txt && chmod 600 ~/.config/sops/age/keys.txt
+
+# create production secrets from the template, then edit
+make secrets-init
+sops ansible/secrets/production.sops.yml
+
+# edit staging / inspect / verify
+sops ansible/secrets/staging.sops.yml
+make secrets-view
+make secrets-check
 ```
 
-Non-secret variables live in `group_vars/all/vars.yml` (plain text). A `vault.yml.sample` is provided for reference.
+Encrypted `*.sops.yml` files **are** committed; the age private key and any plaintext copy
+never are (enforced by `.gitignore`, pre-commit hooks, and CI). Rotate a recipient by
+adding it to `.sops.yaml` and running `sops updatekeys <file>`.
 
-**Never commit `vault.yml` unencrypted.** The `.gitignore` enforces this.
+**Migration from ansible-vault:** `scripts/secrets/migrate-vault-to-sops.sh <vault.yml>
+<out.sops.yml>` decrypts with `ansible-vault`, encrypts with SOPS, and verifies a
+round-trip. `vault-password` is retained only for vendor roles that still expect
+ansible-vault.
 
 ## Backup & Retention
 
@@ -150,7 +178,7 @@ ansible-playbook playbooks/backup.yml
 ansible-playbook playbooks/backup.yml --tags remote
 ```
 
-Remote sync requires `restic_repository` and `vault_restic_password` in your vault.
+Remote sync requires `restic_repository` and `vault_restic_password` in your SOPS secrets file.
 
 **Retention:** 30 daily snapshots, 12 monthly snapshots. Old snapshots are pruned automatically by restic.
 
@@ -202,8 +230,8 @@ ansible-playbook playbooks/deploy.yml --tags monitoring
 |-----------|-------|------|
 | **Prometheus** | `prom/prometheus:v2.53.0` | Metrics collection (30d retention) |
 | **Grafana** | `grafana/grafana:11.1.0` | Dashboards & visualization |
-| **Loki** | `grafana/loki:3.0.0` | Log aggregation |
-| **node_exporter** | `prom/node-exporter:v1.8.1` | Host metrics (CPU, memory, disk) |
+| **Loki** | `grafana/loki:3.7.11` | Log aggregation |
+| **node_exporter** | `prom/node-exporter:v1.13.1` | Host metrics (CPU, memory, disk) |
 
 ### Access
 
@@ -212,7 +240,7 @@ ansible-playbook playbooks/deploy.yml --tags monitoring
 | Grafana | `https://grafana.{{ domain }}` | Behind Traefik + Authentik |
 | Prometheus | internal only | No public route |
 
-Grafana default credentials: `admin` / `changeme` (override in `vault.yml`).
+Grafana default credentials: `admin` / `changeme` (override in your SOPS secrets file).
 
 ### Scraping
 
@@ -239,8 +267,23 @@ GitHub Actions runs on every push and PR that touches `ansible/`:
 | YAML linting | yamllint |
 | Ansible linting | ansible-lint |
 | Playbook syntax | `ansible-playbook --syntax-check` |
+| Check-mode (stub inventory + dummy vault) | `ansible-playbook --check` + `.github/ci-check-vars.yml` |
+| Molecule scenario syntax | `molecule syntax` |
+| SOPS encryption check | `sops filestatus` + age-key leak scan |
+| Misconfiguration scan | trivy config |
+| Secret scanning | gitleaks |
 
 Workflow: `.github/workflows/lint.yml`
+
+Molecule syntax is a blocking PR gate. Full `molecule test` converge (Docker, heavy) runs weekly / on manual dispatch via `.github/workflows/molecule.yml`.
+
+Real integration (`make integration`) boots a disposable Debian 12 microVM with
+Firecracker (default) or qemu/KVM (`INTEGRATION_BACKEND=qemu`), converges
+`bootstrap` + `traefik`, asserts health, and requires a second converge with
+`changed=0`. It needs `/dev/kvm`, a usable tun/tap device, and passwordless
+`sudo` for tap/NAT setup; Firecracker is downloaded into
+`~/.cache/homelab-it/bin`. GitHub-hosted runners lack `/dev/kvm`, so run it
+locally or on a self-hosted KVM runner.
 
 ## Pre-commit Hooks
 
@@ -254,6 +297,8 @@ pip install pre-commit && pre-commit install
 | yamllint | YAML formatting |
 | trailing-whitespace | Strip trailing spaces |
 | check-yaml | Validate YAML syntax |
+| sops-encrypted | SOPS secret files must stay encrypted |
+| no-age-private-key | Block age private key material |
 | gitleaks | Detect leaked secrets |
 
 ## Makefile Targets
@@ -267,7 +312,14 @@ make restore        # Restore from backup
 make health         # Run health checks
 make bootstrap      # First-run provisioning
 make syntax-check   # Syntax-check all playbooks
-make rotate-secrets # Rotate vault encryption keys
+make molecule        # molecule syntax gate (all scenarios)
+make molecule-test   # full molecule converge/verify (heavy, local)
+make secrets-init    # create secrets/<env>.sops.yml from the template
+make secrets-edit    # edit the staging SOPS file
+make secrets-view    # decrypt the staging SOPS file
+make secrets-check   # verify SOPS files are encrypted
+make integration     # disposable Debian 12 microVM (Firecracker): bootstrap+traefik+idempotency
+make rotate-secrets # Rotate legacy vault/service secrets
 ```
 
 ## Project Structure
@@ -276,10 +328,13 @@ make rotate-secrets # Rotate vault encryption keys
 ansible/
   ansible.cfg, .ansible-lint, .yamllint   # Configuration
   requirements.yml                         # Galaxy dependencies
-  vault-password                           # Vault password (gitignored)
+  vault-password                           # Legacy vendor vault password (gitignored)
   group_vars/all/
     vars.yml                               # Non-secret variables
-    vault.yml                              # Encrypted secrets
+    secrets.sops.yml.example               # Plaintext SOPS template (never real values)
+  secrets/
+    production.sops.yml                    # SOPS-encrypted production secrets
+    staging.sops.yml                       # SOPS-encrypted staging secrets
   inventories/
     production/hosts.yml                   # Production inventory
     staging/                               # Staging overrides
@@ -291,6 +346,7 @@ ansible/
     supabase/                              # Postgres + Auth + Storage + Realtime
     services/                              # SearXNG, MiroTalk, Jupyter, SMTP, etc.
   playbooks/
+    _load-secrets.yml                      # Imported SOPS loader (community.sops.load_vars)
     bootstrap.yml                          # Initial provisioning
     deploy.yml                             # Full stack (tag-selectable)
     matrix.yml                             # Guarded mda wrapper (inert until armed)

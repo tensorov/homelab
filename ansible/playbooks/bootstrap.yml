@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # bootstrap: initial server provisioning
 # Run once on a fresh host before deploy.yml
 

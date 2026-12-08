@@ -1,0 +1,29 @@
+=== T3 verification checklist — 2026-08-14T04:09:56Z ===
+--- A1: git submodule status exit code ---
+exit=0
+--- A2: git submodule update --init --recursive exit code ---
+exit=0
+--- A3: .gitmodules devture entries (expect >=4) ---
+12
+--- A4: git ls-files devture (expect gitlinks mode 160000, not committed trees) ---
+160000 ansible/vendor/devture/com.devture.ansible.role.docker_sdk_for_python
+160000 ansible/vendor/devture/com.devture.ansible.role.playbook_help
+160000 ansible/vendor/devture/com.devture.ansible.role.systemd_docker_base
+160000 ansible/vendor/devture/com.devture.ansible.role.systemd_service_manager
+--- A5: make lint (baseline red, documented REPO-MAP §9) ---
+check for added large files..............................................Passed
+detect private key.......................................................Passed
+Detect hardcoded secrets.................................................Passed
+make: *** [Makefile:14: pre-commit] Error 1
+lint_exit=2
+--- git status tracked M ---
+ M .gitmodules
+ M .omo/boulder.json
+ M .omo/drafts/repo-analysis-improvements.md
+ M .omo/notepads/ansible-repo-improvements/learnings.md
+ M .omo/run-continuation/ses_078774774ffeiArRxdY66e2ZRF.json
+ M .omo/run-continuation/ses_092449fedffeK8eu7PVGpp718t.json
+ M .omo/run-continuation/ses_1099953ccffedEMj1KUhdqqXWA.json
+ M docs/REPO-MAP.md
+--- git log --oneline -1 (pre-commit) ---
+1a3f4e5 fix: encrypt staging vault.yml (plaintext history exposure documented)

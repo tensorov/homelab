@@ -1,5 +1,6 @@
 ---
-- name: Restart authentik
+- name: restart authentik
   community.docker.docker_compose_v2:
     project_src: /opt/services/authentik
     state: restarted
+  when: not ansible_check_mode

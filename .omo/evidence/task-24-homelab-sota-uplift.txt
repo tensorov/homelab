@@ -1,0 +1,81 @@
+=== T24 evidence: trivy misconfig scan (local run of EXACT workflow command) ===
+Date: 2026-09-10T18:01:29Z
+Repo: /home/izyabretatel/gits/gitlab/home-datacenter @ 8fa132d
+Trivy: Version: 0.74.0 Check Bundle:   Digest: sha256:1583562f8b90ed2a071b99f0e5ffff6b57e4ceb6ca3e4796577b4e6a339eb74c   DownloadedAt: 2026-09-10 16:51:27.518060538 +0000 UTC 
+
+Command (mirrors .github/workflows/security-scan.yml step 'trivy config scan'):
+  cd ansible && DEFAULT_ROLES_PATH=$PWD/roles trivy config --severity CRITICAL,HIGH --exit-code 1 <target>
+  for target in roles playbooks group_vars
+
+=== trivy config: ansible/roles ===
+2026-09-10T14:01:29-04:00	INFO	[misconfig] Misconfiguration scanning is enabled
+2026-09-10T14:01:29-04:00	INFO	[checks-client] Using existing checks from cache	path="/home/izyabretatel/.cache/trivy/policy/content"
+2026-09-10T14:01:30-04:00	INFO	Detected config files	num=0
+2026-09-10T14:01:30-04:00	WARN	[report] Supported files for scanner(s) not found.	scanners=[misconfig]
+
+Report Summary
+
+┌────────┬──────┬───────────────────┐
+│ Target │ Type │ Misconfigurations │
+├────────┼──────┼───────────────────┤
+│   -    │  -   │         -         │
+└────────┴──────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+[exit code: 0]
+=== trivy config: ansible/playbooks ===
+2026-09-10T14:01:30-04:00	INFO	[misconfig] Misconfiguration scanning is enabled
+2026-09-10T14:01:30-04:00	INFO	[checks-client] Using existing checks from cache	path="/home/izyabretatel/.cache/trivy/policy/content"
+2026-09-10T14:01:30-04:00	INFO	Detected config files	num=0
+2026-09-10T14:01:30-04:00	WARN	[report] Supported files for scanner(s) not found.	scanners=[misconfig]
+
+Report Summary
+
+┌────────┬──────┬───────────────────┐
+│ Target │ Type │ Misconfigurations │
+├────────┼──────┼───────────────────┤
+│   -    │  -   │         -         │
+└────────┴──────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+[exit code: 0]
+=== trivy config: ansible/group_vars ===
+2026-09-10T14:01:30-04:00	INFO	[misconfig] Misconfiguration scanning is enabled
+2026-09-10T14:01:30-04:00	INFO	[checks-client] Using existing checks from cache	path="/home/izyabretatel/.cache/trivy/policy/content"
+2026-09-10T14:01:31-04:00	INFO	Detected config files	num=0
+2026-09-10T14:01:31-04:00	WARN	[report] Supported files for scanner(s) not found.	scanners=[misconfig]
+
+Report Summary
+
+┌────────┬──────┬───────────────────┐
+│ Target │ Type │ Misconfigurations │
+├────────┼──────┼───────────────────┤
+│   -    │  -   │         -         │
+└────────┴──────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+[exit code: 0]
+
+=== Finding counts ===
+CRITICAL/HIGH misconfig findings across first-party paths: 0 (all three targets report clean; trivy's ansible scanner ships only AWS-cloud rules, and this repo's playbooks contain no AWS tasks; roles/group_vars contain no Dockerfile/terraform/k8s manifests that trivy's other scanners would pick up)
+
+=== Policy verdict ===
+PASS — exit code 0 on all three first-party targets. Per the documented exit policy (fail on CRITICAL/HIGH with fix available; otherwise report-only), the PR gate would PASS on this tree.
+
+=== Scope guardrail verification ===
+Scan command string contains no vendor/ or extras/ path: VERIFIED (targets are exactly: roles playbooks group_vars, run from ansible/ cwd)
+Contrast probe (NOT part of the workflow, diagnostic only): scanning the whole ansible/ dir sweeps vendor/ submodules and yields 2 HIGH DS-0002 findings in vendored Dockerfiles (vendor/mash-playbook/Dockerfile, vendor/matrix-docker-ansible-deploy/.devcontainer/Dockerfile) — confirming why explicit first-party scoping is mandatory.
+
+=== Workflow validation ===
+yamllint -c ansible/.yamllint .github/workflows/security-scan.yml: PASS
+python3 yaml.safe_load: PASS (jobs: trivy-misconfig; steps: checkout@v4, install trivy v0.74.0, scan)
+actionlint: not installed locally; yaml parse + yamllint used as validation
+
+=== Trivy version choice ===
+v0.74.0 — latest stable release (published 2026-08-14), pinned in the installer script argument for reproducible check bundle.

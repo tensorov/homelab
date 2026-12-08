@@ -45,3 +45,4 @@
     project_src: /opt/services/gitlab
     state: present
   register: gitlab_output
+  when: not ansible_check_mode

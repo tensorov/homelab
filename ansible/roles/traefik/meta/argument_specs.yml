@@ -1,0 +1,49 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy Traefik reverse proxy and dynamic routing configs.
+    description:
+      - Renders the Traefik static/dynamic config and starts the container.
+      - Requires the shared inventory domain and ACME/Cloudflare credentials.
+    options:
+      domain:
+        type: str
+        required: true
+        description: Base DNS domain (e.g. example.com).
+      acme_email:
+        type: str
+        required: true
+        description: ACME account email for Let's Encrypt.
+      cf_api_email:
+        type: str
+        required: true
+        description: Cloudflare account email used for DNS-01 challenges.
+      cf_dns_api_token:
+        type: str
+        required: true
+        no_log: true
+        description: Cloudflare DNS API token (DNS-01 challenge).
+      traefik_image:
+        type: str
+        default: traefik:v3.8.1
+        description: Traefik container image.
+      traefik_network:
+        type: str
+        default: traefik
+        description: External Docker network shared by services.
+      traefik_dashboard_domain:
+        type: str
+        description: Fully qualified domain for the Traefik dashboard.
+      traefik_log_level:
+        type: str
+        default: INFO
+        choices: [INFO, DEBUG, WARN, ERROR]
+        description: Traefik log verbosity.
+      deploy_all_services:
+        type: bool
+        default: true
+        description: Render all service-specific dynamic config templates.
+      traefik_force_restart:
+        type: bool
+        default: false
+        description: Force a container restart instead of a plain converge.

@@ -1,0 +1,206 @@
+================================================================================
+TASK 9 — ansible-matrix-mda-vendor: CI gates for vendored mda submodule
+Date: 2026-08-26 | Base HEAD: 0d03e1e | Repo-only (D5): parse-only, nothing executed
+Scope edits: ansible/.ansible-lint (+vendor/ exclude), ansible/.yamllint (+ignore),
+             .github/workflows/lint.yml (+matrix_vault.yml.sample vault guard)
+================================================================================
+
+--- VERDICT SUMMARY -------------------------------------------------------------
+DELTA-ZERO PROVEN. All three config edits applied and verified additive-only
+(9 insertions / 0 deletions across 3 files). Gates:
+  yamllint --strict .            -> EXIT 0 (silent)
+  ansible-lint (new config)      -> EXIT 2: exactly 4 failures, ALL = documented
+                                    T7 backup.yml debt (:126/:137/:188/:207)
+  pristine-config comparison     -> EXIT 2: 206 failures / 884 warnings in 1777
+                                    files, vendor-dominated -> excludes removed
+                                    202 failures + 884 warnings of vendor noise,
+                                    introduced ZERO new findings
+  syntax-check loop (9 playbooks)-> ALL EXIT 0 (incl. matrix.yml, deploy-tunnels.yml)
+STOP-CLAUSE TRIGGERED per orchestrator protocol: repo-wide ansible-lint exits
+non-zero -> NO COMMIT MADE; failure inventory below awaits decision.
+
+--- DIFF 1/3: ansible/.ansible-lint ---------------------------------------------
+diff --git a/ansible/.ansible-lint b/ansible/.ansible-lint
+index 1ccaa51..b53d734 100644
+--- a/ansible/.ansible-lint
++++ b/ansible/.ansible-lint
+@@ -22,6 +22,7 @@ exclude_paths:
+   - .git/
+   - .github/
+   - extras/
++  - vendor/
+ 
+ # Only lint our own roles, not galaxy content
+ mock_modules: []
+
+--- DIFF 2/3: ansible/.yamllint --------------------------------------------------
+diff --git a/ansible/.yamllint b/ansible/.yamllint
+index 0776713..cc7eb3e 100644
+--- a/ansible/.yamllint
++++ b/ansible/.yamllint
+@@ -1,6 +1,9 @@
+ ---
+ extends: default
+ 
++ignore:
++  - vendor/
++
+ rules:
+   line-length:
+     max: 200
+
+--- DIFF 3/3: .github/workflows/lint.yml -----------------------------------------
+(Job-level defaults.run.working-directory = ansible, so grep path
+ group_vars/all/matrix_vault.yml.sample resolves identically to the existing
+ vault.yml.sample check. Mirrors same if/grep/exit-1/echo shape.)
+diff --git a/.github/workflows/lint.yml b/.github/workflows/lint.yml
+index 1656bdf..da756d7 100644
+--- a/.github/workflows/lint.yml
++++ b/.github/workflows/lint.yml
+@@ -81,6 +81,11 @@ jobs:
+             exit 1
+           fi
+           echo "vault.yml.sample is safe"
++          if grep -q '^\$ANSIBLE_VAULT' group_vars/all/matrix_vault.yml.sample 2>/dev/null; then
++            echo "matrix_vault.yml.sample contains real encrypted data!"
++            exit 1
++          fi
++          echo "matrix_vault.yml.sample is safe"
+ 
+       - name: Check repos/templates consistency
+         working-directory: ${{ github.workspace }}
+
+--- ADDITIVITY PROOF -------------------------------------------------------------
+git diff --stat: 3 files changed, 9 insertions(+), 0 deletions(-)
+removed-lines count (grep -cE '^-[^-]'): 0
+YAML validity: python3 yaml.safe_load on lint.yml / .yamllint / .ansible-lint -> all OK
+  lint.yml parses; .yamllint ignore=['vendor/']; .ansible-lint
+  exclude_paths=['.git/', '.github/', 'extras/', 'vendor/']
+Guard target exists: ansible/group_vars/all/matrix_vault.yml.sample (5920 B);
+  contains zero '^\$ANSIBLE_VAULT' markers -> CI guard passes on current tree.
+
+--- GATE 1: yamllint --strict . (cwd=ansible) ------------------------------------
+EXIT CODE: 0 (no output — silent pass; vendor/ now ignored via top-level ignore:)
+
+--- GATE 2: ansible-lint --config-file .ansible-lint . (cwd=ansible) -------------
+EXIT CODE: 2
+Summary line:
+Failed: 4 failure(s), 0 warning(s) in 144 files processed of 157 encountered. Last profile that met the validation criteria was 'min'.
+Full failure inventory (4 findings — COMPLETE LIST):
+risky-file-permissions: File permissions unset or incorrect.
+playbooks/backup.yml:126 Task/Handler: Archive Traefik dynamic configs
+
+risky-file-permissions: File permissions unset or incorrect.
+playbooks/backup.yml:137 Task/Handler: Archive Authentik media
+
+args[module]: Unsupported parameters for (basic.py) module: mode. Supported parameters include: path, prefix, state, suffix.
+playbooks/backup.yml:188 Task/Handler: Create restic password file
+
+key-order[task]: You can improve the task key order to: name, when, block, always
+playbooks/backup.yml:207 Task/Handler: Restic remote operations
+
+Raw output file: /tmp/opencode/t9-gates/ansible-lint.out
+
+--- GATE 2b: DELTA-ZERO PROOF (pristine HEAD config comparison) ------------------
+Method: git show HEAD:ansible/.ansible-lint > pristine copy; run
+        ansible-lint --config-file .ansible-lint.pristine --offline .
+        (first attempt with config in /tmp resolved project root to /tmp ->
+         "0 files processed of 1" — INVALID; redone with config inside ansible/
+         so relative paths resolve identically; temp copy deleted after run.)
+PRISTINE CONFIG EXIT CODE: 2
+PRISTINE summary:
+Failed: 206 failure(s), 884 warning(s) in 1777 files processed of 3117 encountered.
+Top pristine failing paths (all vendor/*):
+     49 vendor/matrix-docker-ansible-deploy/roles/galaxy/traefik/defaults/main.yml
+     35 vendor/matrix-docker-ansible-deploy/roles/custom/matrix_playbook_migration/tasks/validate_config.yml
+     24 vendor/matrix-docker-ansible-deploy/roles/galaxy/postgres/defaults/main.yml
+     24 vendor/matrix-docker-ansible-deploy/roles/custom/matrix_playbook_migration/tasks/main.yml
+     22 vendor/matrix-docker-ansible-deploy/roles/custom/matrix-synapse/tasks/main.yml
+     19 vendor/matrix-docker-ansible-deploy/roles/galaxy/postgres/tasks/main.yml
+     18 vendor/matrix-docker-ansible-deploy/roles/custom/matrix-synapse/tasks/ext/setup_install.yml
+     15 vendor/matrix-docker-ansible-deploy/roles/galaxy/systemd_service_manager/tasks/main.yml
+     15 vendor/devture/com.devture.ansible.role.systemd_service_manager/tasks/main.yml
+     13 vendor/matrix-docker-ansible-deploy/roles/galaxy/systemd_service_manager/tasks/restart_specified.yml
+backup.yml in PRISTINE run (identical locations -> new set is strict subset):
+playbooks/backup.yml:126 Task/Handler: Archive Traefik dynamic configs
+playbooks/backup.yml:137 Task/Handler: Archive Authentik media
+playbooks/backup.yml:188 Task/Handler: Create restic password file
+playbooks/backup.yml:207 Task/Handler: Restic remote operations
+Delta math: 206F->4F (-202), 884W->0W (-884); processed 1777->144 files.
+All removed findings are vendor/** noise; remaining 4 = pre-existing first-party debt.
+
+--- FAILURE CLASSIFICATION TABLE (repo-wide ansible-lint @ new config) -----------
+| # | Location                    | Rule                  | Classification          |
+|---|-----------------------------|-----------------------|-------------------------|
+| 1 | playbooks/backup.yml:126    | risky-file-permissions| PRE-EXISTING T7 debt    |
+| 2 | playbooks/backup.yml:137    | risky-file-permissions| PRE-EXISTING T7 debt    |
+| 3 | playbooks/backup.yml:188    | args[module]          | PRE-EXISTING T7 debt    |
+|   |                             | (mode-on-tempfile)    |                         |
+| 4 | playbooks/backup.yml:207    | key-order[task]       | PRE-EXISTING T7 debt    |
+Findings caused by THIS task's edits: NONE (edits are config/YAML-only; proven by
+subset relation vs pristine run + identical 4-finding set at identical lines).
+
+--- GATE 3: syntax-check loop (cwd=ansible) --------------------------------------
+Command: for pb in playbooks/*.yml; do ansible-playbook --syntax-check "$pb"; done
+EXIT=0 playbooks/backup.yml
+
+playbook: playbooks/backup.yml
+EXIT=0 playbooks/bootstrap.yml
+
+playbook: playbooks/bootstrap.yml
+EXIT=0 playbooks/deploy-tunnels.yml
+[WARNING]: Could not match supplied host pattern, ignoring: tunnel_clients
+[WARNING]: Could not match supplied host pattern, ignoring: tunnel_servers
+
+playbook: playbooks/deploy-tunnels.yml
+EXIT=0 playbooks/deploy.yml
+
+playbook: playbooks/deploy.yml
+EXIT=0 playbooks/health.yml
+
+playbook: playbooks/health.yml
+EXIT=0 playbooks/matrix.yml
+
+playbook: playbooks/matrix.yml
+EXIT=0 playbooks/restore.yml
+
+playbook: playbooks/restore.yml
+EXIT=0 playbooks/rotate-secrets.yml
+
+playbook: playbooks/rotate-secrets.yml
+EXIT=0 playbooks/update.yml
+
+playbook: playbooks/update.yml
+
+--- COMMIT STATUS ----------------------------------------------------------------
+NOT COMMITTED — stop-clause honored (repo-wide ansible-lint exit 2).
+Working tree holds exactly the 3 intended modifications (+pre-existing .omo dirt):
+ M .github/workflows/lint.yml
+ M ansible/.ansible-lint
+ M ansible/.yamllint
+Staged: NOTHING. Awaiting orchestrator decision (same protocol as T7, where
+orchestrator accepted the 4 backup.yml violations as documented debt).
+
+--- RAW ARTIFACTS ----------------------------------------------------------------
+/tmp/opencode/t9-gates/{yamllint.out,ansible-lint.out,ansible-lint-pristine.out,
+syntax-loop.out,syntax-*.out,pristine-.ansible-lint}
+================================================================================
+END TASK 9 EVIDENCE
+================================================================================
+
+--- ORCHESTRATOR DECISION (2026-08-26) -------------------------------------------
+Repo-wide ansible-lint exit 2 ACCEPTED: residual 4 failures = documented T7
+backup.yml debt (:126/:137 risky-file-permissions, :188 args[module],
+:207 key-order) — strict subset of pristine-config run, delta −202 failures /
+−884 warnings (all vendor noise) proven. yamllint --strict exit 0; syntax-check
+9/9 playbooks OK. Orchestrator independently reproduced all gates and diffs
+(additive-only, lint.yml valid YAML). Exception extends under the T7 precedent
+(ORCHESTRATOR DECISION in L-T7-2) — no new decision required.
+COMMITTED as a7c46bc on top of 0d03e1e:
+  chore(ansible): exclude vendor from linters + guard matrix vault sample
+  .github/workflows/lint.yml | 5 +++++
+  ansible/.ansible-lint      | 1 +
+  ansible/.yamllint          | 3 +++
+  3 files changed, 9 insertions(+)
+Staged set verified EXACTLY those 3 paths pre-commit; nothing else touched; no push.
+=================================================================================

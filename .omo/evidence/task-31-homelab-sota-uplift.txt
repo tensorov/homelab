@@ -1,0 +1,31 @@
+# Task 31 Evidence: ADR scaffold + decision records 0001-0003
+Date: 2026-08-26 | Commit: ae2d3bd "docs(adr): decision records 0001-0003" (staged ONLY docs/adr/**, pathspec commit)
+
+## Files created (4, all in commit)
+docs/adr/README.md (57L) | 0001-garage-replaces-minio.md (48L) | 0002-matrix-via-mdavendor-submodule.md (60L) | 0003-sota-uplift-approach.md (75L)
+
+## Structural greps: four Nygard sections per ADR (grep -c "^## <Section>")
+0001: Status=1 Context=1 Decision=1 Consequences=1
+0002: Status=1 Context=1 Decision=1 Consequences=1
+0003: Status=1 Context=1 Decision=1 Consequences=1
+
+## Index verification
+grep -c "](000[123]-" docs/adr/README.md = 3 (all three ADRs linked relatively, statuses Accepted)
+
+## Anti-slop check
+grep -P "[\x{2013}\x{2014}]" docs/adr/*.md = CLEAN (zero em/en dashes)
+
+## Rejected alternatives recorded (ADR-0003)
+grep -c "release-please|SOPS|Terraform|mkdocs" = 4 (+ Betterleaks as 5th)
+
+## Source anchors verified pre-write
+- git log --oneline -1 06bb25a => "feat(ansible): garage S3 role replaces minio (full removal, zero migration)" (2026-08-14); stat shows roles/{minio=>garage}, templates minio.yml.j2=>garage.yml.j2, +154/-96 across 15 files
+- deploy.yml:113 `tags: [garage, storage]` confirmed live at HEAD
+- Submodule pin: git -C ansible/vendor/matrix-docker-ansible-deploy rev-parse HEAD = 41dffae7a06783dbb840a9ef2be869ee64a40630; .gitmodules https URL spantaleev/matrix-docker-ansible-deploy
+- matrix.yml has 5 matrix_deploy_enabled guard refs; matrix_vars.yml has 2
+- .omo/plans/ansible-matrix-mda-vendor.md TL;DR+Scope read (D5/D6 verbatim constraints); .omo/plans/homelab-sota-uplift.md W4/W6/W8 + deferred list read
+
+## Scope discipline
+- No existing file modified (REPO-MAP.md untouched); no site generator/HTML/images
+- Commit contains exactly 4 files under docs/adr/**; nothing pushed
+- Evidence file unstaged per convention

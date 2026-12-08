@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # deploy-tunnels.yml — deploy reverse SSH tunnels (vendor addon)
 #
 # Uses the ssh-rtg roles from vendor/ssh-rtg/ to set up:

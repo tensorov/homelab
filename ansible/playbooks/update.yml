@@ -1,4 +1,7 @@
 ---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
 # update: pull latest images and restart stacks
 # Tags: --tags traefik,authentik,gitlab,services
 # Skip a service: ansible-playbook update.yml -e skip_traefik=true
@@ -22,18 +25,26 @@
       - /opt/services/monitoring
 
   tasks:
+    # Only touch stack directories that actually exist on the target host, so
+    # the playbook is safe on partial hosts (and in CI check-mode).
+    - name: Check which stack directories exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ stacks }}"
+      register: stacks_stat
+
     - name: Pull latest images
       community.docker.docker_compose_v2:
         project_src: "{{ item }}"
         pull: always
-      loop: "{{ stacks }}"
+      loop: "{{ stacks_stat.results | selectattr('stat.exists') | map(attribute='item') | list }}"
       when: not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
 
     - name: Restart stack
       community.docker.docker_compose_v2:
         project_src: "{{ item }}"
         state: restarted
-      loop: "{{ stacks }}"
+      loop: "{{ stacks_stat.results | selectattr('stat.exists') | map(attribute='item') | list }}"
       when: not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
 
     # ── Matrix (mda stack) ────────────────────────────────

@@ -1,0 +1,38 @@
+=== T6 verification 2026-08-26T12:07:19Z ===
+
+--- changed_files in commit a365ce9 ---
+
+ ansible/README.md | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+--- grep gates ---
+grep -c 'matrix.yml' = 2 (gate >=1)
+grep -cE 'garage|mlflow|ollama' = 3 (gate >=3)
+
+--- version alignment ---
+5:[![ansible-core](https://img.shields.io/badge/ansible--core-%3E%3D2.18%2C%3C2.19-blue)](https://github.com/ansible/ansible)
+22:| ansible-core | >=2.18,<2.19 | Playbook engine |
+CI installs: pip install 'ansible-core>=2.13,<2.19' ansible-lint yamllint pre-commit
+
+--- tree entries added ---
+91:│   ├── garage/                          # S3-compatible object storage
+92:│   ├── mlflow/                          # MLflow tracking server (sqlite backend, Garage artifacts)
+93:│   ├── ollama/                          # LLM inference server
+94:│   ├── open-webui/                      # chat UI for Ollama
+95:│   ├── litellm/                         # LLM proxy gateway (Ollama-only models)
+96:│   ├── llama-factory/                   # unified fine-tuning interface (LoRA/QLoRA, web UI)
+97:│   ├── unsloth/                         # fast LLM fine-tuning (LoRA/QLoRA) in a Jupyter workspace
+98:│   ├── meilisearch/                     # fast typo-tolerant search engine
+119:│   ├── mash-playbook/                   # vendor mash playbook collection (git submodule)
+120:│   ├── devture/                         # com.devture.* support roles for mda (git submodules)
+121:│   └── matrix-docker-ansible-deploy/    # matrix-docker-ansible-deploy (git submodule)
+
+--- notes ---
+- matrix.yml row added to Playbooks table (guarded wrapper wording per task spec) + tree playbooks block
+  (internal consistency: tree previously listed 8 of 9 real playbooks).
+- 8 Phase B roles added to tree roles block; monitoring role intentionally NOT touched (outside T6 scope).
+- Version aligned in badge URL (%3E%3D2.18%2C%3C2.19) + Prerequisites row; pip install line already had the range.
+- INCIDENT: first commit attempt raced parallel worker whose commit 722aedd swept my staged README;
+  worker self-repaired via 03c2be5 (their files only); my changes re-committed cleanly as a365ce9.
+- Risks: none functional. Doc-only change; no playbook/role code touched. Root README.md left staged by
+  another worker, untouched by this task.

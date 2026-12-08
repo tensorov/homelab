@@ -1,0 +1,106 @@
+T7 — backup.yml Matrix stanza (ansible-matrix-mda-vendor)
+Date: 2026-08-26
+Base: HEAD 5b0af34 (T6). Submodule vendor/matrix-docker-ansible-deploy pristine @41dffae7.
+
+== VERDICT: STOP WITHOUT COMMITTING (per task stop-clause) ==
+Task instruction: "If pre-existing failures make the file-level gate impossible,
+report exact output and stop without committing."
+Precondition VERIFIED EMPIRICALLY: ansible-playbooks/backup.yml already fails
+ansible-lint at HEAD with an identical violation set; file-level exit-0 gate is
+unreachable without out-of-scope edits to pre-existing tasks.
+Working tree holds the completed additive stanza (22 insertions / 0 deletions),
+ready to commit once a decision lands on the pre-existing RED baseline.
+
+== Vendor facts (cited) ==
+- Container name: ansible/vendor/matrix-docker-ansible-deploy/group_vars/matrix_servers:4228
+    postgres_identifier: matrix-postgres
+- Username: same file :4239  postgres_connection_username: matrix
+    (overrides galaxy default "root" at roles/galaxy/postgres/defaults/main.yml:34)
+- DB name:   same file :4240  postgres_db_name: matrix
+    (overrides galaxy default "main" at roles/galaxy/postgres/defaults/main.yml:36)
+- Image: official postgres (postgres_container_image_name: postgres,
+    roles/galaxy/postgres/defaults/main.yml:162) -> pg_dump present in PATH,
+    same context the Supabase stanza relies on. No technique caveat needed.
+- Env mapping proof: roles/galaxy/postgres/templates/env-postgres-server.j2 maps
+    POSTGRES_USER={{ postgres_connection_username }} / POSTGRES_DB={{ postgres_db_name }}.
+
+== Change (working tree, NOT committed) ==
+Insertion point: after "Archive Authentik media" (was :143), before
+"# ── Rotate old backups ──". Structure = single Ansible block named
+"Matrix database backup", block-level guard when: matrix_deploy_enabled | default(false) | bool
+(key-order-compliant: name -> when -> block), containing two tasks mirroring the
+Supabase technique:
+  1. Dump Matrix DB: community.docker.docker_container_exec container=matrix-postgres
+     command: pg_dump -U matrix --clean --if-exists -d matrix -f /tmp/matrix-dump.sql
+     ignore_errors: yes, register: matrix_dump, tags [db-matrix]
+  2. Copy Matrix dump: command docker cp matrix-postgres:/tmp/matrix-dump.sql
+     "{{ backup_dir }}/matrix-{{ ts }}.sql"  (same host dump-dir var as all other stanzas)
+     changed_when: true, when: matrix_dump is succeeded, tags [db-matrix]
+NO restic/remote-sync wiring for Matrix (local dump only). NO existing line touched.
+
+== Gate results (all run FROM ansible/, PATH=$HOME/.local/bin:$PATH) ==
+1) yamllint --strict playbooks/backup.yml
+   -> no output; YAMLLINT_EXIT=0  PASS
+
+2) ansible-lint --config-file .ansible-lint playbooks/backup.yml
+   -> ANSIBLE_LINT_EXIT=2  FAIL (file-level gate impossible — PRE-EXISTING ONLY)
+   Exact output (violations section):
+     WARNING  Skipped installing collection dependencies due to running in offline mode.
+     WARNING  Listing 5 violation(s) that are fatal   [pre-fix run; see below]
+   Final run after fixing MY key-order finding:
+     Failed: 4 failure(s), 0 warning(s) in 1 files processed of 1 encountered.
+     risky-file-permissions: playbooks/backup.yml:126 Task/Handler: Archive Traefik dynamic configs
+     risky-file-permissions: playbooks/backup.yml:137 Task/Handler: Archive Authentik media
+     args[module]: Unsupported parameters for (basic.py) module: mode.
+       playbooks/backup.yml:188 Task/Handler: Create restic password file
+     key-order[task]: ... playbooks/backup.yml:207 Task/Handler: Restic remote operations
+   All 4 target PRE-EXISTING tasks (untouched by this diff). Zero violations
+   reference the Matrix stanza (grep 'Matrix' over lint output = no match).
+
+3) ansible-playbook --syntax-check playbooks/backup.yml
+   -> playbook: playbooks/backup.yml ; SYNTAX_EXIT=0  PASS
+   (D5 honored: syntax-check ONLY; playbook never run, no --check/--diff/--list-tasks)
+
+== HEAD baseline proof (pre-existing RED) ==
+git show HEAD:ansible/playbooks/backup.yml > playbooks/.backup-head-baseline.yml
+ansible-lint --config-file .ansible-lint playbooks/.backup-head-baseline.yml
+   -> HEAD_BASELINE_LINT_EXIT=2
+   Failed: 4 failure(s), 0 warning(s) — identical rule set:
+     1 key-order profile:basic tags:formatting
+     2 risky-file-permissions profile:basic tags:unpredictability
+     1 args profile:basic tags:syntax,experimental
+Baseline temp file removed after capture.
+
+== One lint fix applied to MY OWN lines during iteration ==
+First block draft placed `when:` AFTER `block:` -> ansible-lint key-order[task]
+flagged :148 "Matrix database backup ... improve to: name, when, block".
+Fixed by reordering to name -> when -> block (guard text unchanged, still single
+block-level guard). Re-run: my lines contribute 0 violations.
+
+== Additive-only proof ==
+git diff --stat ansible/playbooks/backup.yml
+   ansible/playbooks/backup.yml | 22 ++++++++++++++++++++++
+   1 file changed, 22 insertions(+)
+git diff ansible/playbooks/backup.yml | grep -cE '^-[^-]'  -> 0
+
+== Commit ==
+NOT CREATED (stop-clause). Staging deliberately not performed so the working
+tree stays reviewable; unrelated dirty files (.omo/boulder.json, drafts,
+run-continuation jsons) untouched throughout.
+Intended commit when unblocked: stage EXACTLY ansible/playbooks/backup.yml;
+message EXACTLY: feat(ansible): add matrix backup stanza (guarded)
+
+== D5 compliance ==
+No playbook execution of any kind. No ssh/docker/sudo against hosts. Submodule
+untouched (porcelain empty at 41dffae7 before and after).
+
+== ORCHESTRATOR DECISION (2026-08-26) ==
+ansible-lint exit 2 ACCEPTED as pre-existing baseline: 4 violations, all on
+pre-existing tasks (risky-file-permissions :126/:137, args :188, key-order :207),
+delta-zero proven vs pristine HEAD copy (orchestrator independently reproduced;
+their extra yaml:78 line-length artifact was a linting-outside-ansible/ .yamllint
+absence, not a regression). yamllint --strict exit 0; syntax-check exit 0.
+Fixing the 4 legacy violations = scope creep per plan D-scope ("existing services
+untouched") -> stays as documented debt. Committed under exception (a):
+commit 220ca15 "feat(ansible): add matrix backup stanza (guarded)",
+exactly 1 file staged (ansible/playbooks/backup.yml), 22 insertions / 0 deletions.

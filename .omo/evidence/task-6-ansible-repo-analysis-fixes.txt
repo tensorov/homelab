@@ -1,0 +1,53 @@
+T6 Phase B - mlflow role (sqlite backend, garage S3 artifacts)
+Date: 2026-08-14
+Commit: feat(ansible): add mlflow tracking role (sqlite backend, garage s3 artifacts)
+
+CHANGES:
+1. NEW ansible/roles/mlflow/ (4 files):
+   - defaults/main.yml: mlflow_enable: false, mlflow_hostname "mlflow.{{ domain }}",
+     mlflow_data_path /opt/services/mlflow, image ghcr.io/mlflow/mlflow:3.15.1,
+     mlflow_port 5000, mlflow_network traefik
+   - tasks/main.yml: create data dir (0755), template docker-compose.yml (notify restart
+     mlflow when mlflow_enable), docker_compose_v2 state present when mlflow_enable
+   - handlers/main.yml: restart mlflow (docker_compose_v2 state restarted)
+   - templates/docker-compose.yml.j2: container_name mlflow, restart unless-stopped,
+     command mlflow server --backend-store-uri sqlite:////mlflow/mlflow.db
+     --default-artifact-root s3://mlflow/ --host 0.0.0.0 --port 5000,
+     env MLFLOW_S3_ENDPOINT_URL=http://garage:3900 + AWS_ACCESS_KEY_ID/SECRET from
+     vault_mlflow_*, volume mlflow-data:/mlflow, ports 127.0.0.1:5000:5000,
+     networks traefik external, healthcheck python urllib GET /health
+2. ansible/playbooks/deploy.yml: + Deploy MLflow block (tags [mlflow, ml]) after Garage
+3. ansible/playbooks/health.yml: + Check MLflow (http://127.0.0.1:5000/health) + report line
+4. ansible/group_vars/all/vars.yml: + mlflow_domain
+5. ansible/group_vars/all/mash_vault.yml.sample: + vault_mlflow_access_key_id /
+   vault_mlflow_secret_access_key sample (Garage S3 creds for mlflow bucket)
+
+IMAGE/HEALTHCHECK FACTS (verified):
+- Official image ghcr.io/mlflow/mlflow = python:3.11-slim-trixie + pip install mlflow==$VERSION
+  (Dockerfile verified from mlflow repo). NO curl/wget -> healthcheck MUST use python urllib
+  (same lesson as garage L-T5-1). Latest stable mlflow = 3.15.1 (PyPI).
+- Tracking server /health endpoint returns 200 (GET) - used by both container healthcheck
+  and host health.yml check.
+- MLFLOW_S3_ENDPOINT_URL=http://garage:3900 -> garage service name on traefik network (T5).
+  Bucket "mlflow" must exist in garage (create via garage admin API when garage is deployed).
+
+ACCEPTANCE (all PASS):
+- A1: ls ansible/roles/mlflow/ = defaults handlers tasks templates
+- A2: grep -c 'mlflow' ansible/playbooks/deploy.yml = 3 (>= 2)
+- A3: grep -c 's3://mlflow' ansible/roles/mlflow/templates/* = 1 (>= 1)
+- A4: grep -c 'sqlite:///' ansible/roles/mlflow/templates/* = 1 (>= 1)
+- A5: grep -c 'MLFLOW_S3_ENDPOINT_URL' ansible/roles/mlflow/templates/* = 1 (>= 1)
+- A6: grep -ri 'vault_mlflow' ansible/group_vars/all/ = 2 (mash_vault.yml.sample)
+- A7: compose template renders valid YAML (python yaml.safe_load after jinja strip)
+- A8: ansible-lint A/B: 47 failures/34 warnings WITH and WITHOUT T6 (stash test) ->
+  mlflow role adds ZERO new lint failures. (Baseline 102/34 in REPO-MAP was measured with
+  ansible-lint v25.1.0; installed 26.6.0 reports 47/34 - version difference, not regression.)
+- A9: ansible-playbook --syntax-check deploy.yml + health.yml = OK
+
+NOTES:
+- No public route added (mlflow.zeitoven.ru optional, deferred - plan allows "no public route
+  or optional"). Port bound to 127.0.0.1 only.
+- No pgvector/postgres dependency anywhere (sqlite backend per plan decision).
+- vault_mlflow_* secrets documented in mash_vault.yml.sample (Garage S3 access/secret key
+  scoped to the mlflow bucket).
+- fqcn/name[casing] violations skipped by .ansible-lint skip_list (repo convention).

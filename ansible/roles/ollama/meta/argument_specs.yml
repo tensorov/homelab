@@ -1,0 +1,24 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy the Ollama LLM runtime.
+    options:
+      ollama_enable:
+        type: bool
+        default: false
+        description: Deploy the Ollama stack.
+      ollama_container_image:
+        type: str
+        default: ollama/ollama:v0.40.21
+        description: Ollama container image.
+      ollama_data_path:
+        type: str
+        default: /opt/services/ollama
+        description: Host directory for the compose project.
+      ollama_network:
+        type: str
+        default: traefik
+        description: External Docker network shared by services.
+      ollama_hostname:
+        type: str
+        description: Fully qualified public host for Ollama.

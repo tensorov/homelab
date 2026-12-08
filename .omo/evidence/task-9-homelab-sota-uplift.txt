@@ -1,0 +1,64 @@
+T9 — blocking check-mode via stub inventory + empirical allowlist
+Commit: d0651f3 (amended from 690f4e8 to fix a stray Cyrillic 'о' in '.omo' inside the message body; tree identical)
+Files: .github/workflows/lint.yml, .github/ci-check-allowlist.txt (new)
+
+## Empirical method
+Each of the 9 playbooks run locally from ansible/:
+  timeout 120 ansible-playbook --check --diff "$pb" -i 'localhost,' -c local
+Transcripts: /tmp/opencode/t9-stub-runs/<name>.txt (full stdout+stderr).
+Local core = 2.21.1 (CI pins 2.18.19 — failure modes are version-independent:
+undefined vault vars / guard asserts / handler resolution).
+
+## Results → allowlist taxonomy (exit codes verbatim)
+backup.yml          exit=2  'backup_dir' is undefined (vault.yml absent in CI)         → ALLOWLIST
+bootstrap.yml       exit=2  assert "requires Debian/Ubuntu" — LOCAL SKEW ONLY:
+                            localhost is EndeavourOS (Arch family); CI runners are
+                            ubuntu-latest where ansible_os_family=Debian passes.
+                            Zero vault refs in bootstrap.yml. NOT allowlisted → gates CI.
+deploy-tunnels.yml  exit=0  'skipping: no hosts matched' ×2 (tunnel groups absent
+                            from localhost stub). NOT allowlisted → gates CI.
+deploy.yml          exit=1  The requested handler 'restart traefik' was not found —
+                            PRE-EXISTING DEFECT: roles/traefik/tasks/main.yml:20,27,34,54,63
+                            notify 'restart traefik' but handlers/main.yml defines
+                            'Restart traefik' (case-sensitive since core 2.11).      → ALLOWLIST
+health.yml          exit=2  'domain' is undefined (vault var)                          → ALLOWLIST
+matrix.yml          exit=2  guarded wrapper refuses unarmed run (by design;
+                            must NOT be armed in CI)                                 → ALLOWLIST
+restore.yml         exit=2  usage contract: requires -e backup_file=... -e service=... → ALLOWLIST
+rotate-secrets.yml  exit=2  confirmation guard aborts ('Rotation cancelled.')          → ALLOWLIST
+update.yml          exit=2  Module failed: '/opt/services/{jupyter,smtp,
+                            opencode-webhook,opencode-web}' is not a directory —
+                            expects live layout absent on ephemeral runners          → ALLOWLIST
+
+Allowlist file: one basename per line, '# reason' comment above each entry.
+
+## Blocking step design
+- set -o pipefail so rc comes from ansible-playbook, not tail.
+- out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local 2>&1 | tail -20) && rc=0 || rc=$?
+- PASS if rc=0; ALLOWED FAILURE if basename matches allowlist (grep -qx);
+  else failures++ and step exits 1 with ::error:: annotation.
+- Allowlist existence enforced ([ ! -f ] → exit 1).
+
+## Loop logic proof (live, pre-commit)
+/tmp/opencode/t9-loop-test.sh against real playbooks:
+  TEST A matrix+backup+deploy-tunnels → exitA=0
+         (ALLOWED FAILURE: matrix.yml / ALLOWED FAILURE: backup.yml / PASS: deploy-tunnels.yml)
+  TEST B + bootstrap.yml (fails on Arch localhost, not allowlisted) → exitB=1
+         (FAIL: bootstrap.yml exited 2 not allowlisted)
+Proves both pass-through of documented failures AND blocking of undocumented ones.
+
+## Verification
+- grep -n '|| true' inside check-mode step → 0 hits (shellcheck step's || true untouched, per scope).
+- grep -nE "inventories/|ANSIBLE_SSH|private_key|ssh-key" lint.yml → 0 hits.
+- '-c local' present exactly once. No extra-vars anywhere in the step.
+- actionlint v1.7.12 (go install): 3 findings, ALL pre-existing at HEAD
+  (SC2086 shellcheck step :90, SC2016 pre-commit step :100 ×2) — verified by
+  running actionlint on git show HEAD:.github/workflows/lint.yml → same 3.
+  New step contributes zero findings. python yaml.safe_load OK.
+
+## Risks
+- deploy.yml handler case-mismatch is now DOCUMENTED but UNFIXED (out of T9 scope;
+  any playbook-fix wave should rename notify or handler and then drop deploy.yml
+  from the allowlist).
+- bootstrap.yml gates CI on the assumption ubuntu-latest stub run stays green;
+  first scheduled/push run will prove it empirically.

@@ -1,0 +1,13 @@
+# SOPS configuration — controls which age recipients can decrypt which files.
+# Encrypted files (*.sops.yml) are safe to commit; private age keys never are.
+#
+# Generate a key (classic X25519 — SOPS does not support PQ-hybrid age keys):
+#   age-keygen -pq=false -o ~/.config/sops/age/keys.txt
+# Derive the public recipient:
+#   age-keygen -y ~/.config/sops/age/keys.txt
+#
+# Rotation: add the new recipient to `age:` below, then
+#   sops updatekeys ansible/**/secrets.sops.yml
+creation_rules:
+  - path_regex: ^ansible/.*\.sops\.ya?ml$
+    age: age1pg0hajwjqudalps7u0pg47rjy545lt2mx0z0f7ztt9zan3tz5ftq67gwhh

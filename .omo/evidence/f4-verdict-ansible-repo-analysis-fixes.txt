@@ -1,0 +1,25 @@
+# F4 — Final scope check — APPROVE (2026-08-14)
+
+## Checks (all PASS)
+
+### 1. Files touched by the 13 planned commits (47f5b1e..HEAD)
+- All within allowed paths: `ansible/`, `docs/`, `.gitmodules`, repo-root `README.md`.
+- `ansible/roles/minio/*` deletions = T5 garage-replaces-minio removal (expected, in-scope).
+- No files under `.github/` needed changes (lint.yml already correct).
+- No `.omo/` files committed.
+
+### 2. Vendor submodule content modified
+- 0 files under `vendor/` in the diff. Submodule gitlinks untouched (mode 160000 intact).
+
+### 3. Secrets only via vault patterns
+- Diff scan for `password|token|secret|api_key|private_key` additions: only vault/sample/placeholder
+  patterns present. Staging vault.yml is encrypted (T2). No plaintext secrets added.
+
+### 4. Exactly the expected commit set on local branch (unpushed)
+- 13 commits (47f5b1e..406cfd8), matching the plan's commit strategy 1:1:
+  T1 47f5b1e, T2 1a3f4e5, T3 b59c474, T4 e8cac5a, T5 06bb25a, T6 0e7ed39, T7 bf2a4d8,
+  T8 fcbdf1c, T9 362c090, T10 597de03, T11 134c475, T12 b4d57d9, T13 406cfd8.
+- 0 commits pushed (17 ahead of origin/main = 13 planned + 4 pre-plan baseline 4d86620/e1d5b55/b2e1400/702da5e).
+
+## Verdict
+**APPROVE** — 4/4 PASS. Plan complete.

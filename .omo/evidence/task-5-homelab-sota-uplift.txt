@@ -1,0 +1,41 @@
+# Task T5 evidence — README Matrix mentions reflect vendored mda reality
+Date: 2026-08-26 | Repo: /home/izyabretatel/gits/gitlab/home-datacenter | Branch: main
+
+## Changed files
+- README.md (ONLY file in commit)
+
+## Commit
+- 41da274 `docs(readme): matrix mentions reflect vendored mda reality`
+- `git show --name-only 41da274` → README.md only. NOT pushed.
+
+## Grep results BEFORE (at HEAD 7e2c683)
+- grep -c 'planned, unexecuted' README.md → 1 (line 45 diagram)
+- grep -c 'Planned — unexecuted' README.md → 2 (line 123 tags table, line 289 structure block; line 123 also carried "approved plan")
+- grep -c 'matrix-docker-ansible-deploy' README.md → 3 (lines 108, 159, 166)
+
+## Grep results AFTER (commit 41da274)
+- grep -c 'planned, unexecuted' README.md → 0 ✓
+- grep -c 'Planned — unexecuted' README.md → 0 ✓
+- grep -c 'matrix-docker-ansible-deploy' README.md → 5 (>= 3 before) ✓
+  new mentions: line 45 diagram + structure-block vendor entry
+
+## Edits (3 locations, +5/-3 total)
+1. Line ~45 architecture diagram:
+   - old: `|  |  Matrix (planned, unexecuted)                    |  |` (len 58 — was ALREADY misaligned vs sibling rows len 60)
+   - new: `|  |  Matrix via matrix-docker-ansible-deploy submodule |  |` (len 60, matches siblings)
+   - DEVIATION from prescribed text: spec string `Matrix (via matrix-docker-ansible-deploy submodule)` = 51 chars; measured content field = exactly 50 chars (indices 6..55 of len-60 rows). Parenthesized form cannot fit without widening the box (forbidden: "box width intact"). Kept every word, dropped parens → 49 chars + 1 pad. Borders verified aligned via python length check on all rows 36-54.
+2. Line ~123 tags table:
+   - `| \`communication\` | Matrix via guarded wrapper playbooks/matrix.yml (inert until armed) |`
+3. Line ~289 project structure block (first-party roles/matrix/ does not exist):
+   - removed fake role line `matrix/  # Synapse + Element + bridges (Planned — unexecuted)`
+   - added to playbooks/ list: `matrix.yml  # Guarded mda wrapper (inert until armed)` (comment column aligned at col 44 like siblings)
+   - added vendor entry after playbooks/: `vendor/` + `matrix-docker-ansible-deploy/  # Vendored mda submodule (pinned in .gitmodules)`
+   - consistent with runbook section ("Matrix (mda) — future deployment", untouched, verified absent from diff)
+
+## Constraints honored
+- mda future-deployment section (~line 157+) untouched (not in diff hunks).
+- No new commands invented anywhere.
+- Nothing besides README.md staged; no push.
+
+## Risks
+- None functional. Note for orchestrator: repo has CONCURRENT parallel workers active during this task — commits 6c13fbd, 442f74e, 03c2be5, 53d6693 (lint-debt wave) landed around mine, and ansible/README.md has uncommitted edits from another worker (version pins + role tree). Those are NOT part of T5 and were left alone/unstaged.

@@ -35,4 +35,6 @@
   community.docker.docker_compose_v2:
     project_src: /opt/services/monitoring
     state: present
-  when: monitoring_enable | default(false)
+  when:
+    - monitoring_enable | default(false)
+    - not ansible_check_mode

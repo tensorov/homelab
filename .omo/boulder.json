@@ -1,20 +1,177 @@
 {
   "schema_version": 2,
-  "active_work_id": "repo-analysis-improvements",
+  "active_work_id": "homelab-sota-uplift-5e7bf189",
   "works": {
-    "repo-analysis-improvements": {
-      "work_id": "repo-analysis-improvements",
-      "active_plan": "/home/izyabretatel/gits/gitlab/home-datacenter/.omo/plans/repo-analysis-improvements.md",
-      "plan_name": "repo-analysis-improvements",
-      "status": "active",
-      "session_ids": [],
-      "session_origins": {},
-      "started_at": "2026-07-27T10:51:44.549Z",
-      "updated_at": "2026-07-27T10:51:44.549Z",
-      "task_sessions": {}
+    "homelab-sota-uplift-5e7bf189": {
+      "work_id": "homelab-sota-uplift-5e7bf189",
+      "active_plan": "/home/izyabretatel/gits/gitlab/home-datacenter/.omo/plans/homelab-sota-uplift.md",
+      "plan_name": "homelab-sota-uplift",
+      "status": "completed",
+      "started_at": "2026-08-26T11:55:58.872Z",
+      "updated_at": "2026-09-13T18:30:02.560Z",
+      "session_ids": [
+        "opencode:ses_fc3d4c46dffeZokaYtpe02Ef1b",
+        "opencode:ses_f70d0a972ffe7OF7Z562h27RP5"
+      ],
+      "session_origins": {
+        "opencode:ses_fc3d4c46dffeZokaYtpe02Ef1b": "direct",
+        "opencode:ses_f70d0a972ffe7OF7Z562h27RP5": "appended"
+      },
+      "agent": "atlas",
+      "task_sessions": {
+        "todo:1": {
+          "task_key": "todo:1",
+          "task_label": "1",
+          "task_title": "T1: Fix backup.yml risky-file-permissions violations (:126 archive traefik configs, :137 archive authentik media)",
+          "session_id": "opencode:ses_fc20f9ed7ffegr0qm75ofUhY7X",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-low",
+          "updated_at": "2026-08-26T12:07:32.866Z",
+          "started_at": "2026-08-26T12:07:32.866Z",
+          "status": "running"
+        },
+        "todo:9": {
+          "task_key": "todo:9",
+          "task_label": "9",
+          "task_title": "T9: Blocking check-mode via stub inventory + empirical allowlist",
+          "session_id": "opencode:ses_fc1f7c831ffeYM75jhaAZq6Ga8",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-low",
+          "updated_at": "2026-08-26T12:47:11.728Z",
+          "started_at": "2026-08-26T12:47:11.728Z",
+          "status": "running"
+        },
+        "todo:13": {
+          "task_key": "todo:13",
+          "task_label": "13",
+          "task_title": "T13: Makefile parity targets for new CI capabilities",
+          "session_id": "opencode:ses_fc1e00d61ffeAHl5A7VQasOp0V",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-low",
+          "updated_at": "2026-08-26T13:03:16.973Z",
+          "started_at": "2026-08-26T13:03:16.973Z",
+          "status": "running"
+        },
+        "todo:16": {
+          "task_key": "todo:16",
+          "task_label": "16",
+          "task_title": "T16: Renovate dry-run coverage probe (GATE before any deletion)",
+          "session_id": "opencode:ses_fc1cb5c14ffeADYllzCoSamX07",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-low",
+          "updated_at": "2026-08-26T13:55:37.723Z",
+          "started_at": "2026-08-26T13:55:37.723Z",
+          "status": "running"
+        },
+        "todo:19": {
+          "task_key": "todo:19",
+          "task_label": "19",
+          "task_title": "T19: Callback swap + image-tag pinning across all 6 molecule.yml",
+          "session_id": "opencode:ses_f70d0a972ffe7OF7Z562h27RP5",
+          "agent": "Sisyphus-Junior",
+          "category": "unspecified-low",
+          "started_at": "2026-09-10T17:14:01.041Z",
+          "status": "running",
+          "updated_at": "2026-09-11T13:47:30.988Z"
+        },
+        "todo:20": {
+          "task_key": "todo:20",
+          "task_label": "20",
+          "task_title": "T20: Repair + deepen common & traefik scenarios",
+          "session_id": "opencode:ses_f64039212ffeiLAfgvtEYnQZhj",
+          "agent": "Sisyphus-Junior",
+          "category": "writing",
+          "started_at": "2026-09-13T17:54:04.004Z",
+          "status": "running",
+          "updated_at": "2026-09-13T18:18:17.966Z"
+        }
+      },
+      "ended_at": "2026-09-13T18:30:02.560Z",
+      "elapsed_ms": 1578843688
     }
   },
-  "active_plan": "/home/izyabretatel/gits/gitlab/home-datacenter/.omo/plans/repo-analysis-improvements.md",
-  "plan_name": "repo-analysis-improvements",
-  "status": "active"
+  "active_plan": "/home/izyabretatel/gits/gitlab/home-datacenter/.omo/plans/homelab-sota-uplift.md",
+  "started_at": "2026-08-26T11:55:58.872Z",
+  "status": "completed",
+  "updated_at": "2026-09-13T18:30:02.560Z",
+  "session_ids": [
+    "opencode:ses_fc3d4c46dffeZokaYtpe02Ef1b",
+    "opencode:ses_f70d0a972ffe7OF7Z562h27RP5"
+  ],
+  "session_origins": {
+    "opencode:ses_fc3d4c46dffeZokaYtpe02Ef1b": "direct",
+    "opencode:ses_f70d0a972ffe7OF7Z562h27RP5": "appended"
+  },
+  "plan_name": "homelab-sota-uplift",
+  "task_sessions": {
+    "todo:1": {
+      "task_key": "todo:1",
+      "task_label": "1",
+      "task_title": "T1: Fix backup.yml risky-file-permissions violations (:126 archive traefik configs, :137 archive authentik media)",
+      "session_id": "opencode:ses_fc20f9ed7ffegr0qm75ofUhY7X",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-low",
+      "updated_at": "2026-08-26T12:07:32.866Z",
+      "started_at": "2026-08-26T12:07:32.866Z",
+      "status": "running"
+    },
+    "todo:9": {
+      "task_key": "todo:9",
+      "task_label": "9",
+      "task_title": "T9: Blocking check-mode via stub inventory + empirical allowlist",
+      "session_id": "opencode:ses_fc1f7c831ffeYM75jhaAZq6Ga8",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-low",
+      "updated_at": "2026-08-26T12:47:11.728Z",
+      "started_at": "2026-08-26T12:47:11.728Z",
+      "status": "running"
+    },
+    "todo:13": {
+      "task_key": "todo:13",
+      "task_label": "13",
+      "task_title": "T13: Makefile parity targets for new CI capabilities",
+      "session_id": "opencode:ses_fc1e00d61ffeAHl5A7VQasOp0V",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-low",
+      "updated_at": "2026-08-26T13:03:16.973Z",
+      "started_at": "2026-08-26T13:03:16.973Z",
+      "status": "running"
+    },
+    "todo:16": {
+      "task_key": "todo:16",
+      "task_label": "16",
+      "task_title": "T16: Renovate dry-run coverage probe (GATE before any deletion)",
+      "session_id": "opencode:ses_fc1cb5c14ffeADYllzCoSamX07",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-low",
+      "updated_at": "2026-08-26T13:55:37.723Z",
+      "started_at": "2026-08-26T13:55:37.723Z",
+      "status": "running"
+    },
+    "todo:19": {
+      "task_key": "todo:19",
+      "task_label": "19",
+      "task_title": "T19: Callback swap + image-tag pinning across all 6 molecule.yml",
+      "session_id": "opencode:ses_f70d0a972ffe7OF7Z562h27RP5",
+      "agent": "Sisyphus-Junior",
+      "category": "unspecified-low",
+      "started_at": "2026-09-10T17:14:01.041Z",
+      "status": "running",
+      "updated_at": "2026-09-11T13:47:30.988Z"
+    },
+    "todo:20": {
+      "task_key": "todo:20",
+      "task_label": "20",
+      "task_title": "T20: Repair + deepen common & traefik scenarios",
+      "session_id": "opencode:ses_f64039212ffeiLAfgvtEYnQZhj",
+      "agent": "Sisyphus-Junior",
+      "category": "writing",
+      "started_at": "2026-09-13T17:54:04.004Z",
+      "status": "running",
+      "updated_at": "2026-09-13T18:18:17.966Z"
+    }
+  },
+  "agent": "atlas",
+  "ended_at": "2026-09-13T18:30:02.560Z",
+  "elapsed_ms": 1578843688
 }
