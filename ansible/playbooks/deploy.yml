@@ -102,12 +102,13 @@
 - name: Deploy Uptime Kuma
   hosts: all
   become: yes
-  tags: [uptime_kuma, monitoring]
+  tags: [uptime_kuma]
 
   tasks:
     - name: Include uptime_kuma role
       ansible.builtin.include_role:
         name: uptime_kuma
+      when: uptime_kuma_enabled | default(false)
 
 # ── garage S3-compatible object storage ────────────────────────
 - name: Deploy Garage

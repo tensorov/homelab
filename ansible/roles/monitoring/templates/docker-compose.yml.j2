@@ -5,18 +5,29 @@ services:
     image: prom/prometheus:{{ prometheus_version }}
     container_name: monitoring-prometheus
     restart: unless-stopped
+{% if monitoring_publish_ports | default(false) %}
+    ports:
+      - "127.0.0.1:9090:9090"
+{% endif %}
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time={{ prometheus_retention }}"
     networks:
       - monitoring
 
+{% if grafana_enable | default(false) %}
   grafana:
     image: grafana/grafana:{{ grafana_version }}
     container_name: monitoring-grafana
     restart: unless-stopped
+{% if monitoring_publish_ports | default(false) %}
+    ports:
+      - "127.0.0.1:3000:3000"
+{% endif %}
     volumes:
       - ./datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
       - grafana_data:/var/lib/grafana
@@ -25,18 +36,44 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD={{ grafana_admin_password }}
     networks:
       - monitoring
+      - traefik
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.grafana.rule=Host(`{{ grafana_domain }}`)"
-      - "traefik.http.routers.grafana.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.grafana.tls.certresolver=default"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
+{% endif %}
   loki:
     image: grafana/loki:{{ loki_version }}
     container_name: monitoring-loki
     restart: unless-stopped
+{% if monitoring_publish_ports | default(false) %}
+    ports:
+      - "127.0.0.1:3100:3100"
+{% endif %}
     command:
       - "-config.file=/etc/loki/local-config.yaml"
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - monitoring
+
+  alertmanager:
+    image: prom/alertmanager:{{ alertmanager_version }}
+    container_name: monitoring-alertmanager
+    restart: unless-stopped
+{% if monitoring_publish_ports | default(false) %}
+    ports:
+      - "127.0.0.1:9093:9093"
+{% endif %}
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
     networks:
       - monitoring
 
@@ -44,17 +81,30 @@ services:
     image: prom/node-exporter:{{ node_exporter_version }}
     container_name: monitoring-node-exporter
     restart: unless-stopped
-    network_mode: host
+{% if monitoring_publish_ports | default(false) %}
+    ports:
+      - "127.0.0.1:9100:9100"
+{% endif %}
     pid: host
     command:
       - "--path.rootfs=/host"
     volumes:
-      - /:/host:ro,rslave
+      - /:/host:ro
+    networks:
+      - monitoring
 
 volumes:
   prometheus_data:
   grafana_data:
+  loki_data:
+  alertmanager_data:
 
 networks:
+  # Keep services private by leaving host ports unpublished in production.
+  # Do not mark this network internal: that blocks Alertmanager webhooks and
+  # stops Docker from publishing loopback ports for the VM smoke tests.
   monitoring:
-    internal: true
+    driver: bridge
+  traefik:
+    external: true
+    name: {{ traefik_network | default('traefik') }}

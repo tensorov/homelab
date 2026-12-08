@@ -32,6 +32,7 @@ http:
           - X-authentik-meta-app
           - X-authentik-meta-version
 
+{% if traefik_public_routes_enable | default(false) %}
   routers:
     http-catchall:
       entryPoints:
@@ -41,5 +42,6 @@ http:
         - redirect-to-https
       service: noop@internal
       priority: 1
+{% endif %}
 
 

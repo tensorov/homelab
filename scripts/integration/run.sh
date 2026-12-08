@@ -6,9 +6,9 @@
 #
 # Boots a cloud image with cloud-init, then converges:
 #   1. playbooks/bootstrap.yml   (common role: Docker, dirs, logrotate)
-#   2. playbooks/deploy.yml --tags traefik
-# and asserts: Docker active, traefik network exists, traefik container
-# running, HTTP port responding, and a second converge reports changed=0.
+#   2. playbooks/deploy.yml --tags <scope tags>
+# and asserts the scope's containers/endpoints, then a second converge
+# reports changed=0.
 #
 # Requires (both): qemu-img, xorriso, ssh, ssh-keygen, curl, /dev/kvm.
 # Requires (qemu): qemu-system-x86_64.
@@ -18,6 +18,7 @@
 #
 # Env knobs:
 #   INTEGRATION_BACKEND=firecracker|qemu   (default: firecracker)
+#   INTEGRATION_SCOPE=traefik|monitoring|all  (default: traefik)
 #   VM_MEM (2048), VM_CPUS (2), SSH_PORT (qemu only, auto), KEEP_VM=1
 #   HOMELAB_IT_CACHE (~/.cache/homelab-it), HOMELAB_IT_REBUILD=1
 #   IMAGE_URL, FIRECRACKER_BIN, FIRECRACKER_VERSION (default: v1.18.0)
@@ -34,6 +35,7 @@ VM_USER=ansible
 VM_HOST=""
 VM_PORT=""
 BACKEND=${INTEGRATION_BACKEND:-firecracker}
+SCOPE=${INTEGRATION_SCOPE:-traefik}
 FIRECRACKER_VERSION=${FIRECRACKER_VERSION:-v1.18.0}
 FIRECRACKER_BIN=${FIRECRACKER_BIN:-}
 FC_CACHE="$CACHE_DIR/firecracker"
@@ -45,6 +47,16 @@ case "$BACKEND" in
   firecracker|qemu) ;;
   *) die "INTEGRATION_BACKEND must be 'firecracker' or 'qemu' (got '$BACKEND')" ;;
 esac
+
+case "$SCOPE" in
+  traefik) DEPLOY_TAGS=traefik ;;
+  monitoring) DEPLOY_TAGS=monitoring ;;
+  all) DEPLOY_TAGS=traefik,monitoring ;;
+  *) die "INTEGRATION_SCOPE must be 'traefik', 'monitoring' or 'all' (got '$SCOPE')" ;;
+esac
+
+scope_has_traefik() { [ "$SCOPE" = "traefik" ] || [ "$SCOPE" = "all" ]; }
+scope_has_monitoring() { [ "$SCOPE" = "monitoring" ] || [ "$SCOPE" = "all" ]; }
 
 need_bin() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
 
@@ -519,35 +531,95 @@ log "Converge #1: bootstrap"
 run_playbook "$WORK/bootstrap-1.log" playbooks/bootstrap.yml
 assert_fresh_changes "$WORK/bootstrap-1.log" "bootstrap"
 
-log "Converge #1: traefik"
-run_playbook "$WORK/traefik-1.log" playbooks/deploy.yml --tags traefik
-assert_fresh_changes "$WORK/traefik-1.log" "traefik"
+log "Converge #1: deploy ($SCOPE)"
+run_playbook "$WORK/deploy-$SCOPE-1.log" playbooks/deploy.yml --tags "$DEPLOY_TAGS"
+assert_fresh_changes "$WORK/deploy-$SCOPE-1.log" "deploy ($SCOPE)"
+
+assert_monitoring_containers() {
+  local c status
+  for c in monitoring-prometheus monitoring-grafana monitoring-loki \
+    monitoring-alertmanager monitoring-node-exporter; do
+    if ! ssh_vm "sudo docker inspect -f '{{.State.Status}}' '$c'" >/dev/null 2>&1; then
+      FAILED=1
+      echo "--- docker ps -a ---"
+      ssh_vm 'sudo docker ps -a --format "{{.Names}} {{.Status}}"' || true
+      die "monitoring container '$c' does not exist"
+    fi
+    status=$(ssh_vm "sudo docker inspect -f '{{.State.Status}}' '$c'")
+    if [ "$status" != "running" ]; then
+      FAILED=1
+      echo "--- docker ps -a ---"
+      ssh_vm 'sudo docker ps -a --format "{{.Names}} {{.Status}}"' || true
+      echo "--- $c logs ---"
+      ssh_vm "sudo docker logs --tail 40 '$c'" || true
+      die "monitoring container '$c' is not running (status=$status)"
+    fi
+    echo "monitoring container running: $c"
+  done
+}
+
+assert_monitoring_http() {
+  local spec name url container
+  for spec in \
+    "grafana|http://127.0.0.1:3000/api/health" \
+    "prometheus|http://127.0.0.1:9090/-/ready" \
+    "loki|http://127.0.0.1:3100/ready" \
+    "alertmanager|http://127.0.0.1:9093/-/ready" \
+    "node-exporter|http://127.0.0.1:9100/metrics"; do
+    name=${spec%%|*}
+    url=${spec#*|}
+    container="monitoring-$name"
+    if ! ssh_vm "curl -fsS -m 10 --retry 12 --retry-delay 5 --retry-connrefused --retry-all-errors -o /dev/null '$url'"; then
+      FAILED=1
+      echo "--- docker ps -a ---"
+      ssh_vm 'sudo docker ps -a --format "{{.Names}} {{.Status}}"' || true
+      echo "--- docker ps ports ---"
+      ssh_vm 'sudo docker ps --format "{{.Names}} {{.Ports}}"' || true
+      echo "--- docker port $container ---"
+      ssh_vm "sudo docker port '$container'" || true
+      echo "--- host listeners ---"
+      ssh_vm 'sudo ss -ltnp' || true
+      echo "--- $container logs ---"
+      ssh_vm "sudo docker logs --tail 40 '$container'" || true
+      die "monitoring endpoint $name did not answer ($url)"
+    fi
+    echo "monitoring endpoint OK: $name ($url)"
+  done
+}
 
 log "Assertions"
 ssh_vm 'systemctl is-active --quiet docker' || { FAILED=1; die "docker is not active"; }
 ssh_vm 'sudo docker network inspect traefik >/dev/null' || { FAILED=1; die "traefik network missing"; }
-# shellcheck disable=SC2016  # the $(...) is evaluated on the remote host
-ssh_vm 'test "$(sudo docker inspect -f "{{.State.Status}}" traefik)" = running' \
-  || { FAILED=1; ssh_vm 'sudo docker logs --tail 40 traefik' || true; die "traefik is not running"; }
-code=$(ssh_vm 'curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1/ || true')
-case "$code" in
-  2*|3*|4*) echo "traefik HTTP status: $code" ;;
-  *)
-    FAILED=1
-    echo "--- docker ps -a ---"
-    ssh_vm 'sudo docker ps -a --format "{{.Names}} {{.Status}}"' || true
-    echo "--- traefik logs ---"
-    ssh_vm 'sudo docker logs --tail 60 traefik' || true
-    die "traefik did not answer on :80 (status=${code:-none})"
-    ;;
-esac
+
+if scope_has_traefik; then
+  # shellcheck disable=SC2016  # the $(...) is evaluated on the remote host
+  ssh_vm 'test "$(sudo docker inspect -f "{{.State.Status}}" traefik)" = running' \
+    || { FAILED=1; ssh_vm 'sudo docker logs --tail 40 traefik' || true; die "traefik is not running"; }
+  code=$(ssh_vm 'curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1/ || true')
+  case "$code" in
+    2*|3*|4*) echo "traefik HTTP status: $code" ;;
+    *)
+      FAILED=1
+      echo "--- docker ps -a ---"
+      ssh_vm 'sudo docker ps -a --format "{{.Names}} {{.Status}}"' || true
+      echo "--- traefik logs ---"
+      ssh_vm 'sudo docker logs --tail 60 traefik' || true
+      die "traefik did not answer on :80 (status=${code:-none})"
+      ;;
+  esac
+fi
+
+if scope_has_monitoring; then
+  assert_monitoring_containers
+  assert_monitoring_http
+fi
 
 log "Converge #2: bootstrap (idempotency)"
 run_playbook "$WORK/bootstrap-2.log" playbooks/bootstrap.yml
 assert_zero_changes "$WORK/bootstrap-2.log" "bootstrap"
 
-log "Converge #2: traefik (idempotency)"
-run_playbook "$WORK/traefik-2.log" playbooks/deploy.yml --tags traefik
-assert_zero_changes "$WORK/traefik-2.log" "traefik"
+log "Converge #2: deploy ($SCOPE) (idempotency)"
+run_playbook "$WORK/deploy-$SCOPE-2.log" playbooks/deploy.yml --tags "$DEPLOY_TAGS"
+assert_zero_changes "$WORK/deploy-$SCOPE-2.log" "deploy ($SCOPE)"
 
 log "Integration PASSED"

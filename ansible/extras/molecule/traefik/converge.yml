@@ -9,6 +9,8 @@
     cf_api_email: test@example.com
     cf_dns_api_token: test-cf-token
     deploy_all_services: false
+    traefik_public_routes_enable: false
+    traefik_acme_enable: false
 
   pre_tasks:
     - name: Update apt cache

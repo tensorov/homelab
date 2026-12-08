@@ -64,7 +64,7 @@
       register: traefik_static_raw
       changed_when: false
 
-    - name: Assert static config declares entryPoints, providers and ACME
+    - name: Assert static config declares entryPoints and providers, with ACME inert
       ansible.builtin.assert:
         that:
           - "'entryPoints:' in traefik_static"
@@ -74,13 +74,13 @@
           - "'providers:' in traefik_static"
           - "'docker:' in traefik_static"
           - "'file:' in traefik_static"
-          - "'certificatesResolvers:' in traefik_static"
-          - "'email: test@example.com' in traefik_static"
           - "'insecure: false' in traefik_static"
+          - "'certificatesResolvers:' not in traefik_static"
+          - "'email: test@example.com' not in traefik_static"
         fail_msg: >-
-          traefik.yml is missing entryPoints/providers/certificatesResolvers
-          or still contains unrendered Jinja
-        success_msg: "traefik.yml declares entryPoints, docker+file providers and ACME"
+          traefik.yml is missing entryPoints/providers or unexpectedly
+          renders ACME while disabled
+        success_msg: "traefik.yml declares entryPoints and docker+file providers with ACME inert"
       vars:
         traefik_static: "{{ traefik_static_raw.content | b64decode }}"
 
@@ -90,16 +90,16 @@
       register: traefik_dynamic_raw
       changed_when: false
 
-    - name: Assert dynamic config declares the shared middlewares
+    - name: Assert dynamic config declares the shared middlewares, with routers inert
       ansible.builtin.assert:
         that:
           - "'redirect-to-https' in traefik_dynamic"
           - "'security-headers' in traefik_dynamic"
-          - "'http-catchall' in traefik_dynamic"
+          - "'http-catchall' not in traefik_dynamic"
         fail_msg: >-
           dynamic/config.yml is missing redirect-to-https/security-headers
-          middlewares or still contains unrendered Jinja
-        success_msg: "dynamic/config.yml declares redirect + security middlewares"
+          middlewares or unexpectedly renders routers while disabled
+        success_msg: "dynamic/config.yml declares redirect + security middlewares with routers inert"
       vars:
         traefik_dynamic: "{{ traefik_dynamic_raw.content | b64decode }}"
 

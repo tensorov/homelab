@@ -19,6 +19,15 @@ on:  # yamllint disable-line rule:truthy
           - qemu
         default: firecracker
         required: true
+      scope:
+        description: 'Deploy scope'
+        type: choice
+        options:
+          - traefik
+          - monitoring
+          - all
+        default: traefik
+        required: true
 
 # One VM at a time per ref; do not cancel an in-flight run mid-boot.
 concurrency:
@@ -38,8 +47,10 @@ jobs:
     runs-on: [self-hosted, linux, kvm]
     timeout-minutes: 60
     env:
-      # workflow_dispatch exposes a backend choice; push runs default to firecracker.
+      # workflow_dispatch exposes backend/scope choices; push runs default to
+      # firecracker/traefik.
       INTEGRATION_BACKEND: ${{ github.event.inputs.backend || 'firecracker' }}
+      INTEGRATION_SCOPE: ${{ github.event.inputs.scope || 'traefik' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -86,7 +97,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: integration-logs-${{ github.event.inputs.backend || 'firecracker' }}
+          name: integration-logs-${{ github.event.inputs.scope || 'traefik' }}-${{ github.event.inputs.backend || 'firecracker' }}
           path: ${{ runner.temp }}/integration-logs
           if-no-files-found: ignore
           retention-days: 14

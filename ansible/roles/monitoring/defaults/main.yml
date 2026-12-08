@@ -1,19 +1,28 @@
 ---
-# monitoring: Prometheus + Grafana + Loki + node_exporter
+# monitoring: Prometheus + Grafana + Loki + Alertmanager + node_exporter
 
 # Per-service enable flags
-monitoring_enable: true
-grafana_enable: true
+monitoring_enable: false
+grafana_enable: false
 
 # Image versions
 prometheus_version: v2.53.0
 grafana_version: 11.1.0
 loki_version: 3.7.11
+alertmanager_version: v0.28.1
 node_exporter_version: v1.13.1
 
 # Retention
 prometheus_retention: 30d
 
-# Grafana admin credentials (override in vault.yml)
+# When true, publish each service on loopback only (VM smoke tests).
+# Production keeps this false so nothing is exposed off-host.
+monitoring_publish_ports: false
+
+# Grafana admin credentials (override in vault.yml via SOPS)
 grafana_admin_user: admin
-grafana_admin_password: changeme
+grafana_admin_password: "{{ vault_grafana_admin_password | default('change-me') }}"
+
+# Grafana public routing stays gated behind Phase 0 flags.
+grafana_domain: "grafana.{{ domain | default('homelab.invalid') }}"
+traefik_network: traefik

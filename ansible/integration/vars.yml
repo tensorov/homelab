@@ -10,6 +10,15 @@ cf_dns_api_token: integration-dummy-token
 # Keep the converge small and avoid contacting real DNS/ACME or other services.
 deploy_all_services: false
 traefik_log_level: INFO
+traefik_public_routes_enable: false
+traefik_acme_enable: false
+
+# Monitoring stack under test: pin local-only ports and dummy secrets.
+monitoring_enable: true
+grafana_enable: true
+monitoring_publish_ports: true
+vault_grafana_admin_password: integration-grafana-password
+vault_alertmanager_webhook_url: ""
 
 # Hardening is intentionally off in the test VM.
 common_hardening_enable: false

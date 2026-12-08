@@ -38,7 +38,7 @@ services:
       jupyter-postgresql:
         condition: service_started
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.jupyter.rule=Host(`{{ jupyter_domain | default('jupyter.' + domain) }}`)"
       - "traefik.http.routers.jupyter.entrypoints=web-secure"
       - "traefik.http.routers.jupyter.tls=true"

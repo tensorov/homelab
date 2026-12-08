@@ -19,12 +19,12 @@ plus `templates/`.
 | `gitlab` | CE + Runner + Postgres + Redis | Deployed via `devops` |
 | `supabase` | Postgres + Auth + Storage + Realtime + Kong | `supabase_enable: false` (gated, not deployed) |
 | `services` | searxng, mirotalk, smtp, jupyter, opencode-* | searxng/mirotalk/smtp on; jupyter/opencode off |
-| `monitoring` | Prometheus + Grafana + Loki + node_exporter | `monitoring_enable: true` |
+| `monitoring` | Prometheus + Grafana + Loki + Alertmanager + node_exporter | `monitoring_enable: false`, `grafana_enable: false` (opt-in) |
 | `garage` | S3-compatible object storage | `garage_enable: false` |
 | `mlflow` | Experiment tracking (SQLite + Garage artifacts) | `mlflow_enable: false` |
 | `ollama` | LLM runtime | `ollama_enable: false` |
-| `open-webui` | Chat UI (`chat.zeitoven.ru`) | `openwebui_enable: true` (live) |
-| `litellm` | LLM gateway (upstream: ollama) | `litellm_enable: true` |
+| `open-webui` | Chat UI (`chat.{{ domain }}`) | `openwebui_enable: false` (opt-in) |
+| `litellm` | LLM gateway (upstream: ollama) | `litellm_enable: false` (opt-in) |
 | `llama-factory` | Fine-tuning web UI | `llamafactory_enable: false` |
 | `unsloth` | Fast fine-tuning workspace | `unsloth_enable: false` (GPU blocked) |
 | `meilisearch` | Typo-tolerant search (`search.{{ domain }}`) | `meilisearch_enable: false` |
@@ -88,14 +88,15 @@ scans, and secret handling.
 |----------|---------|---------------|
 | `lint.yml` | push/PR on `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, `.sops.yaml` + weekly | yamllint, ansible-lint, syntax-check, check-mode (three guard playbooks), molecule syntax, pre-commit, shellcheck, SOPS-encrypted + no-age-key |
 | `security-scan.yml` | push/PR | trivy config, first-party paths only, CRITICAL/HIGH |
-| `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax always; full converge for `common`/`traefik` on every trigger |
-| `integration.yml` | push to `main` + dispatch (self-hosted KVM) | MicroVM bootstrap+traefik idempotency; backend choice; failure artifacts |
+| `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax always; full converge for `common`/`monitoring`/`traefik` on every trigger |
+| `integration.yml` | push to `main` + dispatch (self-hosted KVM) | MicroVM bootstrap + `traefik`/`monitoring`/`all` idempotency; backend/scope choice; failure artifacts |
 | `cve-report.yml` | weekly | report-only image CVE scan of first-party refs |
 
 Local equivalents and the full pyramid: `make lint`, `make check-mode`,
-`make molecule`, `make molecule-test` (core `common`/`traefik`),
-`make molecule-test-all` (all six, heavy), `make integration`,
-`make secrets-check`. See [docs/testing.md](testing.md).
+`make molecule`, `make molecule-test` (core `common`/`monitoring`/`traefik`),
+`make molecule-test-all` (all seven, heavy), `make integration`
+(`INTEGRATION_SCOPE=traefik|monitoring|all`), `make secrets-check`. See
+[docs/testing.md](testing.md).
 
 ## 6. Known limitations
 
@@ -112,6 +113,13 @@ Local equivalents and the full pyramid: `make lint`, `make check-mode`,
   skipped (`semaphore`, `docker_registry`, `ntfy`, `uptime_kuma`); `matrix.yml`,
   `restore.yml`, and `rotate-secrets.yml` are allowlisted by their guard
   contracts. All first-party roles are covered by molecule + lint instead.
-- **Molecule converge is not full** — CI converge covers `common`/`traefik` on PR,
-  schedule, and dispatch; the other four scenarios are syntax-gated only.
-  Integration covers `bootstrap` + `traefik` only.
+- **Molecule converge is not full** — CI converge covers
+  `common`/`monitoring`/`traefik` on PR, schedule, and dispatch; the other four
+  scenarios are syntax-gated only. Integration covers `bootstrap` plus the
+  selected `traefik`/`monitoring` scope.
+- **No public domain yet** — `domain` defaults to `homelab.invalid`;
+  `traefik_public_routes_enable` and `traefik_acme_enable` default to false, so
+  no certificate is requested and service routes stay inert.
+- **Matrix bridges are partial** — Telegram/Discord/Slack/IRC are feasible;
+  SMS needs an Android gateway, Email/Postmoogle needs a public MX, Avito has no
+  maintained bridge, and MAX is unofficial only.

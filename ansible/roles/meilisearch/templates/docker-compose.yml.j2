@@ -21,10 +21,10 @@ services:
       retries: 3
 {% if meilisearch_expose | default(false) %}
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.meilisearch.rule=Host(`{{ meilisearch_hostname }}`)"
       - "traefik.http.routers.meilisearch.entrypoints=web-secure"
-      - "traefik.http.routers.meilisearch.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.meilisearch.tls.certresolver=default"
       - "traefik.http.services.meilisearch.loadbalancer.server.port={{ meilisearch_port }}"
 {% endif %}
 

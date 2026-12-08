@@ -38,21 +38,19 @@
     src: "{{ item }}.j2"
     dest: "/opt/services/traefik/dynamic/{{ item }}"
     mode: '0644'
-  loop:
-    - amadeus-api.yml
-    - amadeus-callback.yml
-    - copytrading.yml
-    - distill-api-redirect.yml
-    - distill-app.yml
-    - garage.yml
-    - guacamole.yml
-    - multica-authentik-callback.yml
-    - onlybridge.yml
-    - opencode-webhook.yml
-    - polymarket.yml
-    - renderfarm.yml
+  loop: "{{ traefik_service_dynamic_configs }}"
   notify: restart traefik
-  when: deploy_all_services | default(true)
+  when:
+    - deploy_all_services | default(true)
+    - traefik_public_routes_enable | default(false)
+
+- name: Remove service-specific dynamic configs when public routes are disabled
+  ansible.builtin.file:
+    path: "/opt/services/traefik/dynamic/{{ item }}"
+    state: absent
+  loop: "{{ traefik_service_dynamic_configs }}"
+  notify: restart traefik
+  when: not (traefik_public_routes_enable | default(false))
 
 - name: Deploy .env
   template:

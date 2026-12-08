@@ -23,10 +23,10 @@ services:
       retries: 3
 {% if unsloth_expose | default(false) %}
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.unsloth.rule=Host(`{{ unsloth_hostname }}`)"
       - "traefik.http.routers.unsloth.entrypoints=web-secure"
-      - "traefik.http.routers.unsloth.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.unsloth.tls.certresolver=default"
       - "traefik.http.services.unsloth.loadbalancer.server.port={{ unsloth_port }}"
 {% endif %}
 

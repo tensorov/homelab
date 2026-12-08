@@ -48,7 +48,7 @@ services:
       - gitlab-postgresql
       - gitlab-redis
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.gitlab.rule=Host(`gitlab.{{ domain }}`)"
       - "traefik.http.routers.gitlab.entrypoints=web-secure"
       - "traefik.http.routers.gitlab.tls=true"

@@ -18,6 +18,7 @@ entryPoints:
   web-secure:
     address: ":443"
 
+{% if traefik_acme_enable | default(false) %}
 # Certificate resolver - Let's Encrypt with DNS Challenge
 certificatesResolvers:
   default:
@@ -30,6 +31,7 @@ certificatesResolvers:
         resolvers:
           - "1.1.1.1:53"
           - "8.8.8.8:53"
+{% endif %}
 
 # Providers
 providers:

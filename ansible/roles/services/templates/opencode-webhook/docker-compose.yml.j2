@@ -10,7 +10,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.opencode-webhook.rule=Host(`{{ opencode_webhook_domain | default('opencode-webhook.' + domain) }}`)"
       - "traefik.http.routers.opencode-webhook.entrypoints=web-secure"
       - "traefik.http.routers.opencode-webhook.tls=true"

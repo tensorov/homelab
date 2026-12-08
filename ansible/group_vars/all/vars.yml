@@ -1,6 +1,6 @@
 ---
 # ── General ───────────────────────────────────────────
-domain: zeitoven.ru
+domain: "homelab.invalid"
 secrets_env: production
 acme_email: "admin@{{ domain }}"
 timezone: Europe/Moscow
@@ -12,6 +12,9 @@ docker_compose_version: v2.32.0
 # ── Traefik ──────────────────────────────────────────
 traefik_image: traefik:v3.8.1
 traefik_network: traefik
+# Public routes and ACME require a real domain; keep both disabled until then.
+traefik_public_routes_enable: false
+traefik_acme_enable: false
 
 # ── Authentik ─────────────────────────────────────────
 authentik_image: ghcr.io/goauthentik/server:2026.11.0

@@ -1,9 +1,10 @@
 # Disaster Recovery Runbook
 
-Operational procedures for restoring the zeitoven.ru homelab datacenter
-from backups. Every command below is either copied verbatim from a named
-source file in this repo or explicitly marked `NEEDS-TASK` (not yet
-automated — verify manually before relying on it).
+Operational procedures for restoring the homelab datacenter from backups.
+The public hostname is configured with `domain` (placeholder `homelab.invalid`).
+Every command below is either copied verbatim from a named source file in this
+repo or explicitly marked `NEEDS-TASK` (not yet automated — verify manually
+before relying on it).
 
 The authoritative backup producer is `ansible/playbooks/backup.yml`; the
 restore entry point is `ansible/playbooks/restore.yml`. The synthetic

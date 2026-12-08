@@ -12,6 +12,26 @@ traefik_dashboard_domain: "traefik.{{ domain }}"
 traefik_log_level: INFO
 # Deploy all service-specific dynamic config templates
 deploy_all_services: true
+# Public routes and ACME require a real domain; keep both disabled until then.
+traefik_public_routes_enable: false
+traefik_acme_enable: false
+
+# Service-specific dynamic configs (file provider). Rendered only when both
+# deploy_all_services and traefik_public_routes_enable are true; removed when
+# public routes are disabled so a previous enablement cannot leave stale routes.
+traefik_service_dynamic_configs:
+  - amadeus-api.yml
+  - amadeus-callback.yml
+  - copytrading.yml
+  - distill-api-redirect.yml
+  - distill-app.yml
+  - garage.yml
+  - guacamole.yml
+  - multica-authentik-callback.yml
+  - onlybridge.yml
+  - opencode-webhook.yml
+  - polymarket.yml
+  - renderfarm.yml
 
 # Backend IPs for services on Docker overlay network
 # These are assigned by Docker's internal DNS / IPAM.

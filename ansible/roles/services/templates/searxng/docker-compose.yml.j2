@@ -20,7 +20,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.searxng.rule=Host(`{{ searxng_domain | default('searxng.' + domain) }}`)"
       - "traefik.http.routers.searxng.entrypoints=web-secure"
       - "traefik.http.routers.searxng.tls=true"

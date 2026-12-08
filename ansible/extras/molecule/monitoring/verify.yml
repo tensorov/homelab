@@ -1,0 +1,124 @@
+---
+- name: Verify — monitoring
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check rendered monitoring files and permissions
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/monitoring/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/prometheus.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/datasources.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/loki-config.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/alertmanager.yml
+          mode: '0644'
+      register: monitoring_files
+      changed_when: false
+
+    - name: Assert monitoring files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ monitoring_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read rendered docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/monitoring/docker-compose.yml
+      register: monitoring_compose_raw
+      changed_when: false
+
+    - name: Assert compose mounts loki/alertmanager configs and keeps traefik inert
+      ansible.builtin.assert:
+        that:
+          - "'container_name: monitoring-prometheus' in monitoring_compose"
+          - "'container_name: monitoring-grafana' in monitoring_compose"
+          - "'container_name: monitoring-loki' in monitoring_compose"
+          - "'container_name: monitoring-alertmanager' in monitoring_compose"
+          - "'container_name: monitoring-node-exporter' in monitoring_compose"
+          - "'./loki-config.yml:/etc/loki/local-config.yaml:ro' in monitoring_compose"
+          - "'./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro' in monitoring_compose"
+          - "'traefik.enable=false' in monitoring_compose"
+          - "'internal: true' not in monitoring_compose"
+        fail_msg: >-
+          docker-compose.yml is missing expected containers, config mounts,
+          leaks public traefik routing while disabled, or marks the monitoring
+          network internal (which breaks port publishing and webhooks)
+        success_msg: "compose defines all five containers, mounts configs, keeps traefik disabled and the network routable"
+      vars:
+        monitoring_compose: "{{ monitoring_compose_raw.content | b64decode }}"
+
+    - name: Read rendered datasources.yml
+      ansible.builtin.slurp:
+        src: /opt/services/monitoring/datasources.yml
+      register: monitoring_datasources_raw
+      changed_when: false
+
+    - name: Assert Grafana datasources provision Prometheus and Loki
+      ansible.builtin.assert:
+        that:
+          - "'type: prometheus' in monitoring_datasources"
+          - "'http://prometheus:9090' in monitoring_datasources"
+          - "'type: loki' in monitoring_datasources"
+          - "'http://loki:3100' in monitoring_datasources"
+        fail_msg: >-
+          datasources.yml does not provision both Prometheus and Loki
+        success_msg: "datasources.yml provisions Prometheus (default) and Loki"
+      vars:
+        monitoring_datasources: "{{ monitoring_datasources_raw.content | b64decode }}"
+
+    - name: Read rendered prometheus.yml
+      ansible.builtin.slurp:
+        src: /opt/services/monitoring/prometheus.yml
+      register: monitoring_prometheus_raw
+      changed_when: false
+
+    - name: Assert Prometheus scrapes itself and node_exporter over the monitoring network
+      ansible.builtin.assert:
+        that:
+          - "'prometheus:9090' in monitoring_prometheus"
+          - "'node_exporter:9100' in monitoring_prometheus"
+        fail_msg: >-
+          prometheus.yml does not scrape prometheus:9090 and node_exporter:9100
+        success_msg: "prometheus.yml scrapes prometheus:9090 and node_exporter:9100"
+      vars:
+        monitoring_prometheus: "{{ monitoring_prometheus_raw.content | b64decode }}"
+
+    - name: Inspect monitoring containers
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      loop:
+        - monitoring-prometheus
+        - monitoring-grafana
+        - monitoring-loki
+        - monitoring-alertmanager
+        - monitoring-node-exporter
+      register: monitoring_containers
+      changed_when: false
+
+    - name: Assert monitoring containers exist and are running
+      ansible.builtin.assert:
+        that:
+          - item.exists
+          - item.container.State.Running
+        fail_msg: >-
+          {{ item.item }} does not exist or is not running
+          (exists={{ item.exists }},
+          running={{ item.container.State.Running | default('?') }})
+        success_msg: "{{ item.item }} exists and is running"
+      loop: "{{ monitoring_containers.results }}"
+      loop_control:
+        label: "{{ item.item }}"

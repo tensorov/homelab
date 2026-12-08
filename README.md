@@ -21,10 +21,13 @@ secret and never deploys itself from CI.
 
 ## What this is
 
-This repository is the source of truth for a self-hosted platform serving
-`zeitoven.ru`. It provisions a Docker host and implements 15 first-party roles:
-ingress and identity, Git and CI, a gated Supabase stack, object storage,
-observability, search, and a local AI stack.
+This repository is the source of truth for a single-host self-hosted platform.
+The public domain is configured with `domain`; it currently defaults to the
+placeholder `homelab.invalid`, and public Traefik routes/ACME stay disabled
+until a real hostname and DNS credentials are supplied. It provisions a Docker
+host and implements 15 first-party roles: ingress and identity, Git and CI, a
+gated Supabase stack, object storage, observability, search, and a local AI
+stack.
 
 It is deliberately **not** a general-purpose distribution:
 
@@ -103,7 +106,7 @@ and secrets flow, and failure modes.
 | **gitlab** | GitLab CE `18.8.4`, Postgres 16, Redis 7, GitLab Runner | Git hosting, container registry, CI/CD executor |
 | **supabase** | Supabase Postgres, GoTrue, PostgREST, Realtime, Storage, Studio, Kong, pg-meta; pgAdmin | Self-hosted backend-as-a-service (gated, default off) |
 | **services** | SearXNG, MiroTalk, JupyterHub, SMTP relay, opencode-webhook, opencode-web | Auxiliary web, meeting, notebook, mail, and webhook services |
-| **monitoring** | Prometheus `v2.53.0`, Grafana `11.1.0`, Loki `3.7.11`, node_exporter `v1.13.1` | Metrics, dashboards, log aggregation, host telemetry |
+| **monitoring** | Prometheus `v2.53.0`, Grafana `11.1.0`, Loki `3.7.11`, Alertmanager `v0.28.1`, node_exporter `v1.13.1` | Metrics, dashboards, log aggregation, alerts, host telemetry |
 | **garage** | Garage `v2.6.0` S3-compatible object store (API/RPC/admin bound to localhost) | Object storage for MLflow artifacts and service buckets |
 | **mlflow** | MLflow `3.18.0`, SQLite metadata, Garage S3 artifact backend | Experiment tracking and model-artifact registry (default off) |
 | **ollama** | Ollama `v0.40.21` model runtime | Local LLM inference behind the LiteLLM gateway (default off) |
@@ -143,12 +146,15 @@ all of them and is not run directly.
 | `database` | `supabase` (gated; no containers until `supabase_enable: true`) |
 | `services` | `searxng`, `mirotalk`, `jupyter`, `smtp`, `opencode-webhook`, `opencode-web` |
 | `storage` | `garage` |
-| `monitoring` | `monitoring` (plus vendor Uptime Kuma) |
+| `monitoring` | `monitoring` (Prometheus, Grafana, Loki, Alertmanager, node_exporter) |
 | `ml` | `mlflow`, `ollama`, `open-webui`, `litellm`, `llama-factory`, `unsloth` |
 | `search` | `meilisearch` |
 | `notifications` | vendor `ntfy` |
 | `communication` | **Planned.** Matrix runs through `matrix.yml`, not a `deploy.yml` tag, and requires `-e matrix_deploy_enabled=true` |
 | `tunnels` | Vendor reverse-SSH add-on via `deploy-tunnels.yml` |
+
+The vendored Uptime Kuma play is gated by `uptime_kuma_enabled: false` and is
+not part of the 15 first-party roles; it is skipped in default deploys.
 
 Combine tags: `ansible-playbook playbooks/deploy.yml --tags base,monitoring`.
 
@@ -212,12 +218,14 @@ including key-loss and rotation.
 |---------|----------------|------------------|
 | `make lint` | YAML strictness, Ansible best practices, pre-commit hooks, shell scripts | All linters exit `0`; no skip-listed debt |
 | `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only the three guard-contract playbooks are allowlisted |
-| `make molecule` | All six Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `gitlab`, `services`, `supabase`, `traefik` |
-| `make molecule-test` | Full converge + verify for `common` and `traefik` in Docker | Both reach `Verifier completed successfully`; `make molecule-test-all` runs all six (heavy, nested-Docker dependent) |
-| `make integration` | A disposable Debian 12 microVM bootstraps and runs Traefik, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, and HTTP checks pass |
+| `make molecule` | All seven Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `gitlab`, `monitoring`, `services`, `supabase`, `traefik` |
+| `make molecule-test` | Full converge + verify for `common`, `monitoring`, and `traefik` in Docker | All three reach `Verifier completed successfully`; `make molecule-test-all` runs all seven (heavy, nested-Docker dependent) |
+| `make integration` | A disposable Debian 12 microVM bootstraps and runs the selected scope, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, HTTP, and monitoring-endpoint checks pass |
 
 Integration details: Firecracker is the default backend; set
-`INTEGRATION_BACKEND=qemu` for the QEMU/KVM fallback. The runner needs
+`INTEGRATION_BACKEND=qemu` for the QEMU/KVM fallback. Set
+`INTEGRATION_SCOPE=traefik|monitoring|all` (default `traefik`) or pass the
+`scope` input to the manual workflow. The runner needs
 `/dev/kvm`, a usable tun/tap device, passwordless sudo for tap/NAT, `qemu-img`,
 `xorriso`, `sfdisk`, `debugfs`, and SSH tooling. Firecracker is cached under
 `~/.cache/homelab-it`. It cannot run on GitHub-hosted runners because they lack
@@ -230,8 +238,8 @@ nested KVM.
 | [`lint`](.github/workflows/lint.yml) | Push or PR to `main` touching `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, or `.sops.yaml`; weekly Monday 04:00 UTC | **Blocking:** `yamllint --strict`, `ansible-lint`, syntax check, check-mode, Molecule syntax, pre-commit, shellcheck, SOPS encryption status, and age-key leak scan |
 | [`security-scan`](.github/workflows/security-scan.yml) | Push or PR to `main` touching `ansible/**` | **Blocking:** Trivy config scan of first-party roles, playbooks, and group_vars at CRITICAL/HIGH with a fix available |
 | [`cve-report`](.github/workflows/cve-report.yml) | Weekly Monday 05:00 UTC; manual dispatch | **Report-only:** collects first-party image refs, scans with Trivy, uploads a Markdown artifact; never fails on findings |
-| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `traefik`) runs on every trigger, including PRs |
-| [`integration`](.github/workflows/integration.yml) | Push to `main` touching `ansible/**`, `scripts/integration/**`, `Makefile`, or the workflow; manual dispatch with backend choice | **Self-hosted only** (`[self-hosted, linux, kvm]`). Runs the Firecracker/QEMU microVM test and uploads failure logs. Not a PR gate and not runnable on GitHub-hosted runners |
+| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `monitoring`, `traefik`) runs on every trigger, including PRs |
+| [`integration`](.github/workflows/integration.yml) | Push to `main` touching `ansible/**`, `scripts/integration/**`, `Makefile`, or the workflow; manual dispatch with backend and scope choice | **Self-hosted only** (`[self-hosted, linux, kvm]`). Runs the Firecracker/QEMU microVM test for `traefik`, `monitoring`, or `all`, and uploads failure logs. Not a PR gate and not runnable on GitHub-hosted runners |
 
 CI does not deploy to production. A green pipeline means the change is
 lint-clean, renders, and — for the integration job — converges idempotently on
@@ -307,7 +315,8 @@ Honest boundaries of this repository:
 2. Keep role changes inside the owning role; use the canonical service-role
    pattern (default-off flag, compose template, removal handler, localhost binds).
 3. Run `make lint`, `make check-mode`, and `make molecule` before opening a PR.
-   Run `make integration` when touching `common`, `traefik`, or bootstrap logic.
+   Run `make integration` when touching `common`, `traefik`, `monitoring`, or
+   bootstrap logic.
 4. Do not commit plaintext secrets, age private keys, or decrypted SOPS output.
 5. Open a pull request against `main`. Blocking CI must be green.
 

@@ -118,8 +118,8 @@ sequenceDiagram
 ## Test pyramid
 
 ```text
-integration  Debian 12 VM: bootstrap + traefik, first changed>0, second changed=0
-molecule     six syntax scenarios; common+traefik converge in Docker (local/CI)
+integration  Debian 12 VM: bootstrap + traefik/monitoring/all, first changed>0, second changed=0
+molecule     seven syntax scenarios; common+monitoring+traefik converge in Docker (local/CI)
 check-mode   renders every playbook with dummy vars
 lint         yamllint, ansible-lint, pre-commit, shellcheck
 ```

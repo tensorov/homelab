@@ -16,7 +16,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.supabase.rule=Host(`{{ supabase_domain | default('supabase.' + domain) }}`) && PathPrefix(`/`)"
       - "traefik.http.routers.supabase.entrypoints=web-secure"
       - "traefik.http.routers.supabase.tls=true"
@@ -131,7 +131,7 @@ services:
     volumes:
       - ./volumes/pgadmin:/var/lib/pgadmin
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
       - "traefik.http.routers.pgadmin.rule=Host(`pgadmin.{{ domain }}`)"
       - "traefik.http.routers.pgadmin.entrypoints=web-secure"
       - "traefik.http.routers.pgadmin.tls=true"

@@ -1,7 +1,7 @@
 ---
 # open-webui: chat UI backed by an OpenAI-compatible API (litellm gateway)
 
-openwebui_enable: true
+openwebui_enable: false
 openwebui_domain: "chat.{{ domain }}"
 openwebui_data_path: /opt/services/open-webui
 openwebui_container_image: ghcr.io/open-webui/open-webui:v0.14.0

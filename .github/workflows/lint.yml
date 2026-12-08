@@ -113,7 +113,7 @@ jobs:
 
       - name: molecule syntax (scenario validity)
         run: |
-          for s in authentik common gitlab services supabase traefik; do
+          for s in authentik common gitlab monitoring services supabase traefik; do
             echo "=== molecule syntax: $s ==="
             ( cd extras && molecule syntax -s "$s" )
           done

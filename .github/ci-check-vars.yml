@@ -76,3 +76,5 @@ vault_litellm_upstream_api_key: ci-litellm-upstream
 # Notifications
 vault_telegram_bot_token: ci-telegram
 vault_telegram_chat_id: "0"
+vault_grafana_admin_password: ci-grafana-password
+vault_alertmanager_webhook_url: "https://alerts.ci.example.invalid/hook"

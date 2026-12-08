@@ -1,14 +1,15 @@
 ANSIBLE_DIR := ansible
 PLAYBOOKS   := $(ANSIBLE_DIR)/playbooks
 INTEGRATION_BACKEND ?= firecracker
+INTEGRATION_SCOPE ?= traefik
 VAULT_ARG   := $(shell [ -f $(ANSIBLE_DIR)/vault-password ] && echo "--vault-password-file $(ANSIBLE_DIR)/vault-password")
 ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
 # Extra vars for check-mode: real non-secret config + dummy vault values.
 CHECK_VARS  := -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml
 MOLECULE_DIR := $(ANSIBLE_DIR)/extras
-MOLECULE_SCENARIOS := authentik common gitlab services supabase traefik
+MOLECULE_SCENARIOS := authentik common gitlab monitoring services supabase traefik
 # Scenarios whose full converge/verify is cheap and reliable in nested Docker.
-MOLECULE_CONVERGE_SCENARIOS := common traefik
+MOLECULE_CONVERGE_SCENARIOS := common monitoring traefik
 SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
@@ -26,9 +27,10 @@ help:
 	@echo "  make check-mode     Dry-run all playbooks against a local stub inventory"
 	@echo "  make molecule-syntax  Validate all molecule scenarios"
 	@echo "  make molecule-test  Full molecule converge/verify (heavy, Docker required)"
-	@echo "  make molecule-test-all  All six scenarios (very heavy, nested Docker)"
+	@echo "  make molecule-test-all  All seven scenarios (very heavy, nested Docker)"
 	@echo "  make secrets-check  Verify SOPS files are encrypted"
 	@echo "  make integration    Disposable MicroVM integration test (INTEGRATION_BACKEND=firecracker|qemu)"
+	@echo "                      INTEGRATION_SCOPE=traefik|monitoring|all (default: traefik)"
 	@echo "  make deploy         Deploy the full stack (production inventory)"
 
 # Full local CI gate, mirrors the blocking GitHub workflows.
@@ -172,7 +174,7 @@ secrets-check:
 # ── Integration (disposable MicroVM) ────────────────
 
 integration:
-	INTEGRATION_BACKEND=$(INTEGRATION_BACKEND) bash scripts/integration/run.sh
+	INTEGRATION_BACKEND=$(INTEGRATION_BACKEND) INTEGRATION_SCOPE=$(INTEGRATION_SCOPE) bash scripts/integration/run.sh
 
 # Regenerate CHANGELOG.md via git-cliff.
 # Binary: prebuilt release from https://github.com/orhun/git-cliff/releases (NOT cargo install).

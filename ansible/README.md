@@ -78,7 +78,7 @@ ansible-playbook playbooks/deploy.yml --tags base,devops
 | `devops` | gitlab, semaphore, docker_registry |
 | `database` | supabase (gated; `supabase_enable: false`) |
 | `services` | searxng, mirotalk, smtp, jupyter, opencode-* |
-| `monitoring` | monitoring stack, uptime_kuma |
+| `monitoring` | monitoring stack (Prometheus, Grafana, Loki, Alertmanager, node_exporter) |
 | `notifications` | ntfy |
 | `storage` | garage (S3) |
 | `ml` | mlflow, ollama, open-webui, litellm, llama-factory, unsloth |
@@ -96,7 +96,7 @@ ansible/
 ├── playbooks/              # 10 functional playbooks + _load-secrets.yml
 ├── inventories/            # production/, staging/, vendor/tunnels/
 ├── vendor/                 # 7 pinned submodules (ssh-rtg, mash, mda, devture)
-└── extras/molecule/        # 6 Docker scenarios
+└── extras/molecule/        # 7 Docker scenarios
 ```
 
 `roles_path` in `ansible.cfg` includes the first-party roles plus the vendor
@@ -108,10 +108,10 @@ role trees. Fetch submodules after clone:
 ```bash
 make lint            # pre-commit + ansible-lint + yamllint --strict + shellcheck
 make check-mode      # dry-run every playbook against a stub localhost
-make molecule        # molecule syntax for all 6 scenarios (fast CI gate)
-make molecule-test   # full converge/verify: common + traefik (Docker, heavy)
-make molecule-test-all  # all six scenarios (very heavy, nested-Docker dependent)
-make integration     # disposable Debian 12 MicroVM: bootstrap+traefik+idempotency
+make molecule        # molecule syntax for all 7 scenarios (fast CI gate)
+make molecule-test   # full converge/verify: common + monitoring + traefik
+make molecule-test-all  # all seven scenarios (very heavy, nested-Docker dependent)
+make integration     # disposable Debian 12 MicroVM; INTEGRATION_SCOPE=traefik|monitoring|all
 make secrets-check   # assert all *.sops.yml files are encrypted
 ```
 

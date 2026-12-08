@@ -47,7 +47,7 @@ jobs:
 
       - name: molecule syntax (all scenarios)
         run: |
-          for s in authentik common gitlab services supabase traefik; do
+          for s in authentik common gitlab monitoring services supabase traefik; do
             echo "=== molecule syntax: $s ==="
             ( cd ansible/extras && molecule syntax -s "$s" ) || exit 1
           done
@@ -72,9 +72,9 @@ jobs:
             molecule 'molecule-plugins[docker]'
           ansible-galaxy collection install -r ansible/requirements.yml
 
-      - name: molecule test (common, traefik)
+      - name: molecule test (common, traefik, monitoring)
         run: |
-          for s in common traefik; do
+          for s in common traefik monitoring; do
             echo "=== molecule test: $s ==="
             ( cd ansible/extras && molecule test -s "$s" ) || exit 1
           done
