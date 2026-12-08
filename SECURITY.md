@@ -14,11 +14,11 @@
 Please report vulnerabilities through a **private channel** — do NOT open a public
 GitHub issue with exploit details.
 
-`TO-FILL BY OWNER: preferred contact (e.g., GitHub Security Advisory "Report a
-vulnerability" on this repository, or a private email address)`
-
-Until this placeholder is filled, use GitHub's private security advisory feature:
-**Security → Advisories → Report a vulnerability**.
+Use GitHub's private security advisory feature on this repository:
+**Security → Advisories → Report a vulnerability**. That opens a private thread
+visible only to the maintainer. If GitHub advisories are unavailable to you, open
+a minimal public issue asking for a private contact channel, and share details
+only after one is established.
 
 ## What to include
 
@@ -32,6 +32,42 @@ Until this placeholder is filled, use GitHub's private security advisory feature
 - **90-day coordinated disclosure.** The maintainer aims to acknowledge reports within
   a few days and will coordinate a fix and public disclosure timeline with you.
 - Please do not publish details before an agreed fix or the 90-day deadline.
+
+## Secrets: key loss, compromise, and rotation
+
+First-party secrets are encrypted with **SOPS + age** (see `.sops.yaml` and
+`ansible/README.md`). `ansible/secrets/production.sops.yml` is created locally and
+never committed; `ansible/secrets/staging.sops.yml` is committed with encrypted
+placeholders.
+
+**If an age private key is lost** (`~/.config/sops/age/keys.txt`):
+
+- You cannot decrypt existing `*.sops.yml` files. Restore the key from your secure
+  backup.
+- If no backup exists, generate a new key, add its recipient to `.sops.yaml`, and
+  re-create the secret files from their plaintext source of truth. Assume any secret
+  that can no longer be decrypted must be reissued.
+
+**If an age private key is compromised (or may be):**
+
+1. Treat every secret encrypted under that key as exposed and rotate it at the
+   source system (database passwords, API tokens, OAuth client secrets, restic
+   password, etc.).
+2. Generate a fresh age key, add the new recipient to `.sops.yaml`, and run
+   `sops updatekeys ansible/secrets/*.sops.yml` with the old key still available so
+   the files re-encrypt to the new recipient.
+3. Remove the compromised recipient from `.sops.yaml` and re-push the re-encrypted
+   files.
+4. Do not reuse the compromised key; audit CI and any host that held it.
+
+**Rotating production secrets is currently pending.** The legacy shared
+`ansible/vault-password` still decrypts historical ansible-vault ciphertext, and
+early staging placeholders remain in git history. Rotate production secrets before
+treating the legacy password as retired. General rotation steps live in
+`ansible/playbooks/rotate-secrets.yml`.
+
+Never commit plaintext secrets, private keys, or age key material. Pre-commit and
+CI enforce this via `sops-encrypted` and `no-age-private-key` checks.
 
 ## Safe harbor
 

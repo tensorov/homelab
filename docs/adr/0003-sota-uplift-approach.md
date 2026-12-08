@@ -4,6 +4,10 @@
 
 Accepted (2026-08)
 
+> **Partially superseded by [ADR 0004](0004-adopt-sops-age.md)** (2026-12-08):
+> the rejection of a SOPS migration in "Rejected alternatives" is superseded.
+> The rest of this decision remains in force.
+
 ## Context
 
 After the analysis-fixes and matrix-vendor initiatives landed, the repo worked

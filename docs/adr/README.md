@@ -54,4 +54,5 @@ new ADR and mark the old one Superseded.
 |--------------------------------------|--------------------------------------------------------|----------|
 | [0001](0001-garage-replaces-minio.md) | Garage replaces MinIO as the S3 backend                | Accepted |
 | [0002](0002-matrix-via-mdavendor-submodule.md) | Matrix via the vendored matrix-docker-ansible-deploy submodule | Accepted |
-| [0003](0003-sota-uplift-approach.md)  | SOTA uplift approach: eight-wave engineering excellence pass | Accepted |
+| [0003](0003-sota-uplift-approach.md)  | SOTA uplift approach: eight-wave engineering excellence pass | Accepted (partially superseded by [0004](0004-adopt-sops-age.md)) |
+| [0004](0004-adopt-sops-age.md)        | Adopt SOPS + age for first-party secrets               | Accepted |

@@ -1,375 +1,316 @@
-<p align="center">
-  <h1 align="center">home-datacenter</h1>
-  <p align="center">Infrastructure-as-Code for <strong>zeitoven.ru</strong>'s homelab datacenter.</p>
-</p>
+<div align="center">
 
-<p align="center">
-  <a href="https://github.com/tensorov/homelab/actions/workflows/lint.yml"><img src="https://github.com/tensorov/homelab/actions/workflows/lint.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Ansible-2.14+-EE060A?style=flat&logo=ansible&logoColor=white" alt="Ansible">
-  <img src="https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Debian-E95420?style=flat&logo=ubuntu&logoColor=white" alt="Platform">
-  <img src="https://img.shields.io/badge/Docker-24+-2496ED?style=flat&logo=docker&logoColor=white" alt="Docker">
-  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat" alt="License">
-</p>
+# home-datacenter
 
-<p align="center">
-  Ansible-managed deployment for <code>/opt/services/</code> on bare-metal Ubuntu/Debian hosts.
-  Docker Compose stacks orchestrated by roles, secrets encrypted with <code>SOPS</code> + <code>age</code>,
-  backups via restic with remote sync.
-</p>
+**Ansible + Docker Compose infrastructure-as-code for a single-node homelab datacenter.**
+
+[![CI](https://github.com/tensorov/homelab/actions/workflows/lint.yml/badge.svg)](https://github.com/tensorov/homelab/actions/workflows/lint.yml)
+![Ansible](https://img.shields.io/badge/Ansible-2.18-EE060A?logo=ansible&logoColor=white)
+![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-12%20%7C%2024.04-A81D33?logo=debian&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![SOPS](https://img.shields.io/badge/secrets-SOPS%20%2B%20age-4B8BBE)
+![License](https://img.shields.io/badge/License-MIT-blue)
+
+</div>
+
+One Debian 12 host, one operator, no Kubernetes. Everything a service needs to
+exist — package baseline, Docker Compose stack, reverse-proxy route, backup
+hook — is described in an Ansible role and deployable by tag. First-party
+secrets are encrypted with SOPS + age; the repo never contains a plaintext
+secret and never deploys itself from CI.
+
+## What this is
+
+This repository is the source of truth for a self-hosted platform serving
+`zeitoven.ru`. It provisions a Docker host and implements 15 first-party roles:
+ingress and identity, Git and CI, a gated Supabase stack, object storage,
+observability, search, and a local AI stack.
+
+It is deliberately **not** a general-purpose distribution:
+
+- Single-host, single-operator. The production inventory connects to
+  `localhost`; there is no HA, clustering, or multi-tenant control plane.
+- Ansible is the orchestrator. There is no Terraform, Kubernetes, or GitOps
+  controller.
+- Heavy or immature services are feature-flagged and default to off.
+- CI validates changes. It does not deploy production.
+
+## Design principles
+
+1. **Roles own a stack.** A role renders its compose file, config templates,
+   volumes, health checks, and removal path under `/opt/services/<service>`.
+2. **Tags are the deployment API.** `deploy.yml --tags traefik,authentik` is a
+   supported, idempotent operation; every role has a stable tag.
+3. **Safe defaults, explicit enablement.** Risky services (Supabase, Matrix,
+   GPU workloads) are gated behind a flag or a command-line guard.
+4. **Secrets are encrypted at rest and loaded once.** `playbooks/_load-secrets.yml`
+   decrypts the file for the active environment at playbook start. The
+   community.sops vars plugin is intentionally not enabled (see ADR 0004).
+5. **Docs state what the code does.** Anything planned or incomplete is marked
+   as such, including the Matrix and GPU limitations below.
+6. **Test with disposable infrastructure.** The strongest test boots a fresh
+   Debian 12 microVM, converges it twice, and requires `changed=0` the second
+   time.
 
 ## Architecture
 
-```
-                     +---------------------+
-                     |   GitHub Actions     |
-                     |  lint + syntax-check |
-                     +----------+----------+
-                                |
-              push / PR          v
-+==========================================================+
-|                    /opt/services/                         |
-|                                                          |
-|  +----------------------------------------------------+  |
-|  | LAYER 1: Ingress                                    |  |
-|  |  Traefik (reverse proxy, TLS, dynamic config)      |  |
-|  +----------------------------------------------------+  |
-|                         |                                |
-|  +----------------------------------------------------+  |
-|  | LAYER 2: Identity                                   |  |
-|  |  Authentik (SSO, forwardAuth middleware)           |  |
-|  +----------------------------------------------------+  |
-|                         |                                |
-|  +----------------------------------------------------+  |
-|  | LAYER 3: Applications                               |  |
-|  |  GitLab (CE + Postgres + Redis + Runner)           |  |
-|  |  Matrix via matrix-docker-ansible-deploy submodule |  |
-|  |  Supabase (Postgres + Auth + Storage + Realtime)   |  |
-|  +----------------------------------------------------+  |
-|                         |                                |
-|  +----------------------------------------------------+  |
-|  | LAYER 4: Auxiliary Services                         |  |
-|  |  SearXNG | MiroTalk | Jupyter | SMTP               |  |
-|  |  opencode-webhook | opencode-web                    |  |
-|  +----------------------------------------------------+  |
-+==========================================================+
+```mermaid
+flowchart LR
+  subgraph CI["GitHub Actions — validation, never deployment"]
+    direction TB
+    L[lint]
+    SEC[security-scan]
+    CV[cve-report]
+    MOL[molecule]
+    INT[integration<br/>push main / dispatch + self-hosted KVM]
+  end
+
+  Dev[Operator] -->|push / PR| CI
+  CI -.->|reviewed change| Dev
+  Dev -->|ansible-playbook| AC[Ansible control node<br/>SOPS + age key]
+  AC -->|SSH or local connection| HOST
+
+  subgraph HOST["Debian 12 host — /opt/services"]
+    direction TB
+    TR[Traefik<br/>TLS termination + routing]
+    AU[Authentik<br/>SSO / Identity Provider]
+    TR --> AU
+    TR --> APPS[Applications<br/>GitLab · Supabase · services]
+    TR --> AIS[AI services<br/>open-webui · litellm · ollama<br/>mlflow · fine-tuning]
+    TR --> DATA[Data services<br/>Garage S3 · Meilisearch]
+    APPS --> PG[(Postgres / Redis)]
+    AIS --> PG
+    AIS --> S3[(Garage S3)]
+    DATA --> S3
+  end
+
+  Users[Clients] -->|HTTPS| TR
 ```
 
-All services sit behind Traefik, protected by Authentik forwardAuth. Each layer deploys independently via tags.
+Traefik terminates TLS with ACME DNS-01 and routes by `Host()` rules. Authentik
+is the identity provider; a `forwardAuth` middleware is defined and applied to
+selected routes, not as a blanket gateway over every service. See
+[docs/architecture.md](docs/architecture.md) for trust boundaries, deployment
+and secrets flow, and failure modes.
 
-## Table of Contents
+## Services — 15 first-party roles
 
-- [Quick Start](#quick-start)
-- [Services](#services)
-- [Tags](#tags)
-- [Secrets (SOPS + age)](#secrets-sops--age)
-- [Backup & Retention](#backup--retention)
-- [Monitoring](#monitoring)
-- [CI/CD](#cicd)
-- [Pre-commit Hooks](#pre-commit-hooks)
-- [Makefile Targets](#makefile-targets)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
+| Role | Stack | Purpose |
+|------|-------|---------|
+| **common** | Docker Engine + Compose plugin, apt baseline, logrotate, optional UFW/CIS hardening | Base layer applied by `bootstrap.yml` to every host |
+| **traefik** | Traefik `v3.8.1`, ACME DNS-01, dynamic file provider, security headers | TLS termination, HTTP→HTTPS, host/path routing |
+| **authentik** | Authentik `2026.11.0` server + worker, Postgres 15, Redis 7, nginx static | SSO / OIDC identity provider and forwardAuth outpost |
+| **gitlab** | GitLab CE `18.8.4`, Postgres 16, Redis 7, GitLab Runner | Git hosting, container registry, CI/CD executor |
+| **supabase** | Supabase Postgres, GoTrue, PostgREST, Realtime, Storage, Studio, Kong, pg-meta; pgAdmin | Self-hosted backend-as-a-service (gated, default off) |
+| **services** | SearXNG, MiroTalk, JupyterHub, SMTP relay, opencode-webhook, opencode-web | Auxiliary web, meeting, notebook, mail, and webhook services |
+| **monitoring** | Prometheus `v2.53.0`, Grafana `11.1.0`, Loki `3.7.11`, node_exporter `v1.13.1` | Metrics, dashboards, log aggregation, host telemetry |
+| **garage** | Garage `v2.6.0` S3-compatible object store (API/RPC/admin bound to localhost) | Object storage for MLflow artifacts and service buckets |
+| **mlflow** | MLflow `3.18.0`, SQLite metadata, Garage S3 artifact backend | Experiment tracking and model-artifact registry (default off) |
+| **ollama** | Ollama `v0.40.21` model runtime | Local LLM inference behind the LiteLLM gateway (default off) |
+| **open-webui** | Open WebUI `v0.14.0` | Chat frontend wired to `http://litellm:4000/v1` |
+| **litellm** | LiteLLM `v1.112.3` OpenAI-compatible proxy | Central model gateway, routing, and API-key boundary |
+| **llama-factory** | LLaMA-Factory web UI | Fine-tuning workspace for supervised fine-tunes (default off) |
+| **unsloth** | Unsloth Jupyter workspace `v0.1.930-beta` | LoRA/QLoRA fine-tuning; CPU by default, GPU opt-in |
+| **meilisearch** | Meilisearch `v1.12` | Typo-tolerant search backend, localhost-bound by default |
+
+Roles are enabled per service with `<role>_enable` flags where the stack is
+optional. Vendor roles pulled by the `mash-playbook` submodule add Semaphore,
+Docker Registry, ntfy, and Uptime Kuma; they are not part of the 15 first-party
+roles above.
+
+## Playbooks and tags
+
+There are 10 functional playbooks. `playbooks/_load-secrets.yml` is imported by
+all of them and is not run directly.
+
+| Playbook | What it does |
+|----------|--------------|
+| `bootstrap.yml` | Provision a fresh host: packages, Docker, network, directories |
+| `deploy.yml` | Converge the full stack or a tag-selected subset |
+| `deploy-tunnels.yml` | Vendor reverse-SSH tunnel add-on (`ssh-rtg`) |
+| `update.yml` | Pull latest images and restart the affected stacks |
+| `backup.yml` | Database dumps, config archives, snapshots, optional restic sync |
+| `restore.yml` | Restore an explicit backup file for one service |
+| `rotate-secrets.yml` | Regenerate service credentials to a `0600` file and restart |
+| `health.yml` | Probe service endpoints and report status |
+| `matrix.yml` | Guarded Matrix wrapper; inert unless explicitly armed |
+| `dr_restore_verify.yml` | Synthetic dump→restore round-trip proof on throwaway containers |
+
+| Tag | Selects |
+|-----|---------|
+| `base` | `traefik`, `authentik` |
+| `devops` | `gitlab` (plus vendor Semaphore and Docker Registry) |
+| `database` | `supabase` (gated; no containers until `supabase_enable: true`) |
+| `services` | `searxng`, `mirotalk`, `jupyter`, `smtp`, `opencode-webhook`, `opencode-web` |
+| `storage` | `garage` |
+| `monitoring` | `monitoring` (plus vendor Uptime Kuma) |
+| `ml` | `mlflow`, `ollama`, `open-webui`, `litellm`, `llama-factory`, `unsloth` |
+| `search` | `meilisearch` |
+| `notifications` | vendor `ntfy` |
+| `communication` | **Planned.** Matrix runs through `matrix.yml`, not a `deploy.yml` tag, and requires `-e matrix_deploy_enabled=true` |
+| `tunnels` | Vendor reverse-SSH add-on via `deploy-tunnels.yml` |
+
+Combine tags: `ansible-playbook playbooks/deploy.yml --tags base,monitoring`.
 
 ## Quick Start
 
-```bash
-# Clone the repo
-git clone https://github.com/tensorov/homelab.git
-cd homelab/ansible
+Prerequisites: Debian 12 / Ubuntu 24.04 target, `ansible-core` 2.18,
+`sops` ≥ 3.13, `age` ≥ 1.2, and SSH (or local) access with sudo.
 
-# 1. Generate an age key (classic X25519; SOPS-compatible)
+```bash
+git clone git@github.com:tensorov/homelab.git
+cd homelab
+
+# 1. Create a classic X25519 age key (SOPS cannot use age PQ-hybrid keys).
 age-keygen -pq=false -o ~/.config/sops/age/keys.txt
 chmod 600 ~/.config/sops/age/keys.txt
+# Print your public recipient and put it in .sops.yaml before encrypting.
+age-keygen -y ~/.config/sops/age/keys.txt
 
-# 2. Create and edit SOPS-encrypted secrets
-cp group_vars/all/secrets.sops.yml.example secrets/production.sops.yml
-sops --encrypt --in-place secrets/production.sops.yml
-sops secrets/production.sops.yml
+# 2. Create production secrets from the committed plaintext example.
+cp ansible/group_vars/all/secrets.sops.yml.example ansible/secrets/production.sops.yml
+sops --encrypt --in-place ansible/secrets/production.sops.yml
+sops ansible/secrets/production.sops.yml   # fill in real values; saves encrypted
 
-# 3. Bootstrap a fresh host
+# 3. Confirm the file is encrypted (the production file is local-only, never committed).
+scripts/secrets/check-encrypted.sh ansible/secrets/production.sops.yml
+
+# 4. Bootstrap the host, then converge the stack.
+cd ansible
 ansible-playbook playbooks/bootstrap.yml
-
-# 4. Deploy the full stack
 ansible-playbook playbooks/deploy.yml
 ```
 
-Deploy specific roles by tag:
+`make secrets-keygen`, `make secrets-init`, `make secrets-edit`, and
+`make secrets-check` wrap the same flow. `ansible/secrets/staging.sops.yml` is
+committed with encrypted placeholders; `ansible/secrets/production.sops.yml` is
+**not** committed and must be created locally. Real production values and
+credential rotation are operator responsibilities.
 
-```bash
-ansible-playbook playbooks/deploy.yml --tags traefik,authentik
+## Secrets
+
+SOPS + age is the canonical first-party secret mechanism.
+
+- **Where they live:** `ansible/secrets/<env>.sops.yml`, selected by
+  `secrets_env` (default `production`; staging sets `staging` in its host vars).
+- **How they load:** every playbook imports `playbooks/_load-secrets.yml`, which
+  calls `community.sops.load_vars` for the active file.
+- **Why an explicit loader:** on ansible-core 2.21 `host_group_vars` wins over
+  the community.sops vars plugin and exposes raw `ENC[...]` values. The plugin is
+  intentionally not enabled; the explicit import avoids the precedence trap.
+- **Committed vs local:** encrypted files are safe to commit. The age private
+  key and plaintext copies never are. CI runs keyless and never decrypts.
+- **Legacy vault:** `ansible-vault` remains only for vendor roles that still
+  expect a `vault-password` file. It is not used for first-party secrets.
+
+Read [ADR 0004](docs/adr/0004-adopt-sops-age.md) for context and consequences,
+including key-loss and rotation.
+
+## Testing
+
+| Command | What it proves | Green looks like |
+|---------|----------------|------------------|
+| `make lint` | YAML strictness, Ansible best practices, pre-commit hooks, shell scripts | All linters exit `0`; no skip-listed debt |
+| `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only the three guard-contract playbooks are allowlisted |
+| `make molecule` | All six Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `gitlab`, `services`, `supabase`, `traefik` |
+| `make molecule-test` | Full converge + verify for `common` and `traefik` in Docker | Both reach `Verifier completed successfully`; `make molecule-test-all` runs all six (heavy, nested-Docker dependent) |
+| `make integration` | A disposable Debian 12 microVM bootstraps and runs Traefik, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, and HTTP checks pass |
+
+Integration details: Firecracker is the default backend; set
+`INTEGRATION_BACKEND=qemu` for the QEMU/KVM fallback. The runner needs
+`/dev/kvm`, a usable tun/tap device, passwordless sudo for tap/NAT, `qemu-img`,
+`xorriso`, `sfdisk`, `debugfs`, and SSH tooling. Firecracker is cached under
+`~/.cache/homelab-it`. It cannot run on GitHub-hosted runners because they lack
+nested KVM.
+
+## CI — five workflows
+
+| Workflow | Trigger | Gating behavior |
+|----------|---------|-----------------|
+| [`lint`](.github/workflows/lint.yml) | Push or PR to `main` touching `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, or `.sops.yaml`; weekly Monday 04:00 UTC | **Blocking:** `yamllint --strict`, `ansible-lint`, syntax check, check-mode, Molecule syntax, pre-commit, shellcheck, SOPS encryption status, and age-key leak scan |
+| [`security-scan`](.github/workflows/security-scan.yml) | Push or PR to `main` touching `ansible/**` | **Blocking:** Trivy config scan of first-party roles, playbooks, and group_vars at CRITICAL/HIGH with a fix available |
+| [`cve-report`](.github/workflows/cve-report.yml) | Weekly Monday 05:00 UTC; manual dispatch | **Report-only:** collects first-party image refs, scans with Trivy, uploads a Markdown artifact; never fails on findings |
+| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `traefik`) runs on every trigger, including PRs |
+| [`integration`](.github/workflows/integration.yml) | Push to `main` touching `ansible/**`, `scripts/integration/**`, `Makefile`, or the workflow; manual dispatch with backend choice | **Self-hosted only** (`[self-hosted, linux, kvm]`). Runs the Firecracker/QEMU microVM test and uploads failure logs. Not a PR gate and not runnable on GitHub-hosted runners |
+
+CI does not deploy to production. A green pipeline means the change is
+lint-clean, renders, and — for the integration job — converges idempotently on
+a throwaway VM. The operator still applies it to the real host.
+
+## Operations
+
+- **Backups:** `ansible-playbook playbooks/backup.yml`. Dumps GitLab, Supabase,
+  Matrix (when armed), MLflow, Meilisearch, Garage, and Traefik/Authentik
+  configuration. Remote restic sync is opt-in (`backup_remote_enable: false`)
+  and prunes 30 daily / 12 monthly snapshots.
+- **Restore:** `ansible-playbook playbooks/restore.yml -e service=... -e backup_file=...`.
+  Some services still carry documented `NEEDS-TASK` manual steps.
+- **DR verification:** `ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local`
+  proves the dump→restore pipeline with synthetic rows. Full procedures and RTO
+  placeholders are in [docs/runbooks/DR.md](docs/runbooks/DR.md).
+- **Health:** `ansible-playbook playbooks/health.yml` probes Traefik, Authentik,
+  GitLab, monitoring, AI, and other deployed services.
+- **Security policy:** [SECURITY.md](SECURITY.md). Report vulnerabilities
+  privately, not in public issues.
+- **Decisions:** [docs/adr/](docs/adr/README.md) records architecture decisions;
+  [docs/architecture.md](docs/architecture.md) explains the current design.
+
+## Repository layout
+
+```text
+.
+├── ansible/
+│   ├── roles/                  # 15 first-party roles
+│   ├── playbooks/              # 10 functional playbooks + _load-secrets.yml
+│   ├── group_vars/all/         # non-secret vars + SOPS plaintext example
+│   ├── secrets/                # encrypted staging placeholders; production local-only
+│   ├── inventories/            # production, staging, vendor tunnel inventory
+│   └── vendor/                 # pinned submodules: matrix, mash, ssh-rtg, devture
+├── docs/
+│   ├── architecture.md         # components, flows, trust boundaries
+│   ├── adr/                    # architecture decision records
+│   └── runbooks/DR.md          # disaster-recovery runbook
+├── scripts/                    # secrets + integration tooling
+├── .github/workflows/          # five CI workflows
+├── Makefile                    # lint, deploy, test, secrets entry points
+└── LICENSE                     # MIT
 ```
 
-## Services
+## Status and limitations
 
-| Role | Stack | Description |
-|------|-------|-------------|
-| **common** | Packages, Docker, UFW, sysctl | Base layer for all hosts |
-| **traefik** | Reverse proxy + TLS | Routes traffic via dynamic config |
-| **authentik** | SSO / IdP | Server + worker + Postgres + Redis |
-| **gitlab** | Git + CI/CD | CE + Postgres + Redis + Runner |
-| **matrix** | Messaging | Synapse + Element + bridges via the matrix-docker-ansible-deploy submodule (vendored, pinned) |
-| **supabase** | Backend-as-a-Service | Postgres + Auth + Storage + Realtime |
-| **services** | Auxiliary | SearXNG, MiroTalk, Jupyter, SMTP, opencode-webhook, opencode-web |
-| **monitoring** | Observability | Prometheus + Grafana + Loki + node_exporter |
+Honest boundaries of this repository:
 
-## Tags
-
-```bash
-ansible-playbook playbooks/deploy.yml --tags <tag>
-```
-
-| Tag | What it deploys |
-|-----|-----------------|
-| `base` | Traefik + Authentik |
-| `devops` | GitLab (CE + Postgres + Redis + Runner) |
-| `communication` | Matrix via guarded wrapper playbooks/matrix.yml (inert until armed) |
-| `database` | Supabase (Postgres + Auth + Storage + Realtime) |
-| `services` | SearXNG, MiroTalk, SMTP, Jupyter, opencode-webhook, opencode-web |
-
-Combine tags: `--tags base,devops`
-
-## Secrets (SOPS + age)
-
-First-party secrets live in SOPS-encrypted files under `ansible/secrets/`:
-
-| File | Environment |
-|------|-------------|
-| `secrets/production.sops.yml` | production (`secrets_env: production`, default) |
-| `secrets/staging.sops.yml` | staging (`secrets_env: staging`) |
-
-Every playbook imports `playbooks/_load-secrets.yml`, which decrypts the file for the
-active `secrets_env` via `community.sops.load_vars`. The community.sops **vars plugin is
-intentionally not enabled**: on ansible-core 2.21 `host_group_vars` loads `*.sops.yml`
-first and wins with raw `ENC[...]` values.
-
-Prerequisites: `sops >= 3.13`, `age >= 1.2`, and a key at
-`~/.config/sops/age/keys.txt` (or `SOPS_AGE_KEY_FILE`).
-
-```bash
-# one-time key (classic X25519; SOPS does not support PQ-hybrid age keys)
-age-keygen -pq=false -o ~/.config/sops/age/keys.txt && chmod 600 ~/.config/sops/age/keys.txt
-
-# create production secrets from the template, then edit
-make secrets-init
-sops ansible/secrets/production.sops.yml
-
-# edit staging / inspect / verify
-sops ansible/secrets/staging.sops.yml
-make secrets-view
-make secrets-check
-```
-
-Encrypted `*.sops.yml` files **are** committed; the age private key and any plaintext copy
-never are (enforced by `.gitignore`, pre-commit hooks, and CI). Rotate a recipient by
-adding it to `.sops.yaml` and running `sops updatekeys <file>`.
-
-**Migration from ansible-vault:** `scripts/secrets/migrate-vault-to-sops.sh <vault.yml>
-<out.sops.yml>` decrypts with `ansible-vault`, encrypts with SOPS, and verifies a
-round-trip. `vault-password` is retained only for vendor roles that still expect
-ansible-vault.
-
-## Backup & Retention
-
-```bash
-# Local database dumps only
-ansible-playbook playbooks/backup.yml
-
-# Local dumps + restic remote sync
-ansible-playbook playbooks/backup.yml --tags remote
-```
-
-Remote sync requires `restic_repository` and `vault_restic_password` in your SOPS secrets file.
-
-**Retention:** 30 daily snapshots, 12 monthly snapshots. Old snapshots are pruned automatically by restic.
-
-For restore procedures and the synthetic round-trip verification playbook, see [docs/runbooks/DR.md](docs/runbooks/DR.md).
-
-## Matrix (mda) — future deployment
-
-Matrix is provided by the vendored `matrix-docker-ansible-deploy` submodule (pinned in `.gitmodules`). This section documents the exact sequence for a **future deploy only** — nothing executes against any host until that explicit deploy. The wrapper playbook `playbooks/matrix.yml` refuses to run unless armed with `-e matrix_deploy_enabled=true` on the command line.
-
-```bash
-# From the repo root: fetch the pinned submodule
-git submodule update --init --recursive
-
-# Install the Galaxy roles mda requires (from ansible/)
-cd ansible && ansible-galaxy install -r vendor/matrix-docker-ansible-deploy/requirements.yml -p vendor/matrix-docker-ansible-deploy/roles/galaxy/ --force
-
-# Create the vault file from the sample, then fill in fresh secrets at deploy
-# time (never reuse secrets from another deployment)
-cp group_vars/all/matrix_vault.yml.sample group_vars/all/matrix_vault.yml
-
-# Deploy via the guarded wrapper (inert without -e matrix_deploy_enabled=true)
-ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags setup-all
-
-# Later image/component updates go through the same wrapper
-ansible-playbook playbooks/matrix.yml -e matrix_deploy_enabled=true -e target=homelab --tags install-all
-```
-
-Once deployed, Matrix is covered by the shared ops playbooks — their Matrix stanzas activate only when `matrix_deploy_enabled=true`:
-
-```bash
-ansible-playbook playbooks/backup.yml
-ansible-playbook playbooks/health.yml
-```
-
-## Monitoring
-
-A lightweight observability stack (Prometheus + Grafana + Loki + node_exporter) is available as the `monitoring` role.
-
-### Deployment
-
-```bash
-# Deploy the full monitoring stack
-ansible-playbook playbooks/deploy.yml --tags monitoring
-```
-
-### Stack Components
-
-| Component | Image | Role |
-|-----------|-------|------|
-| **Prometheus** | `prom/prometheus:v2.53.0` | Metrics collection (30d retention) |
-| **Grafana** | `grafana/grafana:11.1.0` | Dashboards & visualization |
-| **Loki** | `grafana/loki:3.7.11` | Log aggregation |
-| **node_exporter** | `prom/node-exporter:v1.13.1` | Host metrics (CPU, memory, disk) |
-
-### Access
-
-| Service | URL | Notes |
-|---------|-----|-------|
-| Grafana | `https://grafana.{{ domain }}` | Behind Traefik + Authentik |
-| Prometheus | internal only | No public route |
-
-Grafana default credentials: `admin` / `changeme` (override in your SOPS secrets file).
-
-### Scraping
-
-- **node_exporter** collects host metrics (CPU, memory, disk, network)
-- **Prometheus** also scrapes itself for internal health monitoring
-- All scraping is localhost-only (self-monitoring)
-
-### Health Checks
-
-The `health.yml` playbook includes two additional checks when monitoring is deployed:
-
-```bash
-ansible-playbook playbooks/health.yml
-```
-
-Output will show Prometheus and Grafana status alongside the existing service checks.
-
-## CI/CD
-
-GitHub Actions runs on every push and PR that touches `ansible/`:
-
-| Check | Tool |
-|-------|------|
-| YAML linting | yamllint |
-| Ansible linting | ansible-lint |
-| Playbook syntax | `ansible-playbook --syntax-check` |
-| Check-mode (stub inventory + dummy vault) | `ansible-playbook --check` + `.github/ci-check-vars.yml` |
-| Molecule scenario syntax | `molecule syntax` |
-| SOPS encryption check | `sops filestatus` + age-key leak scan |
-| Misconfiguration scan | trivy config |
-| Secret scanning | gitleaks |
-
-Workflow: `.github/workflows/lint.yml`
-
-Molecule syntax is a blocking PR gate. Full `molecule test` converge (Docker, heavy) runs weekly / on manual dispatch via `.github/workflows/molecule.yml`.
-
-Real integration (`make integration`) boots a disposable Debian 12 microVM with
-Firecracker (default) or qemu/KVM (`INTEGRATION_BACKEND=qemu`), converges
-`bootstrap` + `traefik`, asserts health, and requires a second converge with
-`changed=0`. It needs `/dev/kvm`, a usable tun/tap device, and passwordless
-`sudo` for tap/NAT setup; Firecracker is downloaded into
-`~/.cache/homelab-it/bin`. GitHub-hosted runners lack `/dev/kvm`, so run it
-locally or on a self-hosted KVM runner.
-
-## Pre-commit Hooks
-
-```bash
-pip install pre-commit && pre-commit install
-```
-
-| Hook | Purpose |
-|------|---------|
-| ansible-lint | Ansible best practices |
-| yamllint | YAML formatting |
-| trailing-whitespace | Strip trailing spaces |
-| check-yaml | Validate YAML syntax |
-| sops-encrypted | SOPS secret files must stay encrypted |
-| no-age-private-key | Block age private key material |
-| gitleaks | Detect leaked secrets |
-
-## Makefile Targets
-
-```bash
-make lint           # All linters (pre-commit + ansible-lint + yamllint + shellcheck)
-make deploy         # Full stack deployment
-make update         # Pull latest images + restart
-make backup         # Database dumps + restic sync
-make restore        # Restore from backup
-make health         # Run health checks
-make bootstrap      # First-run provisioning
-make syntax-check   # Syntax-check all playbooks
-make molecule        # molecule syntax gate (all scenarios)
-make molecule-test   # full molecule converge/verify (heavy, local)
-make secrets-init    # create secrets/<env>.sops.yml from the template
-make secrets-edit    # edit the staging SOPS file
-make secrets-view    # decrypt the staging SOPS file
-make secrets-check   # verify SOPS files are encrypted
-make integration     # disposable Debian 12 microVM (Firecracker): bootstrap+traefik+idempotency
-make rotate-secrets # Rotate legacy vault/service secrets
-```
-
-## Project Structure
-
-```
-ansible/
-  ansible.cfg, .ansible-lint, .yamllint   # Configuration
-  requirements.yml                         # Galaxy dependencies
-  vault-password                           # Legacy vendor vault password (gitignored)
-  group_vars/all/
-    vars.yml                               # Non-secret variables
-    secrets.sops.yml.example               # Plaintext SOPS template (never real values)
-  secrets/
-    production.sops.yml                    # SOPS-encrypted production secrets
-    staging.sops.yml                       # SOPS-encrypted staging secrets
-  inventories/
-    production/hosts.yml                   # Production inventory
-    staging/                               # Staging overrides
-  roles/
-    common/                                # Packages, Docker, UFW, sysctl
-    traefik/                               # Reverse proxy, 22 dynamic config templates
-    authentik/                             # Identity provider (SSO)
-    gitlab/                                # Git + CI/CD
-    supabase/                              # Postgres + Auth + Storage + Realtime
-    services/                              # SearXNG, MiroTalk, Jupyter, SMTP, etc.
-  playbooks/
-    _load-secrets.yml                      # Imported SOPS loader (community.sops.load_vars)
-    bootstrap.yml                          # Initial provisioning
-    deploy.yml                             # Full stack (tag-selectable)
-    matrix.yml                             # Guarded mda wrapper (inert until armed)
-    update.yml                             # Pull latest images + restart
-    backup.yml                             # DB dumps + restic remote sync
-    health.yml                             # Health checks
-    restore.yml                            # Restore from backup
-    rotate-secrets.yml                     # Vault key rotation
-  vendor/
-    matrix-docker-ansible-deploy/          # Vendored mda submodule (pinned in .gitmodules)
-.github/workflows/lint.yml                 # CI pipeline
-Makefile                                   # Common tasks
-```
+- **Matrix is planned, not deployed by this repo.** `matrix.yml` is a guarded
+  wrapper around the vendored `matrix-docker-ansible-deploy` submodule and exits
+  unless `-e matrix_deploy_enabled=true` is passed. It is not reachable from
+  `deploy.yml` tags.
+- **Supabase is gated.** `supabase_enable: false` ships no containers. Enabling
+  it requires real secrets and a deliberate config review.
+- **GPU and NVML are constrained.** Some AI roles are default-off, and Unsloth
+  defaults to CPU because the host GPU has reported an NVML driver/library
+  mismatch. GPU paths are opt-in after the host is healthy.
+- **Staging secrets are placeholders.** The committed `staging.sops.yml` is
+  encrypted but not usable as real credentials.
+- **Production secrets and rotation are operator-owned.** No production SOPS
+  file is committed. The historical shared vault password means pre-existing
+  values should be treated as compromised and rotated.
+- **Authentik is not a blanket proxy.** Traefik has a forwardAuth middleware
+  available, but routes opt in individually.
+- **Single node, no HA.** Backup coverage is broad but not universal; some
+  restore paths remain manual (`NEEDS-TASK` in the DR runbook).
+- **CI never deploys.** Integration runs on a KVM-capable self-hosted runner and
+  is manual-dispatch only.
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feat/add-service`)
-3. Run linters before committing: `make lint`
-4. Open a pull request against `main`
-
-All PRs must pass CI checks (yamllint, ansible-lint, syntax-check) before merge.
+1. Create a branch from `main`.
+2. Keep role changes inside the owning role; use the canonical service-role
+   pattern (default-off flag, compose template, removal handler, localhost binds).
+3. Run `make lint`, `make check-mode`, and `make molecule` before opening a PR.
+   Run `make integration` when touching `common`, `traefik`, or bootstrap logic.
+4. Do not commit plaintext secrets, age private keys, or decrypted SOPS output.
+5. Open a pull request against `main`. Blocking CI must be green.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 tensorov.
