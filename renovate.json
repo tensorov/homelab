@@ -1,18 +1,49 @@
 {
-  "enabledManagers": ["ansible-galaxy", "ansible", "docker-compose", "github-actions", "custom.regex"],
-  "schedule": ["before 5am on monday"],
-  "rangeStrategy": "replace",
-  "git-submodules": {
-    "enabled": false
-  },
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "timezone": "Europe/Moscow",
+  "schedule": [
+    "before 05:00 on monday"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "rangeStrategy": "pin",
+  "pinDigests": true,
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^ansible/roles/.*/templates/.*\\.ya?ml\\.j2$/"],
-      "matchStrings": [
-        "\\s+image:\\s*[\"']?(?<depName>[a-z0-9.\\/_-]+):(?<currentValue>[A-Za-z0-9._-]+)"
+      "managerFilePatterns": [
+        "/^ansible\\/roles\\/[^/]+\\/defaults\\/main\\.yml$/",
+        "/^ansible\\/group_vars\\/all\\/vars\\.yml$/"
       ],
-      "datasourceTemplate": "docker"
+      "matchStrings": [
+        "^\\s*[a-zA-Z0-9_]+_image:\\s*\"?(?<depName>[^\\s\"@]+):(?<currentValue>[^\\s\"@]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\"?\\s*$"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^ansible\\/roles\\/[^/]+\\/templates\\/.*\\.ya?ml\\.j2$/"
+      ],
+      "matchStrings": [
+        "^\\s*image:\\s*[\"']?(?<depName>[^\\s\"'@{}]+):(?<currentValue>[^\\s\"'@{}]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?[\"']?\\s*$"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "groupName": "container image tags and digests",
+      "automerge": false
     }
   ]
 }

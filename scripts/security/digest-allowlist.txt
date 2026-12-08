@@ -1,0 +1,8 @@
+# First-party image refs that cannot be digest-pinned in this repo.
+# One exact ref per line; comments and blank lines are ignored.
+#
+# ghcr.io/opencode-ai/{web,webhook} require private registry credentials and
+# are disabled by default. If they are enabled later, pin them after login
+# and remove these entries.
+ghcr.io/opencode-ai/web:latest
+ghcr.io/opencode-ai/webhook:latest

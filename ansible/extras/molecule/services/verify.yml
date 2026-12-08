@@ -106,7 +106,7 @@
     - name: Assert SearXNG compose pins the image and base URL
       ansible.builtin.assert:
         that:
-          - "'image: searxng/searxng:latest' in searxng_compose"
+          - "'image: searxng/searxng:latest@sha256:' in searxng_compose"
           - "'container_name: searxng' in searxng_compose"
           - "'SEARXNG_BASE_URL=https://searxng.svc.test.example.com/' in searxng_compose"
         fail_msg: >-
@@ -127,7 +127,7 @@
     - name: Assert MiroTalk compose and env are rendered correctly
       ansible.builtin.assert:
         that:
-          - "'image: mirotalk/p2p:latest' in mirotalk_compose"
+          - "'image: mirotalk/p2p:latest@sha256:' in mirotalk_compose"
           - "'MIROTALK_OIDC_CLIENT_ID=test-oidc-client' in mirotalk_env"
           - "'MIROTALK_OIDC_CLIENT_SECRET=test-oidc-secret' in mirotalk_env"
         fail_msg: >-

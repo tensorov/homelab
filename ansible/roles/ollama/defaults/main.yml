@@ -5,5 +5,5 @@ ollama_enable: false
 ollama_hostname: "ollama.{{ domain }}"
 ollama_data_path: /opt/services/ollama
 # Pinned version (avoid rolling :latest); bump deliberately.
-ollama_container_image: ollama/ollama:v0.40.21
+ollama_container_image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
 ollama_network: traefik

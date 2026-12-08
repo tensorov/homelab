@@ -2,7 +2,7 @@
 
 services:
   traefik:
-    image: traefik:v3.8.1
+    image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
     container_name: supabase-traefik
     restart: unless-stopped
     command:
@@ -25,7 +25,7 @@ services:
 
   studio:
     # Rolling date+sha tag; Supabase Studio has no semver line.
-    image: supabase/studio:{{ supabase_version | default('latest') }}
+    image: supabase/studio:{{ supabase_version | default('latest@sha256:464c5b85885e5f642e83ce440bdb60606cbfcea3307f1805e90fb7dab1fe34d6') }}
     restart: unless-stopped
     environment:
       STUDIO_PG_META_URL: http://meta:8080
@@ -39,7 +39,7 @@ services:
       AUTH_EXTERNAL_GITHUB_ENABLED: "false"
 
   kong:
-    image: kong:2.8.1
+    image: kong:2.8.1@sha256:1b53405d8680a09d6f44494b7990bf7da2ea43f84a258c59717d4539abf09f6d
     restart: unless-stopped
     environment:
       KONG_DATABASE: "off"
@@ -49,7 +49,7 @@ services:
       - ./volumes/api/kong.yml:/api/kong.yml:ro
 
   auth:
-    image: supabase/gotrue:{{ supabase_gotrue_version | default('v2.199.0') }}
+    image: supabase/gotrue:{{ supabase_gotrue_version | default('v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f') }}
     restart: unless-stopped
     environment:
       GOTRUE_API_HOST: 0.0.0.0
@@ -60,7 +60,7 @@ services:
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:{{ vault_supabase_postgres_password }}@db:5432/supabase
 
   rest:
-    image: postgrest/postgrest:{{ supabase_postgrest_version | default('v12.0.1') }}
+    image: postgrest/postgrest:{{ supabase_postgrest_version | default('v12.0.1@sha256:1201a178615539c57d9d0458b1ca516b1e031abbb6baf9c2959557d99625cdd0') }}
     restart: unless-stopped
     environment:
       PGRST_DB_URI: postgres://authenticator:{{ vault_supabase_postgres_password }}@db:5432/postgres
@@ -70,7 +70,7 @@ services:
       PGRST_DB_AGGREGATES_ENABLED: "true"
 
   realtime:
-    image: supabase/realtime:{{ supabase_realtime_version | default('v2.188.0') }}
+    image: supabase/realtime:{{ supabase_realtime_version | default('v2.188.0@sha256:40c1faae4029f23b62295b313e38d6cca7df2c3c8e16239567c8d8335b46efb7') }}
     restart: unless-stopped
     environment:
       PORT: 4000
@@ -83,7 +83,7 @@ services:
       JWT_SECRET: {{ vault_supabase_jwt_secret }}
 
   storage:
-    image: supabase/storage-api:{{ supabase_storage_version | default('v1.104.7') }}
+    image: supabase/storage-api:{{ supabase_storage_version | default('v1.104.7@sha256:51f3902dd01c770da13f31bd9f411c8d8b9a5618e3e16d7e4165b02d6b455c8a') }}
     restart: unless-stopped
     environment:
       ANON_KEY: {{ vault_supabase_anon_key }}
@@ -97,7 +97,7 @@ services:
       - ./volumes/storage:/var/lib/storage
 
   meta:
-    image: supabase/pg-meta:{{ supabase_pgmeta_version | default('v0.81.0') }}
+    image: supabase/postgres-meta:{{ supabase_pgmeta_version | default('v0.81.0@sha256:382e1651c293cd75d07dbfeb9b872b48886aec174ba51b68ae76dd3113a0dc99') }}
     restart: unless-stopped
     environment:
       PG_META_PORT: 8080
@@ -108,7 +108,7 @@ services:
       PG_META_DB_PASSWORD: {{ vault_supabase_postgres_password }}
 
   db:
-    image: supabase/postgres:{{ supabase_pg_version | default('15.6.1.122') }}
+    image: supabase/postgres:{{ supabase_pg_version | default('15.6.1.122@sha256:7b9ce9845960be12dd4f179bdf8974ae5f694f5d7f0c3d5def062351dc592661') }}
     container_name: supabase-db
     restart: unless-stopped
     healthcheck:
@@ -122,7 +122,7 @@ services:
       - ./volumes/db:/var/lib/postgresql/data
 
   pgadmin:
-    image: dpage/pgadmin4:9.19.0
+    image: dpage/pgadmin4:9.19.0@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: {{ vault_pgadmin_email | default('admin@' + domain) }}

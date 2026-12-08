@@ -3,7 +3,7 @@
 services:
   mirotalk:
     # Rolling upstream tag: mirotalk/p2p publishes :latest only.
-    image: mirotalk/p2p:latest
+    image: mirotalk/p2p:latest@sha256:121afcee78709cd0b3b245e8a30018306a6bdfe70a21a5942447ce3774526be6
     container_name: mirotalk
     restart: unless-stopped
     env_file:

@@ -2,7 +2,7 @@
 
 services:
   jupyter-postgresql:
-    image: postgres:{{ jupyter_postgres_version | default('15-alpine') }}
+    image: postgres:{{ jupyter_postgres_version | default('15-alpine@sha256:4d19eae3dfa404d597863062ea78fcf2874839e43ea13b5e04716d57aa081c2c') }}
     container_name: jupyter-postgresql
     restart: unless-stopped
     environment:
@@ -15,7 +15,7 @@ services:
       - traefik
 
   jupyterhub:
-    image: jupyterhub/jupyterhub:{{ jupyterhub_version | default('6.2.0') }}
+    image: jupyterhub/jupyterhub:{{ jupyterhub_version | default('6.2.0@sha256:8f00b5a6ad4b6ab07c071ef361157e628944d171fc009ea822288b9fbd8ef687') }}
     container_name: jupyterhub
     restart: unless-stopped
     environment:

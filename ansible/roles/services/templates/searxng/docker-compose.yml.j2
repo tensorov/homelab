@@ -3,7 +3,7 @@
 services:
   searxng:
     # Rolling upstream tag: SearXNG publishes date-based tags only.
-    image: searxng/searxng:latest
+    image: searxng/searxng:latest@sha256:649ac027b32c7175cd21f7dfb52d2aac208a4366d8fdb5df9861320b8c377581
     container_name: searxng
     restart: unless-stopped
     volumes:

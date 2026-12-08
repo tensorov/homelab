@@ -144,7 +144,7 @@
               - "'container_name: supabase-db' in supabase_compose"
               - "'KONG_DECLARATIVE_CONFIG: /api/kong.yml' in supabase_compose"
               - "'./volumes/api/kong.yml:/api/kong.yml:ro' in supabase_compose"
-              - "'image: postgrest/postgrest:v12.0.1' in supabase_compose"
+              - "'image: postgrest/postgrest:v12.0.1@sha256:' in supabase_compose"
             fail_msg: >-
               Supabase docker-compose.yml does not match expected image pins
               or Kong wiring

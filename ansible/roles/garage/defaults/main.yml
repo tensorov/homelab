@@ -6,7 +6,7 @@ garage_hostname: "garage.{{ domain }}"
 garage_data_path: /opt/services/garage/data
 garage_meta_path: /opt/services/garage/meta
 garage_config_path: /opt/services/garage/config
-garage_container_image: docker.io/dxflrs/garage:v2.6.0
+garage_container_image: docker.io/dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
 garage_s3_api_port: 3900
 garage_rpc_port: 3901
 garage_s3_web_port: 3902

@@ -2,7 +2,7 @@
 
 services:
   smtp:
-    image: bytemark/smtp
+    image: bytemark/smtp:latest@sha256:9fd6ff05ac25141fe10ae4f9db0df361ad6139244ac280c398cc175bd2356a98
     container_name: smtp
     hostname: mail.{{ smtp_domain | default(domain) }}
     restart: always

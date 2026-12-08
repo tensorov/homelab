@@ -3,11 +3,11 @@
 # Image tags, ports, and domain for GitLab CE
 
 # GitLab CE container image
-gitlab_image: gitlab/gitlab-ce:18.8.4-ce.0
+gitlab_image: gitlab/gitlab-ce:18.8.4-ce.0@sha256:0a2e4a47b0c3f8b2682f4a4406f2d1ad0713024bd4e849355b07e93fbf85049b
 # Postgres image tag for the GitLab database
-gitlab_postgres_version: 16-alpine
+gitlab_postgres_version: 16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
 # Redis image tag for the GitLab cache
-gitlab_redis_version: 7-alpine
+gitlab_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 # Host port for GitLab SSH access (mapped to container port 22)
 gitlab_ssh_port: 2222
 # Fully qualified domain for the GitLab web UI

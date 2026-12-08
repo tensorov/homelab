@@ -112,7 +112,7 @@
     - name: Assert traefik compose pins the image and mounts config read-only
       ansible.builtin.assert:
         that:
-          - "'image: traefik:v3.8.1' in traefik_compose"
+          - "'image: traefik:v3.8.1@sha256:' in traefik_compose"
           - "'container_name: traefik' in traefik_compose"
           - "'./traefik.yml:/etc/traefik/traefik.yml:ro' in traefik_compose"
           - "'./dynamic:/etc/traefik/dynamic:ro' in traefik_compose"

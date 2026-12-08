@@ -3,10 +3,10 @@
 # Image tags for server, Postgres, and Redis
 
 # Authentik server container image
-authentik_image: ghcr.io/goauthentik/server:2026.11.0
+authentik_image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
 # Postgres image tag for the authentik database
-authentik_postgres_version: 15-alpine
+authentik_postgres_version: 15-alpine@sha256:4d19eae3dfa404d597863062ea78fcf2874839e43ea13b5e04716d57aa081c2c
 # Redis image tag for the authentik cache/queue
-authentik_redis_version: 7-alpine
+authentik_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 # Fully qualified domain for the authentik web UI
 authentik_domain: "idp.{{ domain }}"

@@ -4,7 +4,7 @@
 litellm_enable: false
 litellm_hostname: "litellm.{{ domain }}"
 litellm_data_path: /opt/services/litellm
-litellm_container_image: ghcr.io/berriai/litellm:v1.112.3
+litellm_container_image: ghcr.io/berriai/litellm:v1.112.3@sha256:316c6ca078b508527a05db43293262aef49b13b1e018259c7628bfc9f5c25799
 litellm_port: 4000
 litellm_network: traefik
 litellm_upstream_api_base: "https://api.openai.com/v1"

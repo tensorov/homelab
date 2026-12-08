@@ -4,7 +4,7 @@
 openwebui_enable: false
 openwebui_domain: "chat.{{ domain }}"
 openwebui_data_path: /opt/services/open-webui
-openwebui_container_image: ghcr.io/open-webui/open-webui:v0.14.0
+openwebui_container_image: ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
 openwebui_port: 8080
 openwebui_network: traefik
 openwebui_openai_api_base: "http://litellm:4000/v1"

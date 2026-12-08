@@ -3,8 +3,8 @@
 
 llamafactory_enable: false
 llamafactory_data_path: /opt/services/llama-factory
-llamafactory_container_image: ghcr.io/hiyouga/llama-factory
-llamafactory_container_tag: v0.9.5
+llamafactory_container_image: hiyouga/llamafactory
+llamafactory_container_tag: 0.9.5@sha256:c5e769e047a19f9322800c9881a6270557ef0e6682f0145b50b322f8724de6b6
 llamafactory_network: traefik
 # No public exposure by default: expose only when explicitly opted in.
 llamafactory_expose: false

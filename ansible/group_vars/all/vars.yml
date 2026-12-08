@@ -10,21 +10,21 @@ docker_edition: ce
 docker_compose_version: v2.32.0
 
 # ── Traefik ──────────────────────────────────────────
-traefik_image: traefik:v3.8.1
+traefik_image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
 traefik_network: traefik
 # Public routes and ACME require a real domain; keep both disabled until then.
 traefik_public_routes_enable: false
 traefik_acme_enable: false
 
 # ── Authentik ─────────────────────────────────────────
-authentik_image: ghcr.io/goauthentik/server:2026.11.0
-authentik_postgres_version: 15-alpine
-authentik_redis_version: 7-alpine
+authentik_image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
+authentik_postgres_version: 15-alpine@sha256:4d19eae3dfa404d597863062ea78fcf2874839e43ea13b5e04716d57aa081c2c
+authentik_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 
 # ── GitLab ─────────────────────────────────────────────
-gitlab_image: gitlab/gitlab-ce:18.8.4-ce.0
-gitlab_postgres_version: 16-alpine
-gitlab_redis_version: 7-alpine
+gitlab_image: gitlab/gitlab-ce:18.8.4-ce.0@sha256:0a2e4a47b0c3f8b2682f4a4406f2d1ad0713024bd4e849355b07e93fbf85049b
+gitlab_postgres_version: 16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+gitlab_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
 gitlab_ssh_port: 2222
 
 # ── Domains (individual vars, used by templates) ────

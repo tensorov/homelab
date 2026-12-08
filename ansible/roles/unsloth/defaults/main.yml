@@ -5,7 +5,7 @@ unsloth_enable: false
 unsloth_hostname: "unsloth.{{ domain }}"
 unsloth_data_path: /opt/services/unsloth
 # Upstream publishes only -beta tags; pinned to latest beta.
-unsloth_container_image: unslothai/unsloth:v0.1.930-beta
+unsloth_container_image: unsloth/unsloth:v0.1.930-beta@sha256:e1104eccd3dec5593c8e354089ded2abe801490b9dc9a2637ca24f84e60f0237
 unsloth_port: 8888
 unsloth_network: traefik
 # Host GPU currently reports an NVML driver/library mismatch (reboot pending).

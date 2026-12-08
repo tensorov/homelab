@@ -109,7 +109,7 @@
       ansible.builtin.assert:
         that:
           - "'image: gitlab/gitlab-ce:18.8.4-ce.0' in gitlab_compose"
-          - "'image: postgres:16-alpine' in gitlab_compose"
+          - "'image: postgres:16-alpine@sha256:' in gitlab_compose"
           - "'image: redis:7-alpine' in gitlab_compose"
           - "'container_name: gitlab' in gitlab_compose"
           - "'Host(`gitlab.git.test.example.com`)' in gitlab_compose"

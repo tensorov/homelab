@@ -1,0 +1,45 @@
+---
+name: sbom
+
+# Generate and retain a repository SBOM so dependency/image inventory is
+# reproducible. Uses Syft via the pinned anchore/sbom-action release.
+#
+# This is an artifact, not a vulnerability gate. Image CVE policy remains in
+# cve-report.yml (report-only) and security-scan.yml (misconfiguration gate).
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+    paths:
+      - 'ansible/**'
+      - 'scripts/**'
+      - 'renovate.json'
+      - '.github/workflows/sbom.yml'
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch: {}
+
+concurrency:
+  group: sbom-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  spdx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate SPDX JSON SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: true
+          artifact-name: sbom-spdx-json
+          retention-days: 90

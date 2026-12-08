@@ -4,7 +4,7 @@
 meilisearch_enable: false
 meilisearch_hostname: "search.{{ domain }}"
 meilisearch_data_path: /opt/services/meilisearch
-meilisearch_container_image: getmeili/meilisearch:v1.12
+meilisearch_container_image: getmeili/meilisearch:v1.12@sha256:c9fac23131cca4db95173d41cc50fd5639121ee381795528fdd7522d7978a7b8
 meilisearch_port: 7700
 meilisearch_network: traefik
 # No public exposure by default: expose only when explicitly opted in.
