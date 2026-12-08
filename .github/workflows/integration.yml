@@ -2,7 +2,28 @@
 name: integration
 
 on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+    paths:
+      - 'ansible/**'
+      - 'scripts/integration/**'
+      - 'Makefile'
+      - '.github/workflows/integration.yml'
   workflow_dispatch:
+    inputs:
+      backend:
+        description: 'MicroVM backend'
+        type: choice
+        options:
+          - firecracker
+          - qemu
+        default: firecracker
+        required: true
+
+# One VM at a time per ref; do not cancel an in-flight run mid-boot.
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -17,7 +38,8 @@ jobs:
     runs-on: [self-hosted, linux, kvm]
     timeout-minutes: 60
     env:
-      INTEGRATION_BACKEND: firecracker
+      # workflow_dispatch exposes a backend choice; push runs default to firecracker.
+      INTEGRATION_BACKEND: ${{ github.event.inputs.backend || 'firecracker' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -46,3 +68,25 @@ jobs:
 
       - name: Run MicroVM integration
         run: make integration
+
+      - name: Collect integration logs
+        if: always()
+        run: |
+          dest="${{ runner.temp }}/integration-logs"
+          mkdir -p "$dest"
+          shopt -s nullglob
+          for d in /tmp/homelab-it-*; do
+            cp -a "$d" "$dest/"
+          done
+          if [ -d "$HOME/.cache/homelab-it/last-failure" ]; then
+            cp -a "$HOME/.cache/homelab-it/last-failure" "$dest/"
+          fi
+
+      - name: Upload integration logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs-${{ github.event.inputs.backend || 'firecracker' }}
+          path: ${{ runner.temp }}/integration-logs
+          if-no-files-found: ignore
+          retention-days: 14

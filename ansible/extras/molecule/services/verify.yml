@@ -4,44 +4,153 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Check searxng directory was created
+    - name: Check enabled service directories
       ansible.builtin.stat:
-        path: /opt/services/searxng
-      register: searxng_dir
-      failed_when: not searxng_dir.stat.exists
+        path: "{{ item }}"
+      loop:
+        - /opt/services/searxng
+        - /opt/services/mirotalk
+        - /opt/services/smtp
+      register: services_dirs
+      changed_when: false
 
-    - name: Check mirotalk directory was created
-      ansible.builtin.stat:
-        path: /opt/services/mirotalk
-      register: mirotalk_dir
-      failed_when: not mirotalk_dir.stat.exists
+    - name: Assert enabled service directories exist with expected mode
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isdir
+          - item.stat.mode == '0755'
+        fail_msg: >-
+          {{ item.item }} missing or wrong mode
+          (mode={{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item }} present, mode 0755"
+      loop: "{{ services_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
-    - name: Check smtp directory was created
+    - name: Check rendered service files and permissions
       ansible.builtin.stat:
-        path: /opt/services/smtp
-      register: smtp_dir
-      failed_when: not smtp_dir.stat.exists
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/searxng/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/searxng/settings.yml
+          mode: '0644'
+        - path: /opt/services/mirotalk/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/mirotalk/.env
+          mode: '0600'
+        - path: /opt/services/smtp/docker-compose.yml
+          mode: '0644'
+      register: services_files
+      changed_when: false
 
-    - name: Check searxng compose was deployed
-      ansible.builtin.stat:
-        path: /opt/services/searxng/docker-compose.yml
-      register: searxng_compose
-      failed_when: not searxng_compose.stat.exists
+    - name: Assert rendered service files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ services_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
 
-    - name: Check searxng settings was deployed
+    - name: Check that disabled services were not rendered
       ansible.builtin.stat:
-        path: /opt/services/searxng/settings.yml
-      register: searxng_settings
-      failed_when: not searxng_settings.stat.exists
+        path: /opt/services/jupyter
+      register: services_jupyter
+      changed_when: false
 
-    - name: Check mirotalk compose was deployed
-      ansible.builtin.stat:
-        path: /opt/services/mirotalk/docker-compose.yml
-      register: mirotalk_compose
-      failed_when: not mirotalk_compose.stat.exists
+    - name: Assert jupyter was not deployed while jupyter_enable is false
+      ansible.builtin.assert:
+        that:
+          - not services_jupyter.stat.exists
+        fail_msg: >-
+          /opt/services/jupyter exists even though jupyter_enable is false;
+          the enable flag did not gate deployment
+        success_msg: "jupyter correctly absent (jupyter_enable=false)"
 
-    - name: Check smtp compose was deployed
-      ansible.builtin.stat:
-        path: /opt/services/smtp/docker-compose.yml
-      register: smtp_compose
-      failed_when: not smtp_compose.stat.exists
+    - name: Read rendered SearXNG settings.yml
+      ansible.builtin.slurp:
+        src: /opt/services/searxng/settings.yml
+      register: searxng_settings_raw
+      changed_when: false
+
+    - name: Assert SearXNG server config is complete and rendered
+      ansible.builtin.assert:
+        that:
+          - "'use_default_settings: true' in searxng_settings"
+          - "'server:' in searxng_settings"
+          - "'secret_key: \"test-searxng-secret\"' in searxng_settings"
+          - "'bind_address: \"0.0.0.0\"' in searxng_settings"
+          - "'port: 8080' in searxng_settings"
+          - "'formats:' in searxng_settings"
+          - "'- json' in searxng_settings"
+        fail_msg: >-
+          SearXNG settings.yml is missing server/formats keys or still
+          contains unrendered Jinja
+        success_msg: "SearXNG settings.yml has server config, port 8080 and json format"
+      vars:
+        searxng_settings: "{{ searxng_settings_raw.content | b64decode }}"
+
+    - name: Read rendered SearXNG compose
+      ansible.builtin.slurp:
+        src: /opt/services/searxng/docker-compose.yml
+      register: searxng_compose_raw
+      changed_when: false
+
+    - name: Assert SearXNG compose pins the image and base URL
+      ansible.builtin.assert:
+        that:
+          - "'image: searxng/searxng:latest' in searxng_compose"
+          - "'container_name: searxng' in searxng_compose"
+          - "'SEARXNG_BASE_URL=https://searxng.svc.test.example.com/' in searxng_compose"
+        fail_msg: >-
+          SearXNG docker-compose.yml does not match expected image/base URL
+        success_msg: "SearXNG compose image + base URL correct"
+      vars:
+        searxng_compose: "{{ searxng_compose_raw.content | b64decode }}"
+
+    - name: Read rendered MiroTalk compose and env
+      ansible.builtin.slurp:
+        src: "{{ item }}"
+      loop:
+        - /opt/services/mirotalk/docker-compose.yml
+        - /opt/services/mirotalk/.env
+      register: mirotalk_raw
+      changed_when: false
+
+    - name: Assert MiroTalk compose and env are rendered correctly
+      ansible.builtin.assert:
+        that:
+          - "'image: mirotalk/p2p:latest' in mirotalk_compose"
+          - "'MIROTALK_OIDC_CLIENT_ID=test-oidc-client' in mirotalk_env"
+          - "'MIROTALK_OIDC_CLIENT_SECRET=test-oidc-secret' in mirotalk_env"
+        fail_msg: >-
+          MiroTalk compose image pin or .env OIDC values are missing/unrendered
+        success_msg: "MiroTalk compose + OIDC env rendered correctly"
+      vars:
+        mirotalk_compose: "{{ mirotalk_raw.results[0].content | b64decode }}"
+        mirotalk_env: "{{ mirotalk_raw.results[1].content | b64decode }}"
+
+    - name: Read rendered SMTP compose
+      ansible.builtin.slurp:
+        src: /opt/services/smtp/docker-compose.yml
+      register: smtp_compose_raw
+      changed_when: false
+
+    - name: Assert SMTP compose pins the image and container name
+      ansible.builtin.assert:
+        that:
+          - "'image: bytemark/smtp' in smtp_compose"
+          - "'container_name: smtp' in smtp_compose"
+          - "'SMTP_PASSWORD=test-smtp-password' in smtp_compose"
+        fail_msg: >-
+          SMTP docker-compose.yml does not match expected image/container/relay
+        success_msg: "SMTP compose image + relay credentials rendered correctly"
+      vars:
+        smtp_compose: "{{ smtp_compose_raw.content | b64decode }}"

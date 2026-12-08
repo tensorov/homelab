@@ -4,38 +4,119 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Check gitlab config directory was created
+    - name: Check gitlab directories
       ansible.builtin.stat:
-        path: /opt/services/gitlab
-      register: gitlab_dir
-      failed_when: not gitlab_dir.stat.exists
+        path: "{{ item }}"
+      loop:
+        - /opt/services/gitlab
+        - /opt/services/gitlab/runner-cache
+      register: gitlab_dirs
+      changed_when: false
 
-    - name: Check gitlab runner-cache directory was created
-      ansible.builtin.stat:
-        path: /opt/services/gitlab/runner-cache
-      register: runner_cache_dir
-      failed_when: not runner_cache_dir.stat.exists
+    - name: Assert gitlab directories exist with expected mode
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isdir
+          - item.stat.mode == '0755'
+        fail_msg: >-
+          {{ item.item }} missing or wrong mode
+          (mode={{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item }} present, mode 0755"
+      loop: "{{ gitlab_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
-    - name: Check docker-compose.yml was deployed
+    - name: Check gitlab rendered files and permissions
       ansible.builtin.stat:
-        path: /opt/services/gitlab/docker-compose.yml
-      register: compose_file
-      failed_when: not compose_file.stat.exists
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/gitlab/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/gitlab/gitlab.rb
+          mode: '0644'
+        - path: /opt/services/gitlab/gitlab-runner-entrypoint.sh
+          mode: '0755'
+        - path: /opt/services/gitlab/.env
+          mode: '0600'
+      register: gitlab_files
+      changed_when: false
 
-    - name: Check .env was deployed
-      ansible.builtin.stat:
-        path: /opt/services/gitlab/.env
-      register: env_file
-      failed_when: not env_file.stat.exists
+    - name: Assert gitlab files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ gitlab_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
 
-    - name: Check gitlab.rb config was deployed
-      ansible.builtin.stat:
-        path: /opt/services/gitlab/gitlab.rb
-      register: gitlab_rb
-      failed_when: not gitlab_rb.stat.exists
+    - name: Read rendered gitlab.rb
+      ansible.builtin.slurp:
+        src: /opt/services/gitlab/gitlab.rb
+      register: gitlab_rb_raw
+      changed_when: false
 
-    - name: Check runner entrypoint was deployed
-      ansible.builtin.stat:
-        path: /opt/services/gitlab/gitlab-runner-entrypoint.sh
-      register: runner_entrypoint
-      failed_when: not runner_entrypoint.stat.exists
+    - name: Assert gitlab.rb renders the expected external URLs
+      ansible.builtin.assert:
+        that:
+          - "'external_url \"https://gitlab.git.test.example.com\"' in gitlab_rb"
+          - "'registry_external_url \"https://registry.git.test.example.com\"' in gitlab_rb"
+          - "\"letsencrypt['enable'] = false\" in gitlab_rb"
+          - "\"postgresql['enable'] = true\" in gitlab_rb"
+        fail_msg: >-
+          gitlab.rb does not contain the expected external_url /
+          registry_external_url or still has unrendered Jinja
+        success_msg: "gitlab.rb renders gitlab + registry external URLs"
+      vars:
+        gitlab_rb: "{{ gitlab_rb_raw.content | b64decode }}"
+
+    - name: Read rendered gitlab .env
+      ansible.builtin.slurp:
+        src: /opt/services/gitlab/.env
+      register: gitlab_env_raw
+      changed_when: false
+
+    - name: Assert gitlab .env contains required keys and no placeholders
+      ansible.builtin.assert:
+        that:
+          - "'POSTGRES_PASSWORD=test-pg-password' in gitlab_env"
+          - "'GITLAB_ROOT_PASSWORD=test-gitlab-root-password' in gitlab_env"
+          - "'OAUTH_CLIENT_SECRET=test-oauth-secret' in gitlab_env"
+          - "'CHANGE_ME' not in gitlab_env"
+          - "'changeme' not in gitlab_env"
+          - "'PLACEHOLDER' not in gitlab_env"
+        fail_msg: >-
+          gitlab .env is missing required keys or still contains
+          unrendered/placeholder content (secret values are intentionally
+          not printed)
+        success_msg: "gitlab .env has required keys and no placeholders"
+      vars:
+        gitlab_env: "{{ gitlab_env_raw.content | b64decode }}"
+
+    - name: Read rendered gitlab docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/gitlab/docker-compose.yml
+      register: gitlab_compose_raw
+      changed_when: false
+
+    - name: Assert gitlab compose pins images and exposes the main router
+      ansible.builtin.assert:
+        that:
+          - "'image: gitlab/gitlab-ce:18.8.4-ce.0' in gitlab_compose"
+          - "'image: postgres:16-alpine' in gitlab_compose"
+          - "'image: redis:7-alpine' in gitlab_compose"
+          - "'container_name: gitlab' in gitlab_compose"
+          - "'Host(`gitlab.git.test.example.com`)' in gitlab_compose"
+          - "'traefik.http.services.gitlab-main.loadbalancer.server.port=80' in gitlab_compose"
+        fail_msg: >-
+          gitlab docker-compose.yml does not match the expected image pins
+          or traefik routing labels
+        success_msg: "gitlab compose pins images and routes gitlab.git.test.example.com"
+      vars:
+        gitlab_compose: "{{ gitlab_compose_raw.content | b64decode }}"

@@ -3,9 +3,20 @@ name: molecule
 
 on:  # yamllint disable-line rule:truthy
   workflow_dispatch:
+  # Role/molecule changes get a full converge, not just syntax.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ansible/roles/**'
+      - 'ansible/extras/molecule/**'
+      - 'ansible/requirements.yml'
   # Weekly scenario-validity audit (Mondays 06:00 UTC).
   schedule:
     - cron: '0 6 * * 1'
+
+concurrency:
+  group: molecule-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,6 +28,7 @@ env:
 jobs:
   syntax:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +54,6 @@ jobs:
 
   converge:
     needs: syntax
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 

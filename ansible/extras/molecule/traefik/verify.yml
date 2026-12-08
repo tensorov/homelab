@@ -4,32 +4,158 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Check traefik config directory was created
+    - name: Check traefik directories
       ansible.builtin.stat:
-        path: /opt/services/traefik
-      register: traefik_dir
-      failed_when: not traefik_dir.stat.exists
+        path: "{{ item }}"
+      loop:
+        - /opt/services/traefik
+        - /opt/services/traefik/dynamic
+        - /opt/services/traefik/letsencrypt
+        - /opt/services/traefik/ssl
+      register: traefik_dirs
+      changed_when: false
 
-    - name: Check traefik dynamic config directory was created
-      ansible.builtin.stat:
-        path: /opt/services/traefik/dynamic
-      register: dynamic_dir
-      failed_when: not dynamic_dir.stat.exists
+    - name: Assert traefik directories exist with expected mode
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isdir
+          - item.stat.mode == '0755'
+        fail_msg: >-
+          {{ item.item }} missing or wrong mode
+          (mode={{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item }} present, mode 0755"
+      loop: "{{ traefik_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
-    - name: Check traefik static config was deployed
+    - name: Check traefik rendered files and permissions
       ansible.builtin.stat:
-        path: /opt/services/traefik/traefik.yml
-      register: config_file
-      failed_when: not config_file.stat.exists
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/traefik/traefik.yml
+          mode: '0644'
+        - path: /opt/services/traefik/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/traefik/dynamic/config.yml
+          mode: '0644'
+        - path: /opt/services/traefik/.env
+          mode: '0600'
+      register: traefik_files
+      changed_when: false
 
-    - name: Check docker-compose.yml was deployed
-      ansible.builtin.stat:
-        path: /opt/services/traefik/docker-compose.yml
-      register: compose_file
-      failed_when: not compose_file.stat.exists
+    - name: Assert traefik files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ traefik_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
 
-    - name: Check .env was deployed
-      ansible.builtin.stat:
-        path: /opt/services/traefik/.env
-      register: env_file
-      failed_when: not env_file.stat.exists
+    - name: Read rendered traefik static config
+      ansible.builtin.slurp:
+        src: /opt/services/traefik/traefik.yml
+      register: traefik_static_raw
+      changed_when: false
+
+    - name: Assert static config declares entryPoints, providers and ACME
+      ansible.builtin.assert:
+        that:
+          - "'entryPoints:' in traefik_static"
+          - "'web:' in traefik_static"
+          - "'web-secure:' in traefik_static"
+          - "'address: \":443\"' in traefik_static"
+          - "'providers:' in traefik_static"
+          - "'docker:' in traefik_static"
+          - "'file:' in traefik_static"
+          - "'certificatesResolvers:' in traefik_static"
+          - "'email: test@example.com' in traefik_static"
+          - "'insecure: false' in traefik_static"
+        fail_msg: >-
+          traefik.yml is missing entryPoints/providers/certificatesResolvers
+          or still contains unrendered Jinja
+        success_msg: "traefik.yml declares entryPoints, docker+file providers and ACME"
+      vars:
+        traefik_static: "{{ traefik_static_raw.content | b64decode }}"
+
+    - name: Read rendered dynamic config
+      ansible.builtin.slurp:
+        src: /opt/services/traefik/dynamic/config.yml
+      register: traefik_dynamic_raw
+      changed_when: false
+
+    - name: Assert dynamic config declares the shared middlewares
+      ansible.builtin.assert:
+        that:
+          - "'redirect-to-https' in traefik_dynamic"
+          - "'security-headers' in traefik_dynamic"
+          - "'http-catchall' in traefik_dynamic"
+        fail_msg: >-
+          dynamic/config.yml is missing redirect-to-https/security-headers
+          middlewares or still contains unrendered Jinja
+        success_msg: "dynamic/config.yml declares redirect + security middlewares"
+      vars:
+        traefik_dynamic: "{{ traefik_dynamic_raw.content | b64decode }}"
+
+    - name: Read rendered traefik docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/traefik/docker-compose.yml
+      register: traefik_compose_raw
+      changed_when: false
+
+    - name: Assert traefik compose pins the image and mounts config read-only
+      ansible.builtin.assert:
+        that:
+          - "'image: traefik:v3.8.1' in traefik_compose"
+          - "'container_name: traefik' in traefik_compose"
+          - "'./traefik.yml:/etc/traefik/traefik.yml:ro' in traefik_compose"
+          - "'./dynamic:/etc/traefik/dynamic:ro' in traefik_compose"
+          - "'name: traefik' in traefik_compose"
+        fail_msg: >-
+          traefik docker-compose.yml does not match expected image pin,
+          container name, or config mounts
+        success_msg: "traefik compose pins v3.8.1 and mounts configs read-only"
+      vars:
+        traefik_compose: "{{ traefik_compose_raw.content | b64decode }}"
+
+    - name: Read rendered traefik .env
+      ansible.builtin.slurp:
+        src: /opt/services/traefik/.env
+      register: traefik_env_raw
+      changed_when: false
+
+    - name: Assert traefik .env carries the DNS challenge credentials
+      ansible.builtin.assert:
+        that:
+          - "'CF_DNS_API_TOKEN=test-cf-token' in traefik_env"
+          - "'CF_API_EMAIL=test@example.com' in traefik_env"
+          - "'ACME_EMAIL=test@example.com' in traefik_env"
+        fail_msg: >-
+          traefik .env is missing the Cloudflare/ACME values or still contains
+          unrendered Jinja (secret values are intentionally not printed)
+        success_msg: "traefik .env carries Cloudflare DNS + ACME credentials"
+      vars:
+        traefik_env: "{{ traefik_env_raw.content | b64decode }}"
+
+    - name: Inspect the traefik container
+      community.docker.docker_container_info:
+        name: traefik
+      register: traefik_container
+      changed_when: false
+
+    - name: Assert the traefik container exists and is running
+      ansible.builtin.assert:
+        that:
+          - traefik_container.exists
+          - traefik_container.container.State.Running
+        fail_msg: >-
+          The traefik container does not exist or is not running
+          (exists={{ traefik_container.exists }},
+          running={{ traefik_container.container.State.Running | default('?') }})
+        success_msg: "traefik container exists and is running"

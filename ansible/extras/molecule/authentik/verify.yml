@@ -4,26 +4,95 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Check authentik config directory was created
+    - name: Check authentik config directory
       ansible.builtin.stat:
         path: /opt/services/authentik
       register: authentik_dir
-      failed_when: not authentik_dir.stat.exists
+      changed_when: false
 
-    - name: Check docker-compose.yml was deployed
-      ansible.builtin.stat:
-        path: /opt/services/authentik/docker-compose.yml
-      register: compose_file
-      failed_when: not compose_file.stat.exists
+    - name: Assert authentik config directory exists with expected mode
+      ansible.builtin.assert:
+        that:
+          - authentik_dir.stat.exists
+          - authentik_dir.stat.isdir
+          - authentik_dir.stat.mode == '0755'
+        fail_msg: >-
+          /opt/services/authentik missing or wrong mode
+          (mode={{ authentik_dir.stat.mode | default('?') }})
+        success_msg: "authentik directory present, mode 0755"
 
-    - name: Check .env was deployed
+    - name: Check authentik rendered files and permissions
       ansible.builtin.stat:
-        path: /opt/services/authentik/.env
-      register: env_file
-      failed_when: not env_file.stat.exists
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/authentik/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/authentik/nginx-static.conf
+          mode: '0644'
+        - path: /opt/services/authentik/.env
+          mode: '0600'
+      register: authentik_files
+      changed_when: false
 
-    - name: Check nginx-static.conf was deployed
-      ansible.builtin.stat:
-        path: /opt/services/authentik/nginx-static.conf
-      register: nginx_conf
-      failed_when: not nginx_conf.stat.exists
+    - name: Assert authentik files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ authentik_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read rendered authentik .env
+      ansible.builtin.slurp:
+        src: /opt/services/authentik/.env
+      register: authentik_env_raw
+      changed_when: false
+
+    - name: Assert authentik .env contains required keys and no placeholders
+      ansible.builtin.assert:
+        that:
+          - "'POSTGRES_PASSWORD=test-pg-password' in authentik_env"
+          - "'AUTHENTIK_SECRET_KEY=test-secret-key-32-chars-min!!' in authentik_env"
+          - "'AUTHENTIK_BOOTSTRAP_PASSWORD=test-bootstrap-password' in authentik_env"
+          - "'AUTHENTIK_BOOTSTRAP_TOKEN=test-bootstrap-token' in authentik_env"
+          - "'AUTHENTIK_EMAIL__HOST=' in authentik_env"
+          - "'AUTHENTIK_EMAIL__FROM=' in authentik_env"
+          - "'CHANGE_ME' not in authentik_env"
+          - "'changeme' not in authentik_env"
+          - "'PLACEHOLDER' not in authentik_env"
+        fail_msg: >-
+          authentik .env is missing required keys or still contains
+          unrendered/placeholder content (secret values are intentionally
+          not printed)
+        success_msg: "authentik .env has required keys and no placeholders"
+      vars:
+        authentik_env: "{{ authentik_env_raw.content | b64decode }}"
+
+    - name: Read rendered authentik docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/authentik/docker-compose.yml
+      register: authentik_compose_raw
+      changed_when: false
+
+    - name: Assert authentik compose pins images and exposes the idp router
+      ansible.builtin.assert:
+        that:
+          - "'image: ghcr.io/goauthentik/server:2026.11.0' in authentik_compose"
+          - "'image: postgres:15-alpine' in authentik_compose"
+          - "'image: redis:7-alpine' in authentik_compose"
+          - "'container_name: authentik-server' in authentik_compose"
+          - "'container_name: authentik-worker' in authentik_compose"
+          - "'Host(`idp.auth.test.example.com`)' in authentik_compose"
+          - "'traefik.http.routers.authentik.entrypoints=web-secure' in authentik_compose"
+        fail_msg: >-
+          authentik docker-compose.yml does not match the expected image pins
+          or traefik routing labels
+        success_msg: "authentik compose pins images and routes idp.auth.test.example.com"
+      vars:
+        authentik_compose: "{{ authentik_compose_raw.content | b64decode }}"

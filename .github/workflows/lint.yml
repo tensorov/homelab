@@ -4,10 +4,10 @@ name: lint
 on:
   push:
     branches: [main]
-    paths: ["ansible/**", ".github/workflows/lint.yml", "Makefile", ".pre-commit-config.yaml"]
+    paths: ["ansible/**", ".github/**", "scripts/**", "Makefile", ".pre-commit-config.yaml", ".sops.yaml"]
   pull_request:
     branches: [main]
-    paths: ["ansible/**", ".github/workflows/lint.yml", "Makefile", ".pre-commit-config.yaml"]
+    paths: ["ansible/**", ".github/**", "scripts/**", "Makefile", ".pre-commit-config.yaml", ".sops.yaml"]
   # Weekly audit run (Mondays 04:00 UTC). GitHub fires schedule events on the
   # default branch only; path filters above do not apply to schedule events.
   schedule:
@@ -17,9 +17,13 @@ concurrency:
   group: lint-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       # Keyless CI: do not try to decrypt SOPS files. Dummy vault_* values come
       # from .github/ci-check-vars.yml via check-mode.
@@ -78,12 +82,20 @@ jobs:
           for pb in playbooks/*.yml; do
             base=$(basename "$pb")
             echo "=== $pb ==="
+            # Vendor roles from mash-playbook are not installed on ephemeral CI
+            # runners. Skip just those tags in deploy.yml instead of allowlisting
+            # the whole playbook, so every first-party role is still exercised.
+            extra=()
+            if [ "$base" = "deploy.yml" ]; then
+              extra=(--skip-tags semaphore,docker_registry,ntfy,uptime_kuma)
+            fi
             # Stub inventory: throwaway localhost, connection=local. Never the
             # production inventory, never SSH — safe dry-run on the CI runner.
             # -e group_vars/all/vars.yml loads non-secret config; ci-check-vars.yml
             # supplies dummy vault_* values so templates actually render.
             out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local \
-              -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml 2>&1 | tail -20) && rc=0 || rc=$?
+              -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml \
+              "${extra[@]}" 2>&1 | tail -20) && rc=0 || rc=$?
             echo "$out"
             if [ "$rc" -eq 0 ]; then
               echo "PASS: $base"

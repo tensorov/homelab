@@ -16,10 +16,24 @@
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Create Docker network for traefik
-      community.docker.docker_network:
-        name: traefik
-        state: present
+    # The Molecule instance is itself a container. Docker's default overlay2
+    # driver cannot stack on the outer overlay filesystem; vfs is slower but
+    # reliable for this disposable nested-Docker test.
+    - name: Ensure Docker config directory exists
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        mode: '0755'
+
+    - name: Configure nested Docker storage driver
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        mode: '0644'
+        content: |
+          {"storage-driver": "vfs"}
 
   roles:
+    # The traefik role talks to the Docker daemon over /var/run/docker.sock.
+    # common installs and starts Docker and creates the traefik network.
+    - role: common
     - role: traefik

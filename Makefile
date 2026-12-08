@@ -7,13 +7,32 @@ ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
 CHECK_VARS  := -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml
 MOLECULE_DIR := $(ANSIBLE_DIR)/extras
 MOLECULE_SCENARIOS := authentik common gitlab services supabase traefik
+# Scenarios whose full converge/verify is cheap and reliable in nested Docker.
+MOLECULE_CONVERGE_SCENARIOS := common traefik
 SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy backup update health shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check integration
+.PHONY: lint deploy backup update health shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check integration ci help
 
 all: lint
+
+# ── Help ────────────────────────────────────────────
+
+help:
+	@echo "homelab Makefile targets:"
+	@echo "  make ci             Run the full local CI gate (lint check-mode molecule-syntax secrets-check)"
+	@echo "  make lint           ansible-lint + yamllint + shellcheck + pre-commit"
+	@echo "  make check-mode     Dry-run all playbooks against a local stub inventory"
+	@echo "  make molecule-syntax  Validate all molecule scenarios"
+	@echo "  make molecule-test  Full molecule converge/verify (heavy, Docker required)"
+	@echo "  make molecule-test-all  All six scenarios (very heavy, nested Docker)"
+	@echo "  make secrets-check  Verify SOPS files are encrypted"
+	@echo "  make integration    Disposable MicroVM integration test (INTEGRATION_BACKEND=firecracker|qemu)"
+	@echo "  make deploy         Deploy the full stack (production inventory)"
+
+# Full local CI gate, mirrors the blocking GitHub workflows.
+ci: lint check-mode molecule-syntax secrets-check
 
 # ── Lint ────────────────────────────────────────────
 
@@ -30,7 +49,7 @@ yamllint:
 
 shellcheck:
 	@echo "--- shellcheck ---"
-	@find . -name '*.sh' -not -path '*/vendor/*' -exec shellcheck {} + || true
+	@find . -name '*.sh' -not -path '*/vendor/*' -exec shellcheck {} +
 
 # ── Ansible ─────────────────────────────────────────
 
@@ -81,7 +100,11 @@ check-mode:
 			continue; \
 		fi; \
 		echo "=== $$pb ==="; \
-		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local $(CHECK_VARS) 2>&1 | tail -20) && rc=0 || rc=$$?; \
+		extra=""; \
+		if [ "$$base" = "deploy.yml" ]; then \
+			extra="--skip-tags semaphore,docker_registry,ntfy,uptime_kuma"; \
+		fi; \
+		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local $(CHECK_VARS) $$extra 2>&1 | tail -20) && rc=0 || rc=$$?; \
 		echo "$$out"; \
 		if [ "$$rc" -eq 0 ]; then \
 			echo "PASS: $$base"; \
@@ -106,8 +129,16 @@ molecule-syntax:
 		( cd $(MOLECULE_DIR) && molecule syntax -s $$s ) || exit 1; \
 	done
 
-# Full converge/verify (heavy; run locally or via the molecule workflow).
+# Core converge/verify gate (run locally or via the molecule workflow).
 molecule-test:
+	@for s in $(MOLECULE_CONVERGE_SCENARIOS); do \
+		echo "=== molecule test: $$s ==="; \
+		( cd $(MOLECULE_DIR) && molecule test -s $$s ) || exit 1; \
+	done
+
+# All six scenarios; the four service stacks pull large images and assume a
+# working nested Docker daemon, so this is intentionally separate.
+molecule-test-all:
 	@for s in $(MOLECULE_SCENARIOS); do \
 		echo "=== molecule test: $$s ==="; \
 		( cd $(MOLECULE_DIR) && molecule test -s $$s ) || exit 1; \

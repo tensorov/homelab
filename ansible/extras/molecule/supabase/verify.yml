@@ -4,32 +4,150 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Check supabase base directory was created
+    - name: Check whether the Supabase stack was rendered
       ansible.builtin.stat:
-        path: /opt/services/ai/supabase
-      register: supabase_dir
-      failed_when: not supabase_dir.stat.exists
+        path: "{{ item }}"
+      loop:
+        - /opt/services/ai/supabase
+        - /opt/services/ai/supabase/docker/docker-compose.yml
+      register: supabase_paths
+      changed_when: false
 
-    - name: Check supabase docker directory was created
-      ansible.builtin.stat:
-        path: /opt/services/ai/supabase/docker
-      register: docker_dir
-      failed_when: not docker_dir.stat.exists
+    # Supabase is gated behind supabase_enable (default false). The molecule
+    # converge leaves it disabled, so when nothing was rendered we assert the
+    # flag actually gated deployment instead of pretending the stack exists.
+    - name: Assert Supabase stayed unrendered while the enable flag is off
+      ansible.builtin.assert:
+        that:
+          - not (supabase_enable | default(false) | bool)
+          - not supabase_paths.results[0].stat.exists
+          - not supabase_paths.results[1].stat.exists
+        fail_msg: >-
+          supabase_enable is false but Supabase files exist under
+          /opt/services/ai/supabase; the enable flag did not gate deployment
+        success_msg: "supabase_enable=false and no Supabase stack was rendered"
+      when: not supabase_paths.results[1].stat.exists
 
-    - name: Check docker-compose.yml was deployed
-      ansible.builtin.stat:
-        path: /opt/services/ai/supabase/docker/docker-compose.yml
-      register: compose_file
-      failed_when: not compose_file.stat.exists
+    - name: Verify rendered Supabase stack
+      when: supabase_paths.results[1].stat.exists
+      block:
+        - name: Check Supabase directories and rendered files
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop:
+            - /opt/services/ai/supabase/docker
+            - /opt/services/ai/supabase/docker/volumes/api
+            - /opt/services/ai/supabase/docker/docker-compose.yml
+            - /opt/services/ai/supabase/docker/.env
+            - /opt/services/ai/supabase/docker/volumes/api/kong.yml
+          register: supabase_stat
+          changed_when: false
 
-    - name: Check .env was deployed
-      ansible.builtin.stat:
-        path: /opt/services/ai/supabase/docker/.env
-      register: env_file
-      failed_when: not env_file.stat.exists
+        - name: Assert Supabase layout exists
+          ansible.builtin.assert:
+            that:
+              - supabase_stat.results | rejectattr('stat.exists') | list | length == 0
+            fail_msg: >-
+              Missing Supabase paths:
+              {{ supabase_stat.results | rejectattr('stat.exists') | map(attribute='item') | list }}
+            success_msg: "All Supabase directories and rendered files present"
 
-    - name: Check Kong config was deployed
-      ansible.builtin.stat:
-        path: /opt/services/ai/supabase/docker/volumes/api/kong.yml
-      register: kong_file
-      failed_when: not kong_file.stat.exists
+        - name: Check Supabase file modes
+          ansible.builtin.stat:
+            path: "{{ item.path }}"
+          loop:
+            - path: /opt/services/ai/supabase/docker/docker-compose.yml
+              mode: '0644'
+            - path: /opt/services/ai/supabase/docker/volumes/api/kong.yml
+              mode: '0644'
+            - path: /opt/services/ai/supabase/docker/.env
+              mode: '0600'
+          register: supabase_modes
+          changed_when: false
+
+        - name: Assert Supabase file modes are correct
+          ansible.builtin.assert:
+            that:
+              - item.stat.exists
+              - item.stat.mode == item.item.mode
+            fail_msg: >-
+              {{ item.item.path }} wrong mode
+              (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+            success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+          loop: "{{ supabase_modes.results }}"
+          loop_control:
+            label: "{{ item.item.path }}"
+
+        - name: Read rendered Kong declarative config
+          ansible.builtin.slurp:
+            src: /opt/services/ai/supabase/docker/volumes/api/kong.yml
+          register: supabase_kong_raw
+          changed_when: false
+
+        - name: Assert Kong config has a format version and all service routes
+          ansible.builtin.assert:
+            that:
+              - "'_format_version: \"1.1\"' in supabase_kong"
+              - "'_transform: true' in supabase_kong"
+              - "'- name: auth' in supabase_kong"
+              - "'- name: rest' in supabase_kong"
+              - "'- name: realtime' in supabase_kong"
+              - "'- name: storage' in supabase_kong"
+              - "'/auth/v1/' in supabase_kong"
+              - "'/rest/v1/' in supabase_kong"
+              - "'/realtime/v1/' in supabase_kong"
+              - "'/storage/v1/' in supabase_kong"
+            fail_msg: >-
+              Kong kong.yml is missing _format_version/_transform or one of the
+              auth/rest/realtime/storage service routes
+            success_msg: "Kong config declares format 1.1 and all service routes"
+          vars:
+            supabase_kong: "{{ supabase_kong_raw.content | b64decode }}"
+
+        - name: Read rendered Supabase .env
+          ansible.builtin.slurp:
+            src: /opt/services/ai/supabase/docker/.env
+          register: supabase_env_raw
+          changed_when: false
+
+        - name: Assert Supabase .env has required keys and no placeholders
+          ansible.builtin.assert:
+            that:
+              - "'POSTGRES_PASSWORD=test-pg-password' in supabase_env"
+              - "'JWT_SECRET=test-jwt-secret' in supabase_env"
+              - "'ANON_KEY=test-anon-key' in supabase_env"
+              - "'SERVICE_ROLE_KEY=test-service-key' in supabase_env"
+              - "'DASHBOARD_PASSWORD=test-dashboard-password' in supabase_env"
+              - "'SITE_URL=https://supabase.db.test.example.com' in supabase_env"
+              - "'SMTP_PASS=test-smtp-password' in supabase_env"
+              - "'CHANGE_ME' not in supabase_env"
+              - "'changeme' not in supabase_env"
+              - "'PLACEHOLDER' not in supabase_env"
+            fail_msg: >-
+              Supabase .env is missing required keys, has the wrong SITE_URL,
+              or still contains unrendered/placeholder content (secret values
+              are intentionally not printed)
+            success_msg: "Supabase .env has required keys and no placeholders"
+          vars:
+            supabase_env: "{{ supabase_env_raw.content | b64decode }}"
+
+        - name: Read rendered Supabase docker-compose.yml
+          ansible.builtin.slurp:
+            src: /opt/services/ai/supabase/docker/docker-compose.yml
+          register: supabase_compose_raw
+          changed_when: false
+
+        - name: Assert Supabase compose pins images and wires Kong
+          ansible.builtin.assert:
+            that:
+              - "'image: kong:2.8.1' in supabase_compose"
+              - "'container_name: supabase-db' in supabase_compose"
+              - "'KONG_DECLARATIVE_CONFIG: /api/kong.yml' in supabase_compose"
+              - "'./volumes/api/kong.yml:/api/kong.yml:ro' in supabase_compose"
+              - "'image: postgrest/postgrest:v12.0.1' in supabase_compose"
+            fail_msg: >-
+              Supabase docker-compose.yml does not match expected image pins
+              or Kong wiring
+            success_msg: "Supabase compose pins images and wires Kong config"
+          vars:
+            supabase_compose: "{{ supabase_compose_raw.content | b64decode }}"
