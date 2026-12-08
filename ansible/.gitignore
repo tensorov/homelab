@@ -1,12 +1,10 @@
-# Ansible vault secrets: ignored at ANY inventory depth (**/ patterns).
-# EXCEPTION: the staging vault below is deliberately tracked-and-encrypted —
-# its plaintext exposure history is documented in ../docs/REPO-MAP.md
-# (Finding P0); rotation is handled by playbooks/rotate-secrets.yml.
+# Legacy Ansible vault secrets: ignored at any inventory depth. First-party
+# secrets live in SOPS-encrypted *.sops.yml files; the old staging vault was
+# removed, so no tracking exception is needed.
 **/group_vars/all/vault.yml
 **/group_vars/all/matrix_vault.yml
 **/group_vars/all/mash_vault.yml
 **/vault-password
-!inventories/staging/group_vars/all/vault.yml
 
 # Rotated credentials dumps (rotate-secrets.yml output)
 rotated-credentials-*.txt

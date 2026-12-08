@@ -8,15 +8,12 @@
 /certs/
 
 # Ansible
-# Vault secrets are ignored at ANY inventory depth (**/ patterns). EXCEPTION:
-# the staging vault below is deliberately tracked-and-encrypted — its plaintext
-# exposure history is documented in docs/REPO-MAP.md (Finding P0); rotation is
-# handled by ansible/playbooks/rotate-secrets.yml.
+# Legacy vault files are ignored at any inventory depth. First-party secrets
+# live in SOPS-encrypted *.sops.yml files; the old staging vault was removed.
 **/group_vars/all/vault.yml
 **/group_vars/all/matrix_vault.yml
 **/group_vars/all/mash_vault.yml
 **/vault-password
-!ansible/inventories/staging/group_vars/all/vault.yml
 
 # SOPS: encrypted *.sops.yml files ARE tracked; plaintext/decrypted copies are not.
 !ansible/inventories/staging/group_vars/all/secrets.sops.yml
@@ -40,3 +37,6 @@ Thumbs.db
 # Logs
 *.log
 repos/
+
+# Local agent/workflow scratch and plans
+.omo/
