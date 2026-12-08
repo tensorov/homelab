@@ -16,6 +16,12 @@ services:
       - "127.0.0.1:{{ mlflow_port }}:{{ mlflow_port }}"
     networks:
       - traefik
+    labels:
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.http.routers.mlflow.rule=Host(`{{ mlflow_hostname }}`)"
+      - "traefik.http.routers.mlflow.entrypoints=web-secure"
+      - "traefik.http.routers.mlflow.tls.certresolver=default"
+      - "traefik.http.services.mlflow.loadbalancer.server.port={{ mlflow_port }}"
     healthcheck:
       # Official image = python:3.11-slim + pip mlflow (no curl/wget);
       # use python urllib against the tracking server /health endpoint.

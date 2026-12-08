@@ -5,7 +5,7 @@ services:
     image: {{ garage_container_image }}
     container_name: garage
     restart: unless-stopped
-    command: server --single-node --default-bucket
+    command: /garage server --single-node --default-bucket
     environment:
       GARAGE_RPC_SECRET: "{{ vault_garage_rpc_secret }}"
       GARAGE_ADMIN_TOKEN: "{{ vault_garage_admin_token }}"
