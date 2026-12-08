@@ -212,15 +212,31 @@ SOPS + age is the canonical first-party secret mechanism.
 Read [ADR 0004](docs/adr/0004-adopt-sops-age.md) for context and consequences,
 including key-loss and rotation.
 
+## Supply chain
+
+- **Digest pinning:** first-party image refs in `group_vars` and role defaults
+  use `tag@sha256:...` so a mutable tag cannot silently change the runtime.
+  `make digest-check` fails on unpinned refs; `scripts/security/digest-allowlist.txt`
+  contains only the two private `opencode` images that cannot be resolved
+  without registry credentials.
+- **Renovate:** `renovate.json` tracks Docker digest updates and Ansible
+  collection/version updates. Digest updates remain reviewable PRs; the gate
+  prevents a manual unpinned ref from landing.
+- **SBOM:** `make sbom` and the `sbom` workflow generate an SPDX JSON inventory
+  with Syft. CVE reporting stays separate and report-only in `cve-report.yml`.
+
 ## Testing
 
 | Command | What it proves | Green looks like |
 |---------|----------------|------------------|
 | `make lint` | YAML strictness, Ansible best practices, pre-commit hooks, shell scripts | All linters exit `0`; no skip-listed debt |
 | `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only the three guard-contract playbooks are allowlisted |
-| `make molecule` | All seven Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `gitlab`, `monitoring`, `services`, `supabase`, `traefik` |
-| `make molecule-test` | Full converge + verify for `common`, `monitoring`, and `traefik` in Docker | All three reach `Verifier completed successfully`; `make molecule-test-all` runs all seven (heavy, nested-Docker dependent) |
-| `make integration` | A disposable Debian 12 microVM bootstraps and runs the selected scope, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, HTTP, and monitoring-endpoint checks pass |
+| `make molecule` | All twelve Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `garage`, `gitlab`, `litellm`, `meilisearch`, `mlflow`, `monitoring`, `open-webui`, `services`, `supabase`, `traefik` |
+| `make molecule-test` | Full converge + verify for the core runtime scenarios in Docker | `common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `traefik` reach `Verifier completed successfully`; `make molecule-test-all` runs all twelve (heavy, nested-Docker dependent) |
+| `make dr-test` | Synthetic backup → dump → restore → row-count round-trip on throwaway Postgres containers | Prints `SEED_ROWS==RESTORED_ROWS: 3==3`; never touches production data |
+| `make digest-check` | Every first-party image reference is pinned by digest | Exits 0 with only the documented `opencode` allowlist exceptions |
+| `make sbom` | SPDX JSON software bill of materials for the repository | Writes an SBOM via Syft; CI also uploads it as a build artifact |
+| `make integration` | A disposable Debian 12 microVM bootstraps and runs the selected scope, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, HTTP, monitoring, Grafana dashboard, and Alertmanager delivery checks pass |
 
 Integration details: Firecracker is the default backend; set
 `INTEGRATION_BACKEND=qemu` for the QEMU/KVM fallback. Set
@@ -231,15 +247,17 @@ Integration details: Firecracker is the default backend; set
 `~/.cache/homelab-it`. It cannot run on GitHub-hosted runners because they lack
 nested KVM.
 
-## CI — five workflows
+## CI — seven workflows
 
 | Workflow | Trigger | Gating behavior |
 |----------|---------|-----------------|
-| [`lint`](.github/workflows/lint.yml) | Push or PR to `main` touching `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, or `.sops.yaml`; weekly Monday 04:00 UTC | **Blocking:** `yamllint --strict`, `ansible-lint`, syntax check, check-mode, Molecule syntax, pre-commit, shellcheck, SOPS encryption status, and age-key leak scan |
+| [`lint`](.github/workflows/lint.yml) | Push or PR to `main` touching `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, or `.sops.yaml`; weekly Monday 04:00 UTC | **Blocking:** `yamllint --strict`, `ansible-lint`, syntax check, check-mode, Molecule syntax, digest pinning, pre-commit, shellcheck, SOPS encryption status, and age-key leak scan |
 | [`security-scan`](.github/workflows/security-scan.yml) | Push or PR to `main` touching `ansible/**` | **Blocking:** Trivy config scan of first-party roles, playbooks, and group_vars at CRITICAL/HIGH with a fix available |
 | [`cve-report`](.github/workflows/cve-report.yml) | Weekly Monday 05:00 UTC; manual dispatch | **Report-only:** collects first-party image refs, scans with Trivy, uploads a Markdown artifact; never fails on findings |
-| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `monitoring`, `traefik`) runs on every trigger, including PRs |
-| [`integration`](.github/workflows/integration.yml) | Push to `main` touching `ansible/**`, `scripts/integration/**`, `Makefile`, or the workflow; manual dispatch with backend and scope choice | **Self-hosted only** (`[self-hosted, linux, kvm]`). Runs the Firecracker/QEMU microVM test for `traefik`, `monitoring`, or `all`, and uploads failure logs. Not a PR gate and not runnable on GitHub-hosted runners |
+| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `traefik`) runs on every trigger, including PRs |
+| [`integration`](.github/workflows/integration.yml) | Push to `main` touching `ansible/**`, `scripts/integration/**`, `Makefile`, or the workflow; manual dispatch with backend and scope choice | **Self-hosted only** (`[self-hosted, linux, kvm]`). Runs the Firecracker/QEMU microVM test for `traefik`, `monitoring`, or `all`, including Grafana dashboard and Alertmanager webhook delivery, and uploads failure logs. Not a PR gate and not runnable on GitHub-hosted runners |
+| [`dr-restore`](.github/workflows/dr-restore.yml) | Push/PR touching backup, restore, DR, role, or Makefile paths; manual dispatch | **Blocking:** runs `make dr-test` — a real Postgres dump → restore → row-count proof on throwaway containers |
+| [`sbom`](.github/workflows/sbom.yml) | Push to `main` touching `ansible/**`, `scripts/**`, or `renovate.json`; weekly Monday 07:00 UTC; manual dispatch | Generates and retains an SPDX JSON SBOM artifact; not a vulnerability gate |
 
 CI does not deploy to production. A green pipeline means the change is
 lint-clean, renders, and — for the integration job — converges idempotently on
@@ -253,7 +271,7 @@ a throwaway VM. The operator still applies it to the real host.
   and prunes 30 daily / 12 monthly snapshots.
 - **Restore:** `ansible-playbook playbooks/restore.yml -e service=... -e backup_file=...`.
   Some services still carry documented `NEEDS-TASK` manual steps.
-- **DR verification:** `ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local`
+- **DR verification:** `make dr-test` (or `ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local` with the CI keyless env var set)
   proves the dump→restore pipeline with synthetic rows. Full procedures and RTO
   placeholders are in [docs/runbooks/DR.md](docs/runbooks/DR.md).
 - **Health:** `ansible-playbook playbooks/health.yml` probes Traefik, Authentik,

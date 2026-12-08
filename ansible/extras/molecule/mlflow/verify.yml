@@ -1,0 +1,58 @@
+---
+- name: Verify — mlflow
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check rendered mlflow docker-compose.yml and permissions
+      ansible.builtin.stat:
+        path: /opt/services/mlflow/docker-compose.yml
+      register: mlflow_compose_file
+      changed_when: false
+
+    - name: Assert mlflow docker-compose.yml exists with mode 0644
+      ansible.builtin.assert:
+        that:
+          - mlflow_compose_file.stat.exists
+          - mlflow_compose_file.stat.isreg
+          - mlflow_compose_file.stat.mode == '0644'
+        fail_msg: >-
+          /opt/services/mlflow/docker-compose.yml missing or wrong mode
+          (expected 0644, got {{ mlflow_compose_file.stat.mode | default('?') }})
+        success_msg: "/opt/services/mlflow/docker-compose.yml mode 0644"
+
+    - name: Read rendered mlflow docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/mlflow/docker-compose.yml
+      register: mlflow_compose_raw
+      changed_when: false
+
+    - name: Assert compose defines the mlflow container and keeps traefik inert
+      ansible.builtin.assert:
+        that:
+          - "'container_name: mlflow' in mlflow_compose"
+          - "'image:' in mlflow_compose"
+          - "'traefik.enable=false' in mlflow_compose"
+        fail_msg: >-
+          docker-compose.yml is missing the mlflow container, an image line,
+          or does not keep public traefik routing disabled
+        success_msg: "compose defines the mlflow container, an image, and keeps traefik disabled"
+      vars:
+        mlflow_compose: "{{ mlflow_compose_raw.content | b64decode }}"
+
+    - name: Inspect mlflow container
+      community.docker.docker_container_info:
+        name: mlflow
+      register: mlflow_container
+      changed_when: false
+
+    - name: Assert mlflow container exists and is running
+      ansible.builtin.assert:
+        that:
+          - mlflow_container.exists
+          - mlflow_container.container.State.Running
+        fail_msg: >-
+          mlflow container does not exist or is not running
+          (exists={{ mlflow_container.exists }},
+          running={{ mlflow_container.container.State.Running | default('?') }})
+        success_msg: "mlflow container exists and is running"

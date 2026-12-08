@@ -113,10 +113,14 @@ jobs:
 
       - name: molecule syntax (scenario validity)
         run: |
-          for s in authentik common gitlab monitoring services supabase traefik; do
+          for s in authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase traefik; do
             echo "=== molecule syntax: $s ==="
             ( cd extras && molecule syntax -s "$s" )
           done
+
+      - name: Check container image digests
+        working-directory: ${{ github.workspace }}
+        run: scripts/security/check-digests.sh
 
       - name: pre-commit (ansible-focused)
         env:

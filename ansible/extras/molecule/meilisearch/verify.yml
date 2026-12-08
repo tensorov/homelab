@@ -1,0 +1,65 @@
+---
+- name: Verify — meilisearch
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check rendered meilisearch files and permissions
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/meilisearch/docker-compose.yml
+          mode: '0644'
+      register: meilisearch_files
+      changed_when: false
+
+    - name: Assert meilisearch files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ meilisearch_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read rendered docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/meilisearch/docker-compose.yml
+      register: meilisearch_compose_raw
+      changed_when: false
+
+    - name: Assert compose defines the meilisearch container with its data volume
+      ansible.builtin.assert:
+        that:
+          - "'container_name: meilisearch' in meilisearch_compose"
+          - "'meilisearch-data:/meili_data' in meilisearch_compose"
+          # meilisearch_expose defaults to false, so traefik labels must be absent.
+          - "'traefik.enable=' not in meilisearch_compose"
+        fail_msg: >-
+          docker-compose.yml is missing the meilisearch container or its data
+          mount, or leaks traefik routing while it should stay private
+        success_msg: "compose defines the meilisearch container, mounts its data, and keeps traefik inert"
+      vars:
+        meilisearch_compose: "{{ meilisearch_compose_raw.content | b64decode }}"
+
+    - name: Inspect meilisearch container
+      community.docker.docker_container_info:
+        name: meilisearch
+      register: meilisearch_container
+      changed_when: false
+
+    - name: Assert meilisearch container exists and is running
+      ansible.builtin.assert:
+        that:
+          - meilisearch_container.exists
+          - meilisearch_container.container.State.Running
+        fail_msg: >-
+          meilisearch does not exist or is not running
+          (exists={{ meilisearch_container.exists }},
+          running={{ meilisearch_container.container.State.Running | default('?') }})
+        success_msg: "meilisearch exists and is running"

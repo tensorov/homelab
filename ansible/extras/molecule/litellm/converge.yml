@@ -1,0 +1,41 @@
+---
+- name: Converge — litellm
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    domain: test.example.com
+    deploy_all_services: false
+    traefik_public_routes_enable: false
+    traefik_acme_enable: false
+    litellm_enable: true
+    vault_litellm_master_key: sk-test-master
+    vault_litellm_upstream_api_key: sk-test-upstream
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    # The Molecule instance is itself a container. Docker's default overlay2
+    # driver cannot stack on the outer overlay filesystem; vfs is slower but
+    # reliable for this disposable nested-Docker test.
+    - name: Ensure Docker config directory exists
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        mode: '0755'
+
+    - name: Configure nested Docker storage driver
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        mode: '0644'
+        content: |
+          {"storage-driver": "vfs"}
+
+  roles:
+    # common installs and starts Docker and creates the external traefik
+    # network that litellm attaches to.
+    - role: common
+    - role: litellm

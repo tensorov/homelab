@@ -1,0 +1,65 @@
+---
+- name: Verify — open-webui
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check rendered open-webui files and permissions
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/open-webui/docker-compose.yml
+          mode: '0644'
+      register: openwebui_files
+      changed_when: false
+
+    - name: Assert open-webui files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ openwebui_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read rendered docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/open-webui/docker-compose.yml
+      register: openwebui_compose_raw
+      changed_when: false
+
+    - name: Assert compose defines open-webui, points at litellm, and keeps traefik inert
+      ansible.builtin.assert:
+        that:
+          - "'container_name: open-webui' in openwebui_compose"
+          - "'OPENAI_API_BASE_URL: \"http://litellm:4000/v1\"' in openwebui_compose"
+          - "'open-webui-data:/app/backend/data' in openwebui_compose"
+          - "'traefik.enable=false' in openwebui_compose"
+        fail_msg: >-
+          docker-compose.yml is missing the open-webui container, its litellm
+          API base, its data mount, or leaks public traefik routing while disabled
+        success_msg: "compose defines open-webui, points at litellm, mounts data, and keeps traefik disabled"
+      vars:
+        openwebui_compose: "{{ openwebui_compose_raw.content | b64decode }}"
+
+    - name: Inspect open-webui container
+      community.docker.docker_container_info:
+        name: open-webui
+      register: openwebui_container
+      changed_when: false
+
+    - name: Assert open-webui container exists and is running
+      ansible.builtin.assert:
+        that:
+          - openwebui_container.exists
+          - openwebui_container.container.State.Running
+        fail_msg: >-
+          open-webui does not exist or is not running
+          (exists={{ openwebui_container.exists }},
+          running={{ openwebui_container.container.State.Running | default('?') }})
+        success_msg: "open-webui exists and is running"

@@ -2,8 +2,8 @@
 
 This repo uses a layered test pyramid: cheap static gates on every change, and
 heavier converge/integration runs locally or on a self-hosted KVM runner
-(push to `main` or dispatch). No gate touches
-a real host unless you explicitly run integration on a disposable VM.
+(push to `main` or dispatch). No gate touches a real host unless you explicitly
+run integration on a disposable VM.
 
 ## Commands
 
@@ -15,97 +15,128 @@ Run from the repo root.
 | `make check-mode` | Dry-run | ansible-core, collections, localhost stub (no SSH) |
 | `make molecule` | Scenario validity | molecule + `molecule-plugins[docker]` |
 | `make molecule-test` | Converge/verify | Docker daemon, more time/CPU |
+| `make molecule-test-all` | Every scenario | Docker daemon, large image pulls, nested Docker |
 | `make integration` | Real end-to-end | `/dev/kvm`, tun/tap, passwordless `sudo`, `qemu-img`, `xorriso`, `ssh` |
 | `make secrets-check` | Secret hygiene | `sops` |
+| `make digest-check` | Supply chain | `awk`/`grep`; network not required |
+| `make sbom` | Inventory | `syft` |
+| `make dr-test` | Backup/restore proof | Docker daemon |
 
 ## What each gate proves
 
 - **`make lint`** — runs `pre-commit` (yamllint, ansible-lint, gitleaks,
   trailing-whitespace, private-key/sops guards), then standalone `ansible-lint`,
   `yamllint --strict`, and `shellcheck`. Proves style, best-practice, secret-leak,
-  and shell hygiene across first-party code.
+  and shell hygiene across first-party code. CI also runs the digest gate here.
 - **`make check-mode`** — executes every playbook with `--check --diff` against a
   throwaway `localhost,` inventory, injecting `group_vars/all/vars.yml` plus the
   dummy `.github/ci-check-vars.yml`. Proves playbook wiring and template
   rendering without touching a host. `deploy.yml` runs with vendor-only tags
   skipped; `matrix.yml`, `restore.yml`, and `rotate-secrets.yml` (guard
   contracts) are allowlisted, so they do **not** gate.
-- **`make molecule`** — `molecule syntax` for all 7 scenarios. Proves each
+- **`make molecule`** — `molecule syntax` for all 12 scenarios. Proves each
   scenario config parses and resolves. Fast, runs in CI on every change.
 - **`make molecule-test`** — full `molecule test` (create → converge →
-  idempotence → verify → destroy) in Docker for `common`, `monitoring`, and
-  `traefik`. Proves the base role installs a working Docker daemon, the
-  monitoring stack renders and starts, and the proxy role renders and starts
-  its stack. Heavy; CI runs it on PRs touching role/molecule paths, the weekly
-  schedule, and dispatch. `make molecule-test-all` adds the four heavier
-  service scenarios.
+  idempotence → verify → destroy) in Docker for `common`, `garage`,
+  `meilisearch`, `mlflow`, `monitoring`, and `traefik`. The new service scenarios
+  assert rendered configs and a running container. Heavy; CI runs this set on PRs
+  touching role/molecule paths, the weekly schedule, and dispatch.
+  `make molecule-test-all` adds the remaining scenarios, including the
+  file-oriented GitLab/Authentik/Supabase stacks and the LiteLLM/Open WebUI
+  pair.
 - **`make integration`** — boots a disposable Debian 12 MicroVM (Firecracker
   default, `INTEGRATION_BACKEND=qemu` fallback), runs `bootstrap.yml` then
   `deploy.yml --tags <scope>` where `INTEGRATION_SCOPE` is `traefik`,
   `monitoring`, or `all`. It asserts Docker active / `traefik` network /
-  selected containers and endpoints, then re-converges both and asserts
-  `changed=0`. Proves real convergence **and idempotency** end-to-end.
+  selected containers and endpoints, validates Prometheus rules with
+  `promtool`, checks Grafana provisioning/API, and proves Alertmanager delivers
+  a synthetic alert to a local webhook. It then re-converges both runs and
+  asserts `changed=0`. Proves real convergence, observability delivery, and
+  **idempotency** end-to-end.
 - **`make secrets-check`** — runs `sops filestatus` over every `*.sops.yml` and
   fails if any is not encrypted.
+- **`make digest-check`** — scans first-party image refs and fails unless each
+  uses `tag@sha256:...`. Only the two private `opencode` images are allowlisted
+  because their digests cannot be resolved without registry credentials.
+- **`make sbom`** — generates an SPDX JSON SBOM with Syft. CI stores the same
+  artifact for 90 days.
+- **`make dr-test`** — seeds synthetic rows in a throwaway Postgres container,
+  dumps with the same command shape as `backup.yml`, restores into a fresh
+  container, and asserts the row count. This is a real dump/restore round-trip,
+  not a file-existence check; it never touches production data.
 
 ## What green looks like
 
 - `make lint` → all hooks and linters exit 0, no diff left behind.
 - `make check-mode` → each playbook prints `PASS: <pb>` or
   `ALLOWED FAILURE: <pb> ...`, ends with no `FAIL:` lines, exit 0.
-- `make molecule` → `=== molecule syntax: <scenario> ===` for all seven, exit 0.
-- `make molecule-test` → `common`, `monitoring`, and `traefik` reach
+- `make molecule` → `=== molecule syntax: <scenario> ===` for all twelve, exit 0.
+- `make molecule-test` → the six core runtime scenarios reach
   `Verifier completed successfully`.
 - `make integration` → `fresh VM: bootstrap changed=>0`, `fresh VM: <scope>
   changed=>0`, scope-specific container/HTTP checks (Traefik `2xx/3xx/4xx`;
-  Prometheus/Grafana/Loki/Alertmanager/node_exporter health), `idempotent: ...
+  Prometheus/Grafana/Loki/Alertmanager/node_exporter health), Grafana dashboard
+  and `promtool` checks, Alertmanager webhook delivery, `idempotent: ...
   changed=0`, `Integration PASSED`.
 - `make secrets-check` → no output, exit 0.
+- `make digest-check` → `OK: all first-party image refs are digest-pinned`.
+- `make dr-test` → `SEED_ROWS==RESTORED_ROWS: 3==3`.
 
 ## Coverage matrix (per role)
 
-Molecule scenarios exist for seven roles; integration covers the base path and
-monitoring.
+Molecule scenarios exist for 12 of 15 roles. Integration covers the base path,
+Traefik, and monitoring.
 
-| Role | Molecule scenario | Integration |
-|------|-------------------|-------------|
-| `common` | `common` (Docker CLI/daemon, package/keyring, paths) | ✅ via `bootstrap.yml` |
-| `traefik` | `traefik` (rendered config/dynamic/compose/env + container) | ✅ via `deploy.yml --tags traefik` |
-| `monitoring` | `monitoring` (five containers, configs, datasources, inert Traefik labels) | ✅ via `deploy.yml --tags monitoring` |
-| `authentik` | `authentik` (dir/compose/env/nginx) | — |
-| `gitlab` | `gitlab` (dir/runner-cache/compose/env/rb) | — |
-| `services` | `services` (searxng/mirotalk/smtp) | — |
-| `supabase` | `supabase` (dir/compose/env/kong) | — |
-| `garage` | — | — |
-| `mlflow` | — | — |
-| `ollama` | — | — |
-| `open-webui` | — | — |
-| `litellm` | — | — |
-| `llama-factory` | — | — |
-| `unsloth` | — | — |
-| `meilisearch` | — | — |
+| Role | Molecule scenario | Runtime/converge | Integration |
+|------|-------------------|------------------|-------------|
+| `common` | `common` | Docker CLI/daemon, package/keyring, paths | ✅ via `bootstrap.yml` |
+| `traefik` | `traefik` | Config/dynamic/compose/env + container | ✅ via `deploy.yml --tags traefik` |
+| `monitoring` | `monitoring` | Five containers, rules, datasources, dashboards, inert Traefik labels | ✅ via `deploy.yml --tags monitoring`; alert delivery asserted |
+| `garage` | `garage` | Compose/config + running container | — |
+| `meilisearch` | `meilisearch` | Compose/config + running container | — |
+| `mlflow` | `mlflow` | Compose + running container | — |
+| `litellm` | `litellm` | Compose/config + running container | — |
+| `open-webui` | `open-webui` | Compose/config + running container | — |
+| `authentik` | `authentik` | File-oriented: dirs/compose/env/nginx | — |
+| `gitlab` | `gitlab` | File-oriented: dirs/runner cache/compose/env | — |
+| `services` | `services` | File-oriented: searxng/mirotalk/smtp | — |
+| `supabase` | `supabase` | File-oriented: dirs/compose/env/Kong | — |
+| `ollama` | — | **Unsupported:** multi-GB runtime and GPU-dependent validation | — |
+| `llama-factory` | — | **Unsupported:** multi-GB training UI, GPU-dependent | — |
+| `unsloth` | — | **Unsupported:** GPU training workspace blocked by host NVML/driver state | — |
 
-Molecule `verify.yml` is behavioral for `common` (Docker CLI/daemon,
-package/keyring, paths), `traefik` (rendered config, compose, running
-container), and `monitoring` (rendered configs, datasources, five running
-containers, inert Traefik routing), and file-oriented for the four service
-scenarios. UFW and sysctl assertions in `common` run only when
+Behavioral verifies cover `common`, `monitoring`, `traefik`, `garage`,
+`meilisearch`, `mlflow`, `litellm`, and `open-webui` (rendered configs plus a
+running container). The four heavy stacks (`authentik`, `gitlab`, `services`,
+`supabase`) remain file-oriented because their full stacks need multi-GB pulls
+and long startup. UFW and sysctl assertions in `common` run only when
 `common_hardening_enable` is armed.
 
 ## Honest gaps
 
-- Eight of fifteen roles have **no** molecule scenario and no integration
-  coverage (garage, mlflow, ollama, open-webui, litellm, llama-factory, unsloth,
-  meilisearch). They rely on lint + check-mode + review.
-- The four service-scenario verifies remain file-oriented, not full runtime
-  health checks.
-- CI converge covers `common`/`monitoring`/`traefik`; the other four scenarios
-  are syntax-gated. Integration covers `bootstrap` plus the selected
-  `traefik`/`monitoring` scope. Deeper stacks (GitLab, Authentik, Supabase) are
-  not converged in CI.
-- Integration needs KVM/tun/sudo, so GitHub-hosted runners cannot run it; it runs
-  on push to `main` or dispatch on a self-hosted KVM runner.
-- Check-mode does not execute changes, so it cannot catch runtime failures.
+- **Three of fifteen roles have no Molecule scenario:** `ollama`,
+  `llama-factory`, and `unsloth`. They are **unsupported for automated runtime
+  coverage** because they require multi-GB images and/or a working GPU; they are
+  still covered by lint, syntax, and render-only check-mode. Do not read that as
+  runtime proof.
+- **Four scenarios are file-oriented, not full runtime health checks:**
+  `authentik`, `gitlab`, `services`, and `supabase`.
+- **CI converge is not every scenario:** it runs `common`, `garage`,
+  `meilisearch`, `mlflow`, `monitoring`, and `traefik`. `litellm` and
+  `open-webui` pass full local `molecule test` but are syntax-gated in CI;
+  `authentik`, `gitlab`, `services`, and `supabase` are also syntax-gated.
+  `make molecule-test-all` runs everything locally.
+- **Integration scope is limited:** it covers `bootstrap` plus
+  `traefik`/`monitoring`, not GitLab, Authentik, Supabase, or the ML services.
+  It needs KVM/tun/sudo, so GitHub-hosted runners cannot run it.
+- **DR proof is synthetic and Postgres-only:** `make dr-test` proves the
+  dump/restore mechanics and row preservation, not each service's
+  application-level restore. Service-specific restore steps marked
+  `NEEDS-TASK` in [runbooks/DR.md](runbooks/DR.md) remain manual.
+- **Digest allowlist:** the two private `opencode` images cannot be resolved
+  without registry credentials; they are explicitly allowlisted rather than
+  silently ignored.
+- **Check-mode does not execute changes**, so it cannot catch runtime failures.
 
 ## Failure-path guidance (prove a gate can fail)
 
@@ -120,7 +151,12 @@ and confirm the expected failure, then revert:
   `make molecule-test` fails at converge or verify.
 - **Integration**: break a `common`/`traefik`/`monitoring` task, or make a task
   non-idempotent, → first-converge or `changed=0` assertion fails and logs land in
-  `~/.cache/homelab-it/last-failure/`.
+  `~/.cache/homelab-it/last-failure/`. Breaking the Alertmanager route or webhook
+  fails the delivery assertion.
+- **DR**: make the restore replay fail or change the seed count → `make dr-test`
+  fails with `RESTORE ROUND-TRIP FAILED` or a row-count mismatch.
+- **Digest**: replace a pinned image with `:latest` → `make digest-check` fails
+  unless the ref is in the allowlist.
 - **Secrets**: write plaintext into a `*.sops.yml` (or add a fake
   `AGE-SECRET-KEY-1...` value) → `make secrets-check` / pre-commit `sops-encrypted`
   and `no-age-private-key` hooks fail.

@@ -47,7 +47,7 @@ jobs:
 
       - name: molecule syntax (all scenarios)
         run: |
-          for s in authentik common gitlab monitoring services supabase traefik; do
+          for s in authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase traefik; do
             echo "=== molecule syntax: $s ==="
             ( cd ansible/extras && molecule syntax -s "$s" ) || exit 1
           done
@@ -72,9 +72,9 @@ jobs:
             molecule 'molecule-plugins[docker]'
           ansible-galaxy collection install -r ansible/requirements.yml
 
-      - name: molecule test (common, traefik, monitoring)
+      - name: molecule test (core runtime scenarios)
         run: |
-          for s in common traefik monitoring; do
+          for s in common garage meilisearch mlflow monitoring traefik; do
             echo "=== molecule test: $s ==="
             ( cd ansible/extras && molecule test -s "$s" ) || exit 1
           done

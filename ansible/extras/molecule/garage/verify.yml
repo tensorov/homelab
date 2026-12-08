@@ -1,0 +1,83 @@
+---
+- name: Verify — garage
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check rendered garage files and permissions
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/garage/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/garage/config/garage.toml
+          mode: '0644'
+      register: garage_files
+      changed_when: false
+
+    - name: Assert garage files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ garage_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read rendered docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/garage/docker-compose.yml
+      register: garage_compose_raw
+      changed_when: false
+
+    - name: Assert compose defines the garage container and mounts its config
+      ansible.builtin.assert:
+        that:
+          - "'container_name: garage' in garage_compose"
+          - "'/opt/services/garage/config/garage.toml:/etc/garage.toml:ro' in garage_compose"
+        fail_msg: >-
+          docker-compose.yml is missing the garage container or its
+          garage.toml config mount
+        success_msg: "compose defines the garage container and mounts garage.toml"
+      vars:
+        garage_compose: "{{ garage_compose_raw.content | b64decode }}"
+
+    - name: Read rendered garage.toml
+      ansible.builtin.slurp:
+        src: /opt/services/garage/config/garage.toml
+      register: garage_toml_raw
+      changed_when: false
+
+    - name: Assert garage.toml points at the mounted data and metadata dirs
+      ansible.builtin.assert:
+        that:
+          - "'metadata_dir = \"/var/lib/garage/meta\"' in garage_toml"
+          - "'data_dir = \"/var/lib/garage/data\"' in garage_toml"
+          - "'rpc_secret = \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"' in garage_toml"
+        fail_msg: >-
+          garage.toml is missing the expected data/metadata dirs or RPC secret
+        success_msg: "garage.toml configures storage dirs and the RPC secret"
+      vars:
+        garage_toml: "{{ garage_toml_raw.content | b64decode }}"
+
+    - name: Inspect garage container
+      community.docker.docker_container_info:
+        name: garage
+      register: garage_container
+      changed_when: false
+
+    - name: Assert garage container exists and is running
+      ansible.builtin.assert:
+        that:
+          - garage_container.exists
+          - garage_container.container.State.Running
+        fail_msg: >-
+          garage does not exist or is not running
+          (exists={{ garage_container.exists }},
+          running={{ garage_container.container.State.Running | default('?') }})
+        success_msg: "garage exists and is running"

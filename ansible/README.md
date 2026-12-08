@@ -96,11 +96,12 @@ ansible/
 ├── playbooks/              # 10 functional playbooks + _load-secrets.yml
 ├── inventories/            # production/, staging/, vendor/tunnels/
 ├── vendor/                 # 7 pinned submodules (ssh-rtg, mash, mda, devture)
-└── extras/molecule/        # 7 Docker scenarios
+└── extras/molecule/        # 12 Docker scenarios
 ```
 
 `roles_path` in `ansible.cfg` includes the first-party roles plus the vendor
-role trees. Fetch submodules after clone:
+role trees (`vendor/mash-playbook/roles/galaxy` for Semaphore, ntfy, Uptime Kuma,
+and Docker Registry). Fetch submodules after clone:
 `git submodule update --init --recursive`.
 
 ## Testing
@@ -108,11 +109,14 @@ role trees. Fetch submodules after clone:
 ```bash
 make lint            # pre-commit + ansible-lint + yamllint --strict + shellcheck
 make check-mode      # dry-run every playbook against a stub localhost
-make molecule        # molecule syntax for all 7 scenarios (fast CI gate)
-make molecule-test   # full converge/verify: common + monitoring + traefik
-make molecule-test-all  # all seven scenarios (very heavy, nested-Docker dependent)
+make molecule        # molecule syntax for all 12 scenarios (fast CI gate)
+make molecule-test   # full converge/verify: common + garage + meilisearch + mlflow + monitoring + traefik
+make molecule-test-all  # all twelve scenarios (very heavy, nested-Docker dependent)
 make integration     # disposable Debian 12 MicroVM; INTEGRATION_SCOPE=traefik|monitoring|all
 make secrets-check   # assert all *.sops.yml files are encrypted
+make digest-check    # assert first-party images are digest-pinned
+make sbom            # generate an SPDX JSON SBOM with Syft
+make dr-test         # dump -> restore -> row-count proof on throwaway Postgres
 ```
 
 `make check-mode` runs `deploy.yml` with vendor-only tags skipped and allowlists

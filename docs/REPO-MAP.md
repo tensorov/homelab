@@ -82,20 +82,23 @@ scans, and secret handling.
 - `vault-password` (ansible-vault) is legacy, kept only for vendor roles that
   expect it.
 
-## 5. CI / test surfaces (5 workflows)
+## 5. CI / test surfaces (7 workflows)
 
 | Workflow | Trigger | What it gates |
 |----------|---------|---------------|
 | `lint.yml` | push/PR on `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, `.sops.yaml` + weekly | yamllint, ansible-lint, syntax-check, check-mode (three guard playbooks), molecule syntax, pre-commit, shellcheck, SOPS-encrypted + no-age-key |
 | `security-scan.yml` | push/PR | trivy config, first-party paths only, CRITICAL/HIGH |
-| `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax always; full converge for `common`/`monitoring`/`traefik` on every trigger |
+| `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax for all 12 scenarios; full converge for `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`traefik` |
 | `integration.yml` | push to `main` + dispatch (self-hosted KVM) | MicroVM bootstrap + `traefik`/`monitoring`/`all` idempotency; backend/scope choice; failure artifacts |
 | `cve-report.yml` | weekly | report-only image CVE scan of first-party refs |
+| `dr-restore.yml` | push/PR on backup/restore/DR paths + dispatch | real Postgres dump → restore → row-count round-trip (`make dr-test`) |
+| `sbom.yml` | push to `main` + weekly + dispatch | SPDX JSON SBOM artifact (Syft); not a vulnerability gate |
 
 Local equivalents and the full pyramid: `make lint`, `make check-mode`,
-`make molecule`, `make molecule-test` (core `common`/`monitoring`/`traefik`),
-`make molecule-test-all` (all seven, heavy), `make integration`
-(`INTEGRATION_SCOPE=traefik|monitoring|all`), `make secrets-check`. See
+`make molecule`, `make molecule-test` (core `common`/`garage`/`meilisearch`/
+`mlflow`/`monitoring`/`traefik`), `make molecule-test-all` (all twelve, heavy),
+`make integration` (`INTEGRATION_SCOPE=traefik|monitoring|all`),
+`make secrets-check`, `make digest-check`, and `make dr-test`. See
 [docs/testing.md](testing.md).
 
 ## 6. Known limitations
@@ -114,9 +117,11 @@ Local equivalents and the full pyramid: `make lint`, `make check-mode`,
   `restore.yml`, and `rotate-secrets.yml` are allowlisted by their guard
   contracts. All first-party roles are covered by molecule + lint instead.
 - **Molecule converge is not full** — CI converge covers
-  `common`/`monitoring`/`traefik` on PR, schedule, and dispatch; the other four
-  scenarios are syntax-gated only. Integration covers `bootstrap` plus the
-  selected `traefik`/`monitoring` scope.
+  `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`traefik` on PR,
+  schedule, and dispatch; the other six scenarios are syntax-gated only.
+  `ollama`, `llama-factory`, and `unsloth` have no scenario and are explicitly
+  unsupported for automated runtime coverage (multi-GB/GPU). Integration covers
+  `bootstrap` plus the selected `traefik`/`monitoring` scope.
 - **No public domain yet** — `domain` defaults to `homelab.invalid`;
   `traefik_public_routes_enable` and `traefik_acme_enable` default to false, so
   no certificate is requested and service routes stay inert.

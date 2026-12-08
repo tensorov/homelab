@@ -1,0 +1,85 @@
+---
+- name: Verify — litellm
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check rendered litellm files and permissions
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - path: /opt/services/litellm/docker-compose.yml
+          mode: '0644'
+        - path: /opt/services/litellm/config.yaml
+          mode: '0600'
+      register: litellm_files
+      changed_when: false
+
+    - name: Assert litellm files exist with expected modes
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.mode == item.item.mode
+        fail_msg: >-
+          {{ item.item.path }} missing or wrong mode
+          (expected {{ item.item.mode }}, got {{ item.stat.mode | default('?') }})
+        success_msg: "{{ item.item.path }} mode {{ item.item.mode }}"
+      loop: "{{ litellm_files.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Read rendered docker-compose.yml
+      ansible.builtin.slurp:
+        src: /opt/services/litellm/docker-compose.yml
+      register: litellm_compose_raw
+      changed_when: false
+
+    - name: Assert compose defines litellm, mounts its config, and keeps traefik inert
+      ansible.builtin.assert:
+        that:
+          - "'container_name: litellm' in litellm_compose"
+          - "'/opt/services/litellm/config.yaml:/app/config.yaml' in litellm_compose"
+          - "'traefik.enable=false' in litellm_compose"
+        fail_msg: >-
+          docker-compose.yml is missing the litellm container, its config
+          mount, or leaks public traefik routing while disabled
+        success_msg: "compose defines litellm, mounts config.yaml, and keeps traefik disabled"
+      vars:
+        litellm_compose: "{{ litellm_compose_raw.content | b64decode }}"
+
+    - name: Read rendered config.yaml
+      ansible.builtin.slurp:
+        src: /opt/services/litellm/config.yaml
+      register: litellm_config_raw
+      changed_when: false
+
+    - name: Assert config.yaml defines the default model and upstream key
+      ansible.builtin.assert:
+        that:
+          - "'model_name: gpt-4o-mini' in litellm_config"
+          - "'api_key: sk-test-upstream' in litellm_config"
+          - "'drop_params: true' in litellm_config"
+        fail_msg: >-
+          config.yaml is missing the default model, upstream API key, or
+          drop_params setting
+        success_msg: "config.yaml defines the model, upstream key, and drop_params"
+      vars:
+        litellm_config: "{{ litellm_config_raw.content | b64decode }}"
+
+    - name: Inspect litellm container
+      community.docker.docker_container_info:
+        name: litellm
+      register: litellm_container
+      changed_when: false
+
+    - name: Assert litellm container exists and is running
+      ansible.builtin.assert:
+        that:
+          - litellm_container.exists
+          - litellm_container.container.State.Running
+        fail_msg: >-
+          litellm does not exist or is not running
+          (exists={{ litellm_container.exists }},
+          running={{ litellm_container.container.State.Running | default('?') }})
+        success_msg: "litellm exists and is running"
