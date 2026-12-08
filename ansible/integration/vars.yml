@@ -18,7 +18,12 @@ monitoring_enable: true
 grafana_enable: true
 monitoring_publish_ports: true
 vault_grafana_admin_password: integration-grafana-password
-vault_alertmanager_webhook_url: ""
+alertmanager_group_wait: "0s"
+alertmanager_group_interval: "1s"
+alertmanager_repeat_interval: "1h"
+alertmanager_extra_hosts:
+  - "host.docker.internal:host-gateway"
+vault_alertmanager_webhook_url: "http://host.docker.internal:9999/alert"
 
 # Hardening is intentionally off in the test VM.
 common_hardening_enable: false

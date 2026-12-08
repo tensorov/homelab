@@ -18,6 +18,12 @@
           mode: '0644'
         - path: /opt/services/monitoring/alertmanager.yml
           mode: '0644'
+        - path: /opt/services/monitoring/rules.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/grafana/provisioning/dashboards/provider.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/grafana/dashboards/homelab-overview.json
+          mode: '0644'
       register: monitoring_files
       changed_when: false
 
@@ -51,13 +57,17 @@
           - "'container_name: monitoring-node-exporter' in monitoring_compose"
           - "'./loki-config.yml:/etc/loki/local-config.yaml:ro' in monitoring_compose"
           - "'./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro' in monitoring_compose"
+          - "'./rules.yml:/etc/prometheus/rules.yml:ro' in monitoring_compose"
+          - "'./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro' in monitoring_compose"
+          - "'./grafana/dashboards:/var/lib/grafana/dashboards:ro' in monitoring_compose"
           - "'traefik.enable=false' in monitoring_compose"
           - "'internal: true' not in monitoring_compose"
         fail_msg: >-
-          docker-compose.yml is missing expected containers, config mounts,
-          leaks public traefik routing while disabled, or marks the monitoring
-          network internal (which breaks port publishing and webhooks)
-        success_msg: "compose defines all five containers, mounts configs, keeps traefik disabled and the network routable"
+          docker-compose.yml is missing expected containers, config mounts
+          (rules.yml, Grafana dashboard provisioning), leaks public traefik
+          routing while disabled, or marks the monitoring network internal
+          (which breaks port publishing and webhooks)
+        success_msg: "compose defines all five containers, mounts rules + Grafana dashboards, keeps traefik disabled and the network routable"
       vars:
         monitoring_compose: "{{ monitoring_compose_raw.content | b64decode }}"
 
@@ -91,11 +101,53 @@
         that:
           - "'prometheus:9090' in monitoring_prometheus"
           - "'node_exporter:9100' in monitoring_prometheus"
+          - "'/etc/prometheus/rules.yml' in monitoring_prometheus"
         fail_msg: >-
           prometheus.yml does not scrape prometheus:9090 and node_exporter:9100
-        success_msg: "prometheus.yml scrapes prometheus:9090 and node_exporter:9100"
+          or does not load /etc/prometheus/rules.yml
+        success_msg: "prometheus.yml scrapes prometheus:9090 and node_exporter:9100 and loads rule_files"
       vars:
         monitoring_prometheus: "{{ monitoring_prometheus_raw.content | b64decode }}"
+
+    - name: Read rendered Grafana dashboard provider
+      ansible.builtin.slurp:
+        src: /opt/services/monitoring/grafana/provisioning/dashboards/provider.yml
+      register: monitoring_grafana_provider_raw
+      changed_when: false
+
+    - name: Assert Grafana dashboard provider targets the Homelab folder
+      ansible.builtin.assert:
+        that:
+          - "'apiVersion: 1' in monitoring_grafana_provider"
+          - "'name: default' in monitoring_grafana_provider"
+          - "'folder: Homelab' in monitoring_grafana_provider"
+          - "'type: file' in monitoring_grafana_provider"
+          - "'path: /var/lib/grafana/dashboards' in monitoring_grafana_provider"
+        fail_msg: >-
+          Grafana dashboard provider does not define apiVersion 1, the default
+          provider, Homelab folder, file type and /var/lib/grafana/dashboards path
+        success_msg: "Grafana dashboard provider provisions the Homelab folder from /var/lib/grafana/dashboards"
+      vars:
+        monitoring_grafana_provider: "{{ monitoring_grafana_provider_raw.content | b64decode }}"
+
+    - name: Read rendered Grafana dashboard JSON
+      ansible.builtin.slurp:
+        src: /opt/services/monitoring/grafana/dashboards/homelab-overview.json
+      register: monitoring_grafana_dashboard_raw
+      changed_when: false
+
+    - name: Assert Homelab dashboard is valid JSON with an up panel
+      ansible.builtin.assert:
+        that:
+          - (monitoring_grafana_dashboard | from_json).title == 'Homelab Overview'
+          - (monitoring_grafana_dashboard | from_json).panels | length > 0
+          - (monitoring_grafana_dashboard | from_json).panels[0].targets[0].expr == 'up'
+        fail_msg: >-
+          Grafana dashboard is not valid JSON, is not titled 'Homelab Overview',
+          or lacks an 'up' Prometheus panel
+        success_msg: "Homelab Overview dashboard is valid JSON with an up query panel"
+      vars:
+        monitoring_grafana_dashboard: "{{ monitoring_grafana_dashboard_raw.content | b64decode }}"
 
     - name: Inspect monitoring containers
       community.docker.docker_container_info:
@@ -122,3 +174,11 @@
       loop: "{{ monitoring_containers.results }}"
       loop_control:
         label: "{{ item.item }}"
+
+    - name: Validate Prometheus alert rules with promtool
+      community.docker.docker_container_exec:
+        container: monitoring-prometheus
+        command: promtool check rules /etc/prometheus/rules.yml
+      register: monitoring_promtool
+      changed_when: false
+      failed_when: monitoring_promtool.rc != 0

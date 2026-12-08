@@ -82,6 +82,7 @@ if [ "$BACKEND" = "firecracker" ]; then
 fi
 WORK=$(mktemp -d "$CACHE_DIR/run.XXXXXX")
 FAILED=0
+ALERT_RECEIVER_PID=""
 FC_PID=""
 FC_BUILD_DIR=""
 TAP=""
@@ -293,6 +294,12 @@ PY
 cleanup() {
   local rc=$?
   local pid=""
+
+  # Stop the in-VM webhook receiver before tearing the VM down.
+  if [ -n "${ALERT_RECEIVER_PID:-}" ]; then
+    ssh_vm "kill '$ALERT_RECEIVER_PID'" 2>/dev/null || true
+    ALERT_RECEIVER_PID=""
+  fi
 
   if [ "$BACKEND" = "qemu" ]; then
     if [ -f "$WORK/qemu.pid" ]; then
@@ -587,6 +594,120 @@ assert_monitoring_http() {
   done
 }
 
+assert_monitoring_rules() {
+  if ! ssh_vm 'sudo docker exec monitoring-prometheus promtool check rules /etc/prometheus/rules.yml'; then
+    FAILED=1
+    echo "--- monitoring-prometheus logs ---"
+    ssh_vm 'sudo docker logs --tail 40 monitoring-prometheus' || true
+    die "promtool check rules failed in monitoring-prometheus"
+  fi
+  echo "promtool check rules OK"
+}
+
+assert_grafana_dashboard() {
+  local out="" hit=0
+  for _ in $(seq 1 30); do
+    out=$(ssh_vm 'curl -fsS -u "admin:integration-grafana-password" "http://127.0.0.1:3000/api/search?query=Homelab"' 2>/dev/null || true)
+    case "$out" in
+      *Homelab*)
+        hit=1
+        break
+        ;;
+    esac
+    sleep 1
+  done
+  if [ "$hit" -ne 1 ]; then
+    FAILED=1
+    echo "--- grafana search response ---"
+    printf '%s\n' "$out" || true
+    echo "--- monitoring-grafana logs ---"
+    ssh_vm 'sudo docker logs --tail 80 monitoring-grafana' || true
+    die "Grafana /api/search?query=Homelab returned no Homelab hit"
+  fi
+  echo "Grafana dashboard search hit: Homelab"
+}
+
+stop_alert_receiver() {
+  if [ -n "${ALERT_RECEIVER_PID:-}" ]; then
+    ssh_vm "kill '$ALERT_RECEIVER_PID'" 2>/dev/null || true
+    ALERT_RECEIVER_PID=""
+  fi
+}
+
+assert_alertmanager_webhook() {
+  ssh_vm 'cat > /tmp/alert-receiver.py' <<'PY'
+import http.server
+import socketserver
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', 0))
+        body = self.rfile.read(length)
+        with open('/tmp/alert-delivery.json', 'ab') as handle:
+            handle.write(body + b'\n')
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'ok')
+
+    def log_message(self, *args):
+        pass
+
+
+with socketserver.TCPServer(('0.0.0.0', 9999), Handler) as httpd:
+    httpd.serve_forever()
+PY
+
+  ssh_vm 'rm -f /tmp/alert-delivery.json /tmp/alert-receiver.log /tmp/alert-receiver.pid'
+  # shellcheck disable=SC2016  # $! is expanded by the remote shell
+  ALERT_RECEIVER_PID=$(ssh_vm 'nohup python3 /tmp/alert-receiver.py >/tmp/alert-receiver.log 2>&1 </dev/null & echo $!')
+
+  local ready=0
+  for _ in $(seq 1 15); do
+    if ssh_vm 'ss -ltn 2>/dev/null | grep -q ":9999"'; then
+      ready=1
+      break
+    fi
+    sleep 1
+  done
+  if [ "$ready" -ne 1 ]; then
+    FAILED=1
+    echo "--- alert-receiver.log ---"
+    ssh_vm 'cat /tmp/alert-receiver.log' || true
+    stop_alert_receiver
+    die "alert receiver did not start listening on :9999"
+  fi
+
+  local alert_json='[{"labels":{"alertname":"IntegrationTest","severity":"warning"}}]'
+  if ! ssh_vm "curl -fsS -X POST -H 'Content-Type: application/json' -d '$alert_json' http://127.0.0.1:9093/api/v2/alerts"; then
+    FAILED=1
+    stop_alert_receiver
+    die "failed to POST the IntegrationTest alert to Alertmanager"
+  fi
+
+  local delivered=0
+  for _ in $(seq 1 30); do
+    if ssh_vm 'grep -q IntegrationTest /tmp/alert-delivery.json' 2>/dev/null; then
+      delivered=1
+      break
+    fi
+    sleep 1
+  done
+
+  stop_alert_receiver
+
+  if [ "$delivered" -ne 1 ]; then
+    FAILED=1
+    echo "--- alert-receiver.log ---"
+    ssh_vm 'cat /tmp/alert-receiver.log' || true
+    echo "--- monitoring-alertmanager logs ---"
+    ssh_vm 'sudo docker logs --tail 80 monitoring-alertmanager' || true
+    die "Alertmanager did not deliver IntegrationTest within 30s"
+  fi
+  echo "Alertmanager delivered IntegrationTest webhook"
+  ssh_vm 'cat /tmp/alert-delivery.json' || true
+}
+
 log "Assertions"
 ssh_vm 'systemctl is-active --quiet docker' || { FAILED=1; die "docker is not active"; }
 ssh_vm 'sudo docker network inspect traefik >/dev/null' || { FAILED=1; die "traefik network missing"; }
@@ -612,6 +733,9 @@ fi
 if scope_has_monitoring; then
   assert_monitoring_containers
   assert_monitoring_http
+  assert_monitoring_rules
+  assert_grafana_dashboard
+  assert_alertmanager_webhook
 fi
 
 log "Converge #2: bootstrap (idempotency)"

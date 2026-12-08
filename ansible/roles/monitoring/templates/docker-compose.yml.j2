@@ -11,6 +11,7 @@ services:
 {% endif %}
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -30,6 +31,8 @@ services:
 {% endif %}
     volumes:
       - ./datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     environment:
       - GF_SECURITY_ADMIN_USER={{ grafana_admin_user }}
@@ -67,6 +70,12 @@ services:
 {% if monitoring_publish_ports | default(false) %}
     ports:
       - "127.0.0.1:9093:9093"
+{% endif %}
+{% if alertmanager_extra_hosts | default([]) | length > 0 %}
+    extra_hosts:
+{% for host in alertmanager_extra_hosts %}
+      - "{{ host }}"
+{% endfor %}
 {% endif %}
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"

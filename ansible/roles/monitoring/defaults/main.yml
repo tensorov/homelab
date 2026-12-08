@@ -6,14 +6,23 @@ monitoring_enable: false
 grafana_enable: false
 
 # Image versions
-prometheus_version: v2.53.0
-grafana_version: 11.1.0
-loki_version: 3.7.11
-alertmanager_version: v0.28.1
-node_exporter_version: v1.13.1
+prometheus_version: v2.53.0@sha256:075b1ba2c4ebb04bc3a6ab86c06ec8d8099f8fda1c96ef6d104d9bb1def1d8bc
+grafana_version: 11.1.0@sha256:079600c9517b678c10cda6006b4487d3174512fd4c6cface37df7822756ed7a5
+loki_version: 3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+alertmanager_version: v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
+node_exporter_version: v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
 
 # Retention
 prometheus_retention: 30d
+
+# Alertmanager routing
+alertmanager_group_wait: 30s
+alertmanager_group_interval: 5m
+alertmanager_repeat_interval: 4h
+
+# Extra /etc/hosts entries for the alertmanager container, e.g.
+# ["host.docker.internal:host-gateway"] to reach a receiver on the Docker host.
+alertmanager_extra_hosts: []
 
 # When true, publish each service on loopback only (VM smoke tests).
 # Production keeps this false so nothing is exposed off-host.
