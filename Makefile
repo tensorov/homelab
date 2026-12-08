@@ -7,14 +7,14 @@ ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
 # Extra vars for check-mode: real non-secret config + dummy vault values.
 CHECK_VARS  := -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml
 MOLECULE_DIR := $(ANSIBLE_DIR)/extras
-MOLECULE_SCENARIOS := authentik common gitlab monitoring services supabase traefik
+MOLECULE_SCENARIOS := authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase traefik
 # Scenarios whose full converge/verify is cheap and reliable in nested Docker.
-MOLECULE_CONVERGE_SCENARIOS := common monitoring traefik
+MOLECULE_CONVERGE_SCENARIOS := common garage meilisearch mlflow monitoring traefik
 SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy backup update health shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check integration ci help
+.PHONY: lint deploy backup update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
 
 all: lint
 
@@ -22,19 +22,22 @@ all: lint
 
 help:
 	@echo "homelab Makefile targets:"
-	@echo "  make ci             Run the full local CI gate (lint check-mode molecule-syntax secrets-check)"
+	@echo "  make ci             Run the full local CI gate (lint check-mode molecule-syntax secrets-check digest-check)"
 	@echo "  make lint           ansible-lint + yamllint + shellcheck + pre-commit"
 	@echo "  make check-mode     Dry-run all playbooks against a local stub inventory"
 	@echo "  make molecule-syntax  Validate all molecule scenarios"
 	@echo "  make molecule-test  Full molecule converge/verify (heavy, Docker required)"
-	@echo "  make molecule-test-all  All seven scenarios (very heavy, nested Docker)"
+	@echo "  make molecule-test-all  All twelve scenarios (very heavy, nested Docker)"
 	@echo "  make secrets-check  Verify SOPS files are encrypted"
+	@echo "  make digest-check   Fail if first-party images are not digest-pinned"
+	@echo "  make sbom           Generate an SPDX JSON SBOM with Syft"
+	@echo "  make dr-test        Synthetic backup -> restore -> verify round-trip (local Docker)"
 	@echo "  make integration    Disposable MicroVM integration test (INTEGRATION_BACKEND=firecracker|qemu)"
 	@echo "                      INTEGRATION_SCOPE=traefik|monitoring|all (default: traefik)"
 	@echo "  make deploy         Deploy the full stack (production inventory)"
 
 # Full local CI gate, mirrors the blocking GitHub workflows.
-ci: lint check-mode molecule-syntax secrets-check
+ci: lint check-mode molecule-syntax secrets-check digest-check
 
 # ── Lint ────────────────────────────────────────────
 
@@ -72,6 +75,12 @@ rotate-secrets:
 
 health:
 	ansible-playbook $(PLAYBOOKS)/health.yml
+
+# Synthetic dump -> restore round-trip on the controller's Docker daemon.
+# No production containers, dumps, or hosts are touched.
+dr-test:
+	cd $(ANSIBLE_DIR) && SOPS_ANSIBLE_AWX_DISABLE_VARS_PLUGIN_TEMPORARILY=true \
+		ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local
 
 bootstrap:
 	ansible-playbook $(PLAYBOOKS)/bootstrap.yml $(VAULT_ARG)
@@ -138,7 +147,7 @@ molecule-test:
 		( cd $(MOLECULE_DIR) && molecule test -s $$s ) || exit 1; \
 	done
 
-# All six scenarios; the four service stacks pull large images and assume a
+# All twelve scenarios; several stacks pull large images and assume a
 # working nested Docker daemon, so this is intentionally separate.
 molecule-test-all:
 	@for s in $(MOLECULE_SCENARIOS); do \
@@ -170,6 +179,12 @@ secrets-encrypt:
 
 secrets-check:
 	@find $(ANSIBLE_DIR)/secrets -name '*.sops.y*ml' -print0 | xargs -0 -r scripts/secrets/check-encrypted.sh
+
+digest-check:
+	@scripts/security/check-digests.sh
+
+sbom:
+	@scripts/security/sbom.sh
 
 # ── Integration (disposable MicroVM) ────────────────
 

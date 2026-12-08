@@ -27,11 +27,19 @@ round-trip proof is `ansible/playbooks/dr_restore_verify.yml`.
 ## 0. Verify the pipeline before you need it
 
 Run the synthetic round-trip proof (throwaway postgres containers, never
-touches prod data):
+touches prod data). `make dr-test` injects the keyless CI env var for the SOPS
+loader; the bare playbook command needs that env var set when no local key is
+present:
 
 ```bash
-ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local
+make dr-test
+# or: SOPS_ANSIBLE_AWX_DISABLE_VARS_PLUGIN_TEMPORARILY=true \
+#     ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local
 ```
+
+CI runs the same proof in `.github/workflows/dr-restore.yml` on every change to
+the backup/restore contract. It proves dump → copy → restore → row-count
+preservation on Postgres only, not each service's application-level restore.
 
 Expected output line: `SEED_ROWS==RESTORED_ROWS: 3==3`. Any other result
 means the dump/restore pipeline is broken — fix it before a disaster

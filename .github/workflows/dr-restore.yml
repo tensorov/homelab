@@ -1,0 +1,72 @@
+---
+name: dr-restore
+
+# Real dump -> restore -> row-count verification on a throwaway postgres
+# container. This executes ansible/playbooks/dr_restore_verify.yml, which
+# seeds synthetic rows, dumps them with the same command shape as backup.yml,
+# restores into a fresh container, and asserts the row count. It never touches
+# production containers, dumps, or hosts.
+#
+# Runs on changes to the backup/restore contract and on demand.
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+    paths:
+      - 'ansible/playbooks/backup.yml'
+      - 'ansible/playbooks/restore.yml'
+      - 'ansible/playbooks/dr_restore_verify.yml'
+      - 'ansible/roles/**'
+      - 'Makefile'
+      - '.github/workflows/dr-restore.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ansible/playbooks/backup.yml'
+      - 'ansible/playbooks/restore.yml'
+      - 'ansible/playbooks/dr_restore_verify.yml'
+      - 'ansible/roles/**'
+      - 'Makefile'
+      - '.github/workflows/dr-restore.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: dr-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  round-trip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The DR playbook imports _load-secrets.yml; there is no SOPS key in CI.
+      SOPS_ANSIBLE_AWX_DISABLE_VARS_PLUGIN_TEMPORARILY: "true"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and Docker SDK
+        run: |
+          pip install --upgrade pip
+          pip install 'ansible-core>=2.18.20,<2.19' docker
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: Verify Docker is available
+        run: docker version
+
+      - name: Dump -> restore -> verify round-trip
+        run: make dr-test
+
+      - name: Clean up verification containers
+        if: always()
+        run: |
+          docker rm -f dr-verify-pg-src dr-verify-pg-dst 2>/dev/null || true
+          rm -f "$HOME/dr-verify-dump.sql"
