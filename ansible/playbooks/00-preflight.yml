@@ -1,0 +1,217 @@
+---
+# preflight: read-only platform checks before bootstrap/Swarm work.
+#
+# This playbook intentionally does not load SOPS secrets. It validates the
+# inventory contract and host prerequisites, then reports Docker/NTP/ports so
+# operators can distinguish hard blockers from "not bootstrapped yet".
+#
+# Usage:
+#   ansible-playbook playbooks/00-preflight.yml
+#   ansible-playbook -i inventories/staging/ playbooks/00-preflight.yml
+#   ansible-playbook playbooks/00-preflight.yml -e platform_preflight_require_docker=true
+- name: Preflight platform inventory and hosts
+  hosts: all
+  gather_facts: true
+  become: false
+  tags: [preflight, always]
+
+  vars:
+    preflight_topology: "{{ platform_topology | default('single') }}"
+    preflight_min_memory_mb: "{{ platform_min_memory_mb | default(2048) }}"
+    preflight_min_disk_gb: "{{ platform_min_disk_gb | default(20) }}"
+    preflight_min_vcpus: "{{ platform_min_vcpus | default(2) }}"
+    preflight_required_groups: "{{ platform_required_groups | default(['swarm_managers', 'edge', 'stateful']) }}"
+
+  tasks:
+    - name: Skip preflight without a platform inventory
+      ansible.builtin.meta: end_play
+      when: groups.get('swarm_managers', []) | length == 0
+
+    - name: Set topology counts
+      ansible.builtin.set_fact:
+        preflight_manager_count: "{{ groups.get('swarm_managers', []) | length }}"
+        preflight_worker_count: "{{ groups.get('swarm_workers', []) | length }}"
+        preflight_edge_count: "{{ groups.get('edge', []) | length }}"
+        preflight_stateful_count: "{{ groups.get('stateful', []) | length }}"
+
+    - name: Validate platform topology
+      ansible.builtin.assert:
+        that:
+          - preflight_topology in ['single', 'multi']
+          - preflight_manager_count | int >= 1
+          - >-
+            (preflight_topology == 'single' and preflight_manager_count | int == 1)
+            or (preflight_topology == 'multi'
+            and preflight_manager_count | int >= 3
+            and preflight_manager_count | int % 2 == 1)
+          - preflight_edge_count | int >= 1
+          - preflight_stateful_count | int >= 1
+          - (preflight_manager_count | int) + (preflight_worker_count | int) >= 1
+        fail_msg: >-
+          Invalid platform topology: topology={{ preflight_topology }},
+          managers={{ preflight_manager_count }}, workers={{ preflight_worker_count }},
+          edge={{ preflight_edge_count }}, stateful={{ preflight_stateful_count }}.
+          Single-node needs exactly one manager; multi-node needs an odd manager
+          count >= 3.
+
+    - name: Require non-empty platform groups
+      ansible.builtin.assert:
+        that:
+          - item in groups
+          - groups[item] | length > 0
+        fail_msg: "Required platform group '{{ item }}' is missing or empty."
+      loop: "{{ preflight_required_groups }}"
+
+    - name: Require every host to have a platform role
+      ansible.builtin.assert:
+        that: >-
+          inventory_hostname in groups.get('swarm_managers', [])
+          or inventory_hostname in groups.get('swarm_workers', [])
+          or inventory_hostname in groups.get('edge', [])
+          or inventory_hostname in groups.get('stateful', [])
+          or inventory_hostname in groups.get('gpu', [])
+        fail_msg: >-
+          {{ inventory_hostname }} is not in swarm_managers, swarm_workers,
+          edge, stateful, or gpu.
+
+    - name: Require Swarm node labels
+      ansible.builtin.assert:
+        that:
+          - swarm_node_labels is defined
+          - swarm_node_labels is mapping
+          - (swarm_node_labels | default({})).get('platform.role', '') | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }} must define swarm_node_labels with at least
+          platform.role. Add edge/storage/gpu labels where applicable.
+
+    - name: Validate supported host OS and architecture
+      ansible.builtin.assert:
+        that:
+          - >-
+            platform_preflight_allow_unsupported_os | default(false) | bool
+            or (
+              ansible_facts['os_family'] in (platform_supported_os_families | default(['Debian']))
+              and ansible_facts['distribution'] in ['Debian', 'Ubuntu']
+            )
+          - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+        fail_msg: >-
+          Unsupported host {{ inventory_hostname }}:
+          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+          on {{ ansible_facts['architecture'] }}. Use Debian/Ubuntu on x86_64 or aarch64.
+
+    - name: Report unsupported OS override
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: {{ inventory_hostname }} runs
+          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }};
+          the platform target is Debian/Ubuntu. This is allowed only by the
+          inventory override platform_preflight_allow_unsupported_os=true.
+      when:
+        - platform_preflight_allow_unsupported_os | default(false) | bool
+        - ansible_facts['distribution'] not in ['Debian', 'Ubuntu']
+
+    - name: Require systemd
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['service_mgr'] == 'systemd'
+        fail_msg: "{{ inventory_hostname }} must use systemd; found {{ ansible_facts['service_mgr'] | default('unknown') }}."
+
+    - name: Read root filesystem free space
+      ansible.builtin.set_fact:
+        preflight_root_available_mb: >-
+          {{
+            (
+              (
+                ansible_facts['mounts']
+                | selectattr('mount', 'equalto', '/')
+                | map(attribute='size_available')
+                | list
+                | first
+                | default(0)
+              ) | int
+            ) // 1048576
+          }}
+
+    - name: Validate minimum host resources
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['memtotal_mb'] | int >= preflight_min_memory_mb | int
+          - preflight_root_available_mb | int >= (preflight_min_disk_gb | int * 1024)
+          - (ansible_facts['processor_vcpus'] | default(ansible_facts['processor_count']) | int) >= preflight_min_vcpus | int
+        fail_msg: >-
+          {{ inventory_hostname }} is below the platform minimum:
+          memory={{ ansible_facts['memtotal_mb'] }}MiB (min {{ preflight_min_memory_mb }}),
+          root_free={{ preflight_root_available_mb }}MiB (min {{ preflight_min_disk_gb }}GiB),
+          vcpus={{ ansible_facts['processor_vcpus'] | default(ansible_facts['processor_count']) }}
+          (min {{ preflight_min_vcpus }}).
+
+    - name: Check NTP synchronization
+      ansible.builtin.command:
+        argv: [timedatectl, show, -p, NTPSynchronized, --value]
+      register: preflight_ntp
+      changed_when: false
+      failed_when: false
+
+    - name: Check Docker daemon
+      ansible.builtin.command:
+        argv: [docker, version]
+      register: preflight_docker
+      changed_when: false
+      failed_when: false
+
+    - name: Check Docker Swarm state
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.Swarm.LocalNodeState{{ '}}' }}"]
+      register: preflight_swarm
+      changed_when: false
+      failed_when: false
+
+    - name: Check public port bindings
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o pipefail
+          command -v ss >/dev/null 2>&1 || exit 0
+          ss -H -ltn '( sport = :80 or sport = :443 )' \
+            | awk '{print $4}' | sort -u
+      register: preflight_public_ports
+      changed_when: false
+      failed_when: false
+
+    - name: Require NTP synchronization when enforced
+      ansible.builtin.assert:
+        that:
+          - preflight_ntp.rc | default(1) == 0
+          - preflight_ntp.stdout | default('') | trim in ['yes', '1', 'true']
+        fail_msg: "{{ inventory_hostname }} is not NTP-synchronized; TLS and Swarm need a correct clock."
+      when: platform_preflight_require_ntp | default(false) | bool
+
+    - name: Require Docker when enforced
+      ansible.builtin.assert:
+        that:
+          - preflight_docker.rc | default(1) == 0
+        fail_msg: >-
+          Docker is not usable on {{ inventory_hostname }}.
+          Run bootstrap.yml first or set platform_preflight_require_docker=false.
+      when: platform_preflight_require_docker | default(false) | bool
+
+    - name: Print preflight summary
+      ansible.builtin.debug:
+        msg:
+          host: "{{ inventory_hostname }}"
+          address: "{{ ansible_host | default(inventory_hostname) }}"
+          groups: "{{ group_names | sort }}"
+          os: "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+          topology: "{{ preflight_topology }}"
+          managers: "{{ preflight_manager_count }}"
+          workers: "{{ preflight_worker_count }}"
+          edge: "{{ preflight_edge_count }}"
+          stateful: "{{ preflight_stateful_count }}"
+          memory_mb: "{{ ansible_facts['memtotal_mb'] }}"
+          root_free_mb: "{{ preflight_root_available_mb }}"
+          vcpus: "{{ ansible_facts['processor_vcpus'] | default(ansible_facts['processor_count']) }}"
+          ntp_synchronized: "{{ preflight_ntp.stdout | default('unknown') | trim }}"
+          docker_rc: "{{ preflight_docker.rc | default(1) }}"
+          swarm_state: "{{ preflight_swarm.stdout | default('unknown') | trim }}"
+          public_ports: "{{ preflight_public_ports.stdout_lines | default([]) }}"
+          swarm_overlay_encrypted: "{{ platform_swarm_encrypt_overlay | default(true) }}"

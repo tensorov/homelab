@@ -13,6 +13,7 @@ Run from the repo root.
 |---------|-------|---------------|
 | `make lint` | Static | pip tools from `ansible/README.md`; `sops`, `age` on PATH |
 | `make check-mode` | Dry-run | ansible-core, collections, localhost stub (no SSH) |
+| `make preflight` | Inventory/host contract | current inventory; read-only |
 | `make molecule` | Scenario validity | molecule + `molecule-plugins[docker]` |
 | `make molecule-test` | Converge/verify | Docker daemon, more time/CPU |
 | `make molecule-test-all` | Every scenario | Docker daemon, large image pulls, nested Docker |
@@ -29,6 +30,7 @@ Run from the repo root.
   trailing-whitespace, private-key/sops guards), then standalone `ansible-lint`,
   `yamllint --strict`, and `shellcheck`. Proves style, best-practice, secret-leak,
   and shell hygiene across first-party code. CI also runs the digest gate here.
+- **`make preflight`** — validates the platform inventory contract (manager/edge/stateful groups, odd manager count, labels, OS, systemd, CPU/RAM/root disk) and reports Docker/NTP/public-port state. Read-only; it skips itself when run against the CI localhost stub. Use it before `bootstrap.yml` and before adding a host to Swarm.
 - **`make check-mode`** — executes every playbook with `--check --diff` against a
   throwaway `localhost,` inventory, injecting `group_vars/all/vars.yml` plus the
   dummy `.github/ci-check-vars.yml`. Proves playbook wiring and template

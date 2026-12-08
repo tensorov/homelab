@@ -1,0 +1,22 @@
+---
+# Phase 0 platform contract for staging.
+platform_topology: single
+platform_supported_os_families:
+  - Debian
+platform_preflight_allow_unsupported_os: false
+platform_min_memory_mb: 1024
+platform_min_disk_gb: 10
+platform_min_vcpus: 1
+platform_required_groups:
+  - swarm_managers
+  - edge
+  - stateful
+platform_public_ports:
+  - 80
+  - 443
+platform_swarm_ports:
+  - 2377
+  - 7946
+  - 4789
+platform_swarm_encrypt_overlay: true
+platform_preflight_require_docker: false

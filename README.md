@@ -123,11 +123,13 @@ roles above.
 
 ## Playbooks and tags
 
-There are 10 functional playbooks. `playbooks/_load-secrets.yml` is imported by
-all of them and is not run directly.
+There are 11 functional playbooks. `playbooks/_load-secrets.yml` is imported by
+the playbooks that need secrets and is not run directly. `00-preflight.yml` is
+intentionally secret-free and read-only.
 
 | Playbook | What it does |
 |----------|--------------|
+| `00-preflight.yml` | Read-only inventory/host contract checks before bootstrap or Swarm work |
 | `bootstrap.yml` | Provision a fresh host: packages, Docker, network, directories |
 | `deploy.yml` | Converge the full stack or a tag-selected subset |
 | `deploy-tunnels.yml` | Vendor reverse-SSH tunnel add-on (`ssh-rtg`) |
@@ -182,8 +184,9 @@ sops ansible/secrets/production.sops.yml   # fill in real values; saves encrypte
 # 3. Confirm the file is encrypted (the production file is local-only, never committed).
 scripts/secrets/check-encrypted.sh ansible/secrets/production.sops.yml
 
-# 4. Bootstrap the host, then converge the stack.
+# 4. Check the host, bootstrap it, then converge the stack.
 cd ansible
+ansible-playbook playbooks/00-preflight.yml
 ansible-playbook playbooks/bootstrap.yml
 ansible-playbook playbooks/deploy.yml
 ```
@@ -200,7 +203,7 @@ SOPS + age is the canonical first-party secret mechanism.
 
 - **Where they live:** `ansible/secrets/<env>.sops.yml`, selected by
   `secrets_env` (default `production`; staging sets `staging` in its host vars).
-- **How they load:** every playbook imports `playbooks/_load-secrets.yml`, which
+- **How they load:** secret-consuming playbooks import `playbooks/_load-secrets.yml`, which
   calls `community.sops.load_vars` for the active file.
 - **Why an explicit loader:** on ansible-core 2.21 `host_group_vars` wins over
   the community.sops vars plugin and exposes raw `ENC[...]` values. The plugin is
@@ -292,7 +295,7 @@ a throwaway VM. The operator still applies it to the real host.
 .
 ├── ansible/
 │   ├── roles/                  # 15 first-party roles
-│   ├── playbooks/              # 10 functional playbooks + _load-secrets.yml
+│   ├── playbooks/              # 11 functional playbooks + _load-secrets.yml
 │   ├── group_vars/all/         # non-secret vars + SOPS plaintext example
 │   ├── secrets/                # encrypted staging placeholders; production local-only
 │   ├── inventories/            # production, staging, vendor tunnel inventory

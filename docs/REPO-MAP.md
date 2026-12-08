@@ -35,6 +35,7 @@ plus `templates/`.
 
 | Playbook | Purpose |
 |----------|---------|
+| `00-preflight.yml` | Read-only platform inventory/host contract checks |
 | `bootstrap.yml` | First-run host provisioning (common: Docker, dirs, logrotate) |
 | `deploy.yml` | Full stack, tag-selectable (`base`, `devops`, `database`, `services`, `monitoring`, `notifications`, `storage`, `ml`, `search`, per-service) |
 | `update.yml` | Pull latest images and restart stacks |
@@ -45,7 +46,7 @@ plus `templates/`.
 | `health.yml` | HTTP health checks per service |
 | `deploy-tunnels.yml` | Reverse SSH tunnels (vendor addon) |
 | `matrix.yml` | Guarded wrapper around vendored mda; inert unless `-e matrix_deploy_enabled=true` |
-| `_load-secrets.yml` | SOPS loader imported by every playbook (not a standalone deploy) |
+| `_load-secrets.yml` | SOPS loader imported by secret-consuming playbooks (not a standalone deploy) |
 
 Support files: `notify/`, `logrotate.conf.j2`.
 

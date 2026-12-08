@@ -14,7 +14,7 @@ SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
+.PHONY: lint deploy preflight backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
 
 all: lint
 
@@ -25,6 +25,7 @@ help:
 	@echo "  make ci             Run the full local CI gate (lint check-mode molecule-syntax secrets-check digest-check)"
 	@echo "  make lint           ansible-lint + yamllint + shellcheck + pre-commit"
 	@echo "  make check-mode     Dry-run all playbooks against a local stub inventory"
+	@echo "  make preflight      Read-only platform inventory/host checks (uses current inventory)"
 	@echo "  make molecule-syntax  Validate all molecule scenarios"
 	@echo "  make molecule-test  Full molecule converge/verify (heavy, Docker required)"
 	@echo "  make molecule-test-all  All twelve scenarios (very heavy, nested Docker)"
@@ -58,6 +59,9 @@ shellcheck:
 	@find . -name '*.sh' -not -path '*/vendor/*' -exec shellcheck {} +
 
 # ── Ansible ─────────────────────────────────────────
+
+preflight:
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/00-preflight.yml
 
 deploy:
 	ansible-playbook $(PLAYBOOKS)/deploy.yml $(VAULT_ARG)

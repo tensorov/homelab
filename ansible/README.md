@@ -47,7 +47,8 @@ chmod 600 ~/.config/sops/age/keys.txt
 make secrets-init                 # -> secrets/production.sops.yml (encrypted)
 sops secrets/production.sops.yml
 
-# 3. Provision a fresh host, then deploy and verify
+# 3. Check the inventory/host, provision a fresh host, then deploy
+ansible-playbook playbooks/00-preflight.yml
 ansible-playbook playbooks/bootstrap.yml
 ansible-playbook playbooks/deploy.yml --tags base
 ansible-playbook playbooks/health.yml
@@ -55,8 +56,8 @@ ansible-playbook playbooks/health.yml
 
 `secrets/staging.sops.yml` is committed and contains **encrypted placeholders**.
 `secrets/production.sops.yml` is created locally and is **never committed**. Every
-playbook imports `playbooks/_load-secrets.yml`, which decrypts the file for the
-active `secrets_env` (`production` default, `staging` in the staging inventory)
+secret-consuming playbook imports `playbooks/_load-secrets.yml`, which decrypts
+the file for the active `secrets_env` (`production` default, `staging` in the staging inventory)
 via `community.sops.load_vars`. The community.sops *vars plugin* is intentionally
 left disabled: on ansible-core 2.21 `host_group_vars` wins with raw `ENC[...]`.
 
@@ -93,7 +94,7 @@ ansible/
 ├── group_vars/all/         # vars.yml (non-secret), secrets.sops.yml.example
 ├── secrets/                # staging.sops.yml (committed encrypted placeholders)
 ├── roles/                  # 15 first-party roles
-├── playbooks/              # 10 functional playbooks + _load-secrets.yml
+├── playbooks/              # 11 functional playbooks + _load-secrets.yml
 ├── inventories/            # production/, staging/, vendor/tunnels/
 ├── vendor/                 # 7 pinned submodules (ssh-rtg, mash, mda, devture)
 └── extras/molecule/        # 12 Docker scenarios
@@ -109,6 +110,7 @@ and Docker Registry). Fetch submodules after clone:
 ```bash
 make lint            # pre-commit + ansible-lint + yamllint --strict + shellcheck
 make check-mode      # dry-run every playbook against a stub localhost
+make preflight       # read-only platform inventory/host checks
 make molecule        # molecule syntax for all 12 scenarios (fast CI gate)
 make molecule-test   # full converge/verify: common + garage + meilisearch + mlflow + monitoring + traefik
 make molecule-test-all  # all twelve scenarios (very heavy, nested-Docker dependent)

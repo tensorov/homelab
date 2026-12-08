@@ -58,10 +58,17 @@ Each service is a Docker Compose stack rendered by its role into
 production inventory connects to `localhost`, so the control node and host may
 be the same machine.
 
+The inventory now models the future platform contract explicitly:
+`swarm_managers`, `swarm_workers`, `edge`, `stateful`, and `gpu`. Phase 0 keeps
+production as one host in `swarm_managers`, `edge`, and `stateful`;
+`playbooks/00-preflight.yml` validates group shape, odd manager count, host
+labels, OS, systemd, and CPU/RAM/disk without loading secrets or changing the
+host. Docker Swarm itself is a later phase.
+
 ## Deployment flow
 
-1. Operator reviews a change and runs a playbook; every playbook imports
-   `playbooks/_load-secrets.yml`.
+1. Operator reviews a change and runs a playbook; secret-consuming playbooks
+   import `playbooks/_load-secrets.yml`.
 2. That import calls `community.sops.load_vars` for
    `secrets/<secrets_env>.sops.yml`, unless CI's keyless guard is set.
 3. Ansible gathers facts and includes the role selected by host and tags.
