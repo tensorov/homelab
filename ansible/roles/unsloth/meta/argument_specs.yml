@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: Unsloth fine-tuning workspace
+    options:
+      unsloth_enable:
+        type: bool
+        description: "unsloth enable"
+      unsloth_hostname:
+        type: str
+        description: "unsloth hostname"
+      unsloth_data_path:
+        type: str
+        description: "unsloth data path"
+      unsloth_container_image:
+        type: str
+        description: "unsloth container image"
+      unsloth_port:
+        type: int
+        description: "unsloth port"
+      unsloth_network:
+        type: str
+        description: "unsloth network"
+      unsloth_gpu:
+        type: bool
+        description: "unsloth gpu"
+      unsloth_expose:
+        type: bool
+        description: "unsloth expose"

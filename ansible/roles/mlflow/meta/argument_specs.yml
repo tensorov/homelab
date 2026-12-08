@@ -1,0 +1,23 @@
+---
+argument_specs:
+  main:
+    short_description: MLflow tracking server
+    options:
+      mlflow_enable:
+        type: bool
+        description: "mlflow enable"
+      mlflow_hostname:
+        type: str
+        description: "mlflow hostname"
+      mlflow_data_path:
+        type: str
+        description: "mlflow data path"
+      mlflow_container_image:
+        type: str
+        description: "mlflow container image"
+      mlflow_port:
+        type: int
+        description: "mlflow port"
+      mlflow_network:
+        type: str
+        description: "mlflow network"

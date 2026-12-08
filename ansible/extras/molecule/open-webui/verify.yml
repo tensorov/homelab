@@ -63,3 +63,18 @@
           (exists={{ openwebui_container.exists }},
           running={{ openwebui_container.container.State.Running | default('?') }})
         success_msg: "open-webui exists and is running"
+    - name: Wait for open-webui container health
+      community.docker.docker_container_info:
+        name: open-webui
+      register: open_webui_health
+      until: open_webui_health.container.State.Health.Status | default('') == 'healthy'
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Assert open-webui healthcheck is healthy
+      ansible.builtin.assert:
+        that:
+          - open_webui_health.container.State.Health.Status | default('') == 'healthy'
+        fail_msg: "open-webui healthcheck did not become healthy"
+        success_msg: "open-webui healthcheck healthy"

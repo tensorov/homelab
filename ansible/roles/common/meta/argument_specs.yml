@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Base host and Docker installation
+    options:
+      docker_edition:
+        type: str
+        description: "docker edition"
+      docker_apt_os:
+        type: str
+        description: "docker apt os"
+      docker_compose_version:
+        type: str
+        description: "docker compose version"
+      timezone:
+        type: str
+        description: "timezone"
+      common_hardening_enable:
+        type: bool
+        description: "common hardening enable"
+      common_hardening_ufw_rules:
+        type: list
+        elements: dict
+        description: "common hardening ufw rules"
+      cis_hardening_enable:
+        type: bool
+        description: "cis hardening enable"

@@ -1,0 +1,20 @@
+---
+argument_specs:
+  main:
+    short_description: GitLab CE and runner
+    options:
+      gitlab_image:
+        type: str
+        description: "gitlab image"
+      gitlab_postgres_version:
+        type: str
+        description: "gitlab postgres version"
+      gitlab_redis_version:
+        type: str
+        description: "gitlab redis version"
+      gitlab_ssh_port:
+        type: int
+        description: "gitlab ssh port"
+      gitlab_domain:
+        type: str
+        description: "gitlab domain"

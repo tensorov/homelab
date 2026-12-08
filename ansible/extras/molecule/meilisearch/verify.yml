@@ -63,3 +63,18 @@
           (exists={{ meilisearch_container.exists }},
           running={{ meilisearch_container.container.State.Running | default('?') }})
         success_msg: "meilisearch exists and is running"
+    - name: Wait for meilisearch container health
+      community.docker.docker_container_info:
+        name: meilisearch
+      register: meilisearch_health
+      until: meilisearch_health.container.State.Health.Status | default('') == 'healthy'
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Assert meilisearch healthcheck is healthy
+      ansible.builtin.assert:
+        that:
+          - meilisearch_health.container.State.Health.Status | default('') == 'healthy'
+        fail_msg: "meilisearch healthcheck did not become healthy"
+        success_msg: "meilisearch healthcheck healthy"

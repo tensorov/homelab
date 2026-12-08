@@ -1,0 +1,14 @@
+---
+argument_specs:
+  main:
+    short_description: Supabase self-hosted stack
+    options:
+      supabase_domain:
+        type: str
+        description: "supabase domain"
+      supabase_enable:
+        type: bool
+        description: "supabase enable"
+      supabase_check_health:
+        type: bool
+        description: "supabase check health"

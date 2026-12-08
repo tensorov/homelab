@@ -460,7 +460,8 @@ else
 fi
 
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no \
-  -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
+  -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 \
+  -o ConnectionAttempts=3 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 \
   -o LogLevel=ERROR -i "$WORK/id_ed25519")
 
 ssh_vm() { ssh "${SSH_OPTS[@]}" -p "$VM_PORT" "$VM_USER@$VM_HOST" "$@"; }
@@ -545,7 +546,8 @@ assert_fresh_changes "$WORK/deploy-$SCOPE-1.log" "deploy ($SCOPE)"
 assert_monitoring_containers() {
   local c status
   for c in monitoring-prometheus monitoring-grafana monitoring-loki \
-    monitoring-alertmanager monitoring-node-exporter; do
+    monitoring-alertmanager monitoring-node-exporter monitoring-cadvisor \
+    monitoring-blackbox-exporter monitoring-tempo monitoring-alloy; do
     if ! ssh_vm "sudo docker inspect -f '{{.State.Status}}' '$c'" >/dev/null 2>&1; then
       FAILED=1
       echo "--- docker ps -a ---"
@@ -571,12 +573,14 @@ assert_monitoring_http() {
     "grafana|http://127.0.0.1:3000/api/health" \
     "prometheus|http://127.0.0.1:9090/-/ready" \
     "loki|http://127.0.0.1:3100/ready" \
+    "tempo|http://127.0.0.1:3200/ready" \
+    "alloy|http://127.0.0.1:12345/-/ready" \
     "alertmanager|http://127.0.0.1:9093/-/ready" \
     "node-exporter|http://127.0.0.1:9100/metrics"; do
     name=${spec%%|*}
     url=${spec#*|}
     container="monitoring-$name"
-    if ! ssh_vm "curl -fsS -m 10 --retry 12 --retry-delay 5 --retry-connrefused --retry-all-errors -o /dev/null '$url'"; then
+    if ! ssh_vm "curl -fsS -m 10 --retry 24 --retry-delay 5 --retry-connrefused --retry-all-errors --max-time 10 -o /dev/null '$url'"; then
       FAILED=1
       echo "--- docker ps -a ---"
       ssh_vm 'sudo docker ps -a --format "{{.Names}} {{.Status}}"' || true
@@ -595,36 +599,144 @@ assert_monitoring_http() {
 }
 
 assert_monitoring_rules() {
-  if ! ssh_vm 'sudo docker exec monitoring-prometheus promtool check rules /etc/prometheus/rules.yml'; then
-    FAILED=1
-    echo "--- monitoring-prometheus logs ---"
-    ssh_vm 'sudo docker logs --tail 40 monitoring-prometheus' || true
-    die "promtool check rules failed in monitoring-prometheus"
-  fi
-  echo "promtool check rules OK"
+  local cmd
+  for cmd in \
+    "promtool check config /etc/prometheus/prometheus.yml" \
+    "promtool check rules /etc/prometheus/rules.yml"; do
+    if ! ssh_vm "sudo docker exec monitoring-prometheus $cmd"; then
+      FAILED=1
+      echo "--- monitoring-prometheus logs ---"
+      ssh_vm 'sudo docker logs --tail 60 monitoring-prometheus' || true
+      die "$cmd failed in monitoring-prometheus"
+    fi
+  done
+  echo "promtool check config/rules OK"
 }
 
-assert_grafana_dashboard() {
+assert_monitoring_queries() {
+  local out count_sum
+  for _ in $(seq 1 40); do
+    out=$(ssh_vm "sudo docker exec monitoring-prometheus promtool query instant http://localhost:9090 'count(probe_success)'" 2>/dev/null || true)
+    case "$out" in
+      *"=> 0"|"") sleep 2 ;;
+      *) break ;;
+    esac
+  done
+  if ! printf '%s' "$out" | grep -Eq '=> [1-9][0-9]*'; then
+    FAILED=1
+    echo "--- probe count query ---"
+    printf '%s\n' "$out" || true
+    echo "--- prometheus targets ---"
+    ssh_vm 'sudo docker exec monitoring-prometheus promtool query instant http://localhost:9090 "up"' || true
+    die "Prometheus has no successful synthetic probe series"
+  fi
+  echo "Prometheus synthetic probes present: $out"
+
+  count_sum=""
+  for _ in $(seq 1 30); do
+    count_sum=$(ssh_vm "sudo docker exec monitoring-prometheus promtool query instant http://localhost:9090 'sum(probe_success) - count(probe_success)'" 2>/dev/null || true)
+    if printf '%s' "$count_sum" | grep -Eq '=> 0( |$)'; then
+      break
+    fi
+    sleep 2
+  done
+  if ! printf '%s' "$count_sum" | grep -Eq '=> 0( |$)'; then
+    FAILED=1
+    echo "--- probe success equality ---"
+    printf '%s\n' "$count_sum" || true
+    echo "--- failing probes ---"
+    ssh_vm 'sudo docker exec monitoring-prometheus promtool query instant http://localhost:9090 "probe_success == 0"' || true
+    echo "--- blackbox logs ---"
+    ssh_vm 'sudo docker logs --tail 60 monitoring-blackbox-exporter' || true
+    die "one or more synthetic probes are failing (sum(probe_success) - count(probe_success) != 0)"
+  fi
+  echo "Prometheus all synthetic probes successful"
+}
+
+assert_loki_ingestion() {
   local out="" hit=0
   for _ in $(seq 1 30); do
-    out=$(ssh_vm 'curl -fsS -u "admin:integration-grafana-password" "http://127.0.0.1:3000/api/search?query=Homelab"' 2>/dev/null || true)
+    out=$(ssh_vm 'curl -fsS "http://127.0.0.1:3100/loki/api/v1/series?match[]=%7Bcontainer%3D~%22.%2B%22%7D"' 2>/dev/null || true)
     case "$out" in
-      *Homelab*)
+      *'"data":['*)
         hit=1
         break
         ;;
     esac
-    sleep 1
+    sleep 2
   done
   if [ "$hit" -ne 1 ]; then
     FAILED=1
-    echo "--- grafana search response ---"
+    echo "--- loki series response ---"
     printf '%s\n' "$out" || true
-    echo "--- monitoring-grafana logs ---"
-    ssh_vm 'sudo docker logs --tail 80 monitoring-grafana' || true
-    die "Grafana /api/search?query=Homelab returned no Homelab hit"
+    echo "--- monitoring-alloy logs ---"
+    ssh_vm 'sudo docker logs --tail 60 monitoring-alloy' || true
+    die "Loki has no container log series; Alloy -> Loki pipeline is broken"
   fi
-  echo "Grafana dashboard search hit: Homelab"
+  echo "Loki ingestion OK (Alloy -> Loki has container series)"
+}
+
+assert_tempo_trace() {
+  local now start out="" hit=0
+  now=$(date +%s%N)
+  start=$((now - 1000000))
+  ssh_vm 'cat > /tmp/otlp-trace.json' <<JSON
+{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"integration-trace"}}]},"scopeSpans":[{"scope":{"name":"integration"},"spans":[{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b174","name":"integration-span","kind":1,"startTimeUnixNano":"$start","endTimeUnixNano":"$now","attributes":[]}]}]}]}
+JSON
+  if ! ssh_vm "curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @/tmp/otlp-trace.json http://127.0.0.1:4318/v1/traces"; then
+    FAILED=1
+    echo "--- monitoring-alloy logs ---"
+    ssh_vm 'sudo docker logs --tail 60 monitoring-alloy' || true
+    die "failed to POST OTLP trace to Alloy on :4318"
+  fi
+
+  for _ in $(seq 1 30); do
+    out=$(ssh_vm "curl -fsS -G --data-urlencode 'tags=service.name=integration-trace' http://127.0.0.1:3200/api/search" 2>/dev/null || true)
+    case "$out" in
+      *integration-trace*)
+        hit=1
+        break
+        ;;
+    esac
+    sleep 2
+  done
+  if [ "$hit" -ne 1 ]; then
+    FAILED=1
+    echo "--- tempo search response ---"
+    printf '%s\n' "$out" || true
+    echo "--- monitoring-alloy logs ---"
+    ssh_vm 'sudo docker logs --tail 60 monitoring-alloy' || true
+    echo "--- monitoring-tempo logs ---"
+    ssh_vm 'sudo docker logs --tail 60 monitoring-tempo' || true
+    die "Tempo did not return the synthetic trace; Alloy -> Tempo pipeline is broken"
+  fi
+  echo "Tempo ingestion OK (Alloy -> Tempo returned integration-trace)"
+}
+
+assert_grafana_dashboard() {
+  local query out hit
+  for query in Homelab "Node USE" "Container USE"; do
+    hit=0
+    for _ in $(seq 1 30); do
+      out=$(ssh_vm "curl -fsS -u 'admin:integration-grafana-password' --get --data-urlencode 'query=$query' 'http://127.0.0.1:3000/api/search'" 2>/dev/null || true)
+      case "$out" in
+        *"$query"*)
+          hit=1
+          break
+          ;;
+      esac
+      sleep 1
+    done
+    if [ "$hit" -ne 1 ]; then
+      FAILED=1
+      echo "--- grafana search response ($query) ---"
+      printf '%s\n' "$out" || true
+      echo "--- monitoring-grafana logs ---"
+      ssh_vm 'sudo docker logs --tail 80 monitoring-grafana' || true
+      die "Grafana /api/search?query=$query returned no hit"
+    fi
+    echo "Grafana dashboard search hit: $query"
+  done
 }
 
 stop_alert_receiver() {
@@ -731,9 +843,15 @@ if scope_has_traefik; then
 fi
 
 if scope_has_monitoring; then
+  # Nine containers (Grafana, Prometheus, Loki, Tempo, Alloy, exporters) need a
+  # moment to finish first boot before HTTP readiness and rule assertions.
+  sleep 15
   assert_monitoring_containers
   assert_monitoring_http
   assert_monitoring_rules
+  assert_monitoring_queries
+  assert_loki_ingestion
+  assert_tempo_trace
   assert_grafana_dashboard
   assert_alertmanager_webhook
 fi

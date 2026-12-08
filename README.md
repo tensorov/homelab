@@ -106,7 +106,7 @@ and secrets flow, and failure modes.
 | **gitlab** | GitLab CE `18.8.4`, Postgres 16, Redis 7, GitLab Runner | Git hosting, container registry, CI/CD executor |
 | **supabase** | Supabase Postgres, GoTrue, PostgREST, Realtime, Storage, Studio, Kong, pg-meta; pgAdmin | Self-hosted backend-as-a-service (gated, default off) |
 | **services** | SearXNG, MiroTalk, JupyterHub, SMTP relay, opencode-webhook, opencode-web | Auxiliary web, meeting, notebook, mail, and webhook services |
-| **monitoring** | Prometheus `v2.53.0`, Grafana `11.1.0`, Loki `3.7.11`, Alertmanager `v0.28.1`, node_exporter `v1.13.1` | Metrics, dashboards, log aggregation, alerts, host telemetry |
+| **monitoring** | Prometheus `v3.16.0`, Grafana `13.3.3`, Loki `3.7.11`, Tempo `2.10.5`, Alloy `v1.22.0`, Alertmanager `v0.28.1`, node_exporter `v1.13.1`, cAdvisor `v0.52.1`, blackbox_exporter `v0.30.0` | Metrics, logs, traces, dashboards, SLO alerts, synthetic probes, host/container telemetry |
 | **garage** | Garage `v2.6.0` S3-compatible object store (API/RPC/admin bound to localhost) | Object storage for MLflow artifacts and service buckets |
 | **mlflow** | MLflow `3.18.0`, SQLite metadata, Garage S3 artifact backend | Experiment tracking and model-artifact registry (default off) |
 | **ollama** | Ollama `v0.40.21` model runtime | Local LLM inference behind the LiteLLM gateway (default off) |
@@ -132,8 +132,9 @@ all of them and is not run directly.
 | `deploy.yml` | Converge the full stack or a tag-selected subset |
 | `deploy-tunnels.yml` | Vendor reverse-SSH tunnel add-on (`ssh-rtg`) |
 | `update.yml` | Pull latest images and restart the affected stacks |
-| `backup.yml` | Database dumps, config archives, snapshots, optional restic sync |
-| `restore.yml` | Restore an explicit backup file for one service |
+| `backup.yml` | Database dumps, config archives, snapshots, checksum manifest, optional restic sync |
+| `backup_verify.yml` | Verify the newest (or selected) manifest and every artifact checksum |
+| `restore.yml` | Restore one service from an explicit backup artifact |
 | `rotate-secrets.yml` | Regenerate service credentials to a `0600` file and restart |
 | `health.yml` | Probe service endpoints and report status |
 | `matrix.yml` | Guarded Matrix wrapper; inert unless explicitly armed |
@@ -146,7 +147,7 @@ all of them and is not run directly.
 | `database` | `supabase` (gated; no containers until `supabase_enable: true`) |
 | `services` | `searxng`, `mirotalk`, `jupyter`, `smtp`, `opencode-webhook`, `opencode-web` |
 | `storage` | `garage` |
-| `monitoring` | `monitoring` (Prometheus, Grafana, Loki, Alertmanager, node_exporter) |
+| `monitoring` | `monitoring` (Prometheus, Grafana, Loki, Tempo, Alloy, Alertmanager, node/cAdvisor/blackbox exporters) |
 | `ml` | `mlflow`, `ollama`, `open-webui`, `litellm`, `llama-factory`, `unsloth` |
 | `search` | `meilisearch` |
 | `notifications` | vendor `ntfy` |
@@ -230,13 +231,14 @@ including key-loss and rotation.
 | Command | What it proves | Green looks like |
 |---------|----------------|------------------|
 | `make lint` | YAML strictness, Ansible best practices, pre-commit hooks, shell scripts | All linters exit `0`; no skip-listed debt |
-| `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only the three guard-contract playbooks are allowlisted |
+| `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only guard-contract/idempotency playbooks are allowlisted |
 | `make molecule` | All twelve Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `garage`, `gitlab`, `litellm`, `meilisearch`, `mlflow`, `monitoring`, `open-webui`, `services`, `supabase`, `traefik` |
 | `make molecule-test` | Full converge + verify for the core runtime scenarios in Docker | `common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `traefik` reach `Verifier completed successfully`; `make molecule-test-all` runs all twelve (heavy, nested-Docker dependent) |
 | `make dr-test` | Synthetic backup → dump → restore → row-count round-trip on throwaway Postgres containers | Prints `SEED_ROWS==RESTORED_ROWS: 3==3`; never touches production data |
+| `make backup-verify` | Real backup artifact integrity: checksum manifest, non-empty files, metadata count | Reports the verified timestamp/artifact count; fails on any mismatch |
 | `make digest-check` | Every first-party image reference is pinned by digest | Exits 0 with only the documented `opencode` allowlist exceptions |
 | `make sbom` | SPDX JSON software bill of materials for the repository | Writes an SBOM via Syft; CI also uploads it as a build artifact |
-| `make integration` | A disposable Debian 12 microVM bootstraps and runs the selected scope, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, HTTP, monitoring, Grafana dashboard, and Alertmanager delivery checks pass |
+| `make integration` | A disposable Debian 12 microVM bootstraps and runs the selected scope, and the stack is idempotent | First converge reports `changed>0`; second reports `changed=0`; Docker, network, container, HTTP, Prometheus config/rules, synthetic probe, Grafana dashboard, and Alertmanager delivery checks pass |
 
 Integration details: Firecracker is the default backend; set
 `INTEGRATION_BACKEND=qemu` for the QEMU/KVM fallback. Set
@@ -267,10 +269,13 @@ a throwaway VM. The operator still applies it to the real host.
 
 - **Backups:** `ansible-playbook playbooks/backup.yml`. Dumps GitLab, Supabase,
   Matrix (when armed), MLflow, Meilisearch, Garage, and Traefik/Authentik
-  configuration. Remote restic sync is opt-in (`backup_remote_enable: false`)
-  and prunes 30 daily / 12 monthly snapshots.
-- **Restore:** `ansible-playbook playbooks/restore.yml -e service=... -e backup_file=...`.
-  Some services still carry documented `NEEDS-TASK` manual steps.
+  configuration. Every run writes and self-verifies a checksummed manifest;
+  `make backup-verify` re-checks it later. Remote restic sync is opt-in
+  (`backup_remote_enable: false`) and prunes 30 daily / 12 monthly snapshots.
+- **Restore:** `ansible-playbook playbooks/restore.yml -e service=... -e backup_file=...`
+  for GitLab, Supabase, Matrix, MLflow, Meilisearch, Garage, Traefik, and
+  Authentik media. The Authentik Postgres dump and live app-level validation
+  remain documented `NEEDS-TASK` items.
 - **DR verification:** `make dr-test` (or `ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local` with the CI keyless env var set)
   proves the dump→restore pipeline with synthetic rows. Full procedures and RTO
   placeholders are in [docs/runbooks/DR.md](docs/runbooks/DR.md).

@@ -108,6 +108,21 @@
       changed_when: false
       register: health_grafana
 
+    - name: Check monitoring backend containers
+      community.docker.docker_container_info:
+        name: "{{ item }}"
+      loop:
+        - monitoring-loki
+        - monitoring-tempo
+        - monitoring-alertmanager
+        - monitoring-alloy
+        - monitoring-node-exporter
+        - monitoring-cadvisor
+        - monitoring-blackbox-exporter
+      register: health_monitoring_containers
+      failed_when: false
+      changed_when: false
+
     - name: Check Garage
       uri:
         url: "http://127.0.0.1:3903/health"
@@ -274,6 +289,18 @@
               {{ r.item }}: {{ 'OK' if r.exists and r.container.State.Status == 'running' else 'FAIL' }}
               {% endfor %}
 
+    - name: Count running monitoring backend containers
+      ansible.builtin.set_fact:
+        health_monitoring_running: >-
+          {{
+            health_monitoring_containers.results
+            | selectattr('container', 'defined')
+            | map(attribute='container.State.Running', default=false)
+            | select('equalto', true)
+            | list
+            | length
+          }}
+
     - name: Print health summary
       debug:
         msg: |
@@ -287,6 +314,7 @@
           Jupyter:   {{ 'OK' if not health_jupyter.failed else 'FAIL' }}
           Prometheus:  {{ 'OK' if not health_prometheus.failed else 'FAIL' }}
           Grafana:     {{ 'OK' if not health_grafana.failed else 'FAIL' }}
+          Monitoring: {{ 'OK' if health_monitoring_running | int == 7 else 'FAIL' }}
           Garage:      {{ 'OK' if not health_garage.failed else 'FAIL' }}
           MLflow:      {{ 'OK' if not health_mlflow.failed else 'FAIL' }}
           Ollama:      {{ 'OK' if not health_ollama.failed else 'FAIL' }}

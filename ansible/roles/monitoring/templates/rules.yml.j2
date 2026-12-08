@@ -1,20 +1,66 @@
 # {{ ansible_managed }}
-# Prometheus alerting rules for the homelab monitoring stack.
+# Prometheus recording + alerting rules for the homelab SOTA observability stack.
+# Conventions: USE for host/containers, RED/synthetic probes for services,
+# multi-window burn-rate alerts for the availability SLO.
+
 groups:
-  - name: homelab
+  - name: slo-availability
+    interval: 30s
+    rules:
+      - record: job:probe_success:ratio_rate5m
+        expr: avg by (job) (avg_over_time(probe_success[5m]))
+
+      - record: job:probe_success:ratio_rate1h
+        expr: avg by (job) (avg_over_time(probe_success[1h]))
+
+      - record: job:probe_success:ratio_rate6h
+        expr: avg by (job) (avg_over_time(probe_success[6h]))
+
+      - record: slo:availability:target
+        expr: {{ monitoring_slo_availability_target }}
+
+      - alert: SLOAvailabilityBurnRateFast
+        expr: >-
+          (1 - job:probe_success:ratio_rate1h)
+          > (14.4 * (1 - {{ monitoring_slo_availability_target }}))
+        for: 10m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Fast availability burn on {{ '{{' }} $labels.job {{ '}}' }}"
+          description: >-
+            The 1h probe success ratio is burning the
+            {{ monitoring_slo_availability_target }} availability SLO at >14.4x.
+
+      - alert: SLOAvailabilityBurnRateSlow
+        expr: >-
+          (1 - job:probe_success:ratio_rate6h)
+          > (6 * (1 - {{ monitoring_slo_availability_target }}))
+        for: 30m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "Slow availability burn on {{ '{{' }} $labels.job {{ '}}' }}"
+          description: >-
+            The 6h probe success ratio is burning the
+            {{ monitoring_slo_availability_target }} availability SLO at >6x.
+
+  - name: host-use
     rules:
       - alert: InstanceDown
-        expr: up == 0
+        expr: up{job!~"blackbox-http"} == 0
         for: 5m
         labels:
           severity: critical
         annotations:
-          summary: "Instance {{ '{{' }} $labels.instance {{ '}}' }} is down"
+          summary: "Scrape target {{ '{{' }} $labels.instance {{ '}}' }} is down"
           description: >-
-            {{ '{{' }} $labels.instance {{ '}}' }} of job
-            {{ '{{' }} $labels.job {{ '}}' }} has been down for more than 5 minutes.
+            {{ '{{' }} $labels.job {{ '}}' }}/{{ '{{' }} $labels.instance {{ '}}' }}
+            has been unreachable for more than 5 minutes.
 
-      - alert: HighCPU
+      - alert: NodeHighCPU
         expr: >-
           100 - (avg by (instance)
           (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
@@ -22,12 +68,20 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High CPU usage on {{ '{{' }} $labels.instance {{ '}}' }}"
-          description: >-
-            CPU usage on {{ '{{' }} $labels.instance {{ '}}' }} has been above
-            90% for more than 10 minutes.
+          summary: "High CPU on {{ '{{' }} $labels.instance {{ '}}' }}"
+          description: "CPU usage has been above 90% for more than 10 minutes."
 
-      - alert: DiskSpaceLow
+      - alert: NodeHighMemory
+        expr: >-
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory on {{ '{{' }} $labels.instance {{ '}}' }}"
+          description: "Available memory has been below 10% for more than 10 minutes."
+
+      - alert: NodeDiskSpaceLow
         expr: >-
           (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}
           / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) * 100 < 10
@@ -37,5 +91,110 @@ groups:
         annotations:
           summary: "Low disk space on {{ '{{' }} $labels.instance {{ '}}' }}"
           description: >-
-            Filesystem {{ '{{' }} $labels.mountpoint {{ '}}' }} on
-            {{ '{{' }} $labels.instance {{ '}}' }} has less than 10% free space.
+            Filesystem {{ '{{' }} $labels.mountpoint {{ '}}' }} has less than
+            10% free space.
+
+      - alert: NodeInodesLow
+        expr: >-
+          (node_filesystem_files_free{fstype!~"tmpfs|overlay"}
+          / node_filesystem_files{fstype!~"tmpfs|overlay"}) * 100 < 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low inodes on {{ '{{' }} $labels.instance {{ '}}' }}"
+          description: >-
+            Filesystem {{ '{{' }} $labels.mountpoint {{ '}}' }} has less than
+            10% free inodes.
+
+      - alert: NodeLoadHigh
+        expr: node_load5 > (2 * count by (instance) (node_cpu_seconds_total{mode="idle"}))
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High load on {{ '{{' }} $labels.instance {{ '}}' }}"
+          description: "5m load average is above 2x the CPU count for 15 minutes."
+
+  - name: containers
+    rules:
+      - alert: ContainerHighCPU
+        expr: >-
+          sum by (instance, container)
+          (rate(container_cpu_usage_seconds_total{container!=""}[5m])) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ '{{' }} $labels.container {{ '}}' }} CPU high"
+          description: "Container CPU usage has been above 0.8 cores for 10 minutes."
+
+      - alert: ContainerMemoryHigh
+        expr: >-
+          (container_memory_working_set_bytes{container!=""}
+          > 0.9 * container_spec_memory_limit_bytes{container!=""})
+          and (container_spec_memory_limit_bytes{container!=""} > 0)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ '{{' }} $labels.container {{ '}}' }} memory high"
+          description: "Container memory is above 90% of its configured limit."
+
+      - alert: ContainerRestarting
+        expr: changes(container_start_time_seconds{container!=""}[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ '{{' }} $labels.container {{ '}}' }} restarted"
+          description: "The container start time changed within the last 15 minutes."
+
+      - alert: ContainerOOMKilled
+        expr: increase(container_oom_events_total{container!=""}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ '{{' }} $labels.container {{ '}}' }} OOM-killed"
+          description: "The container recorded an OOM event in the last 5 minutes."
+
+  - name: probes
+    rules:
+      - alert: ProbeFailed
+        expr: probe_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Synthetic probe failed: {{ '{{' }} $labels.instance {{ '}}' }}"
+          description: "The blackbox HTTP probe has failed for more than 5 minutes."
+
+      - alert: CertificateExpirySoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) < (14 * 24 * 3600)
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate expires soon: {{ '{{' }} $labels.instance {{ '}}' }}"
+          description: "The earliest certificate expires in less than 14 days."
+
+  - name: control-plane
+    rules:
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus config reload failed"
+          description: "Prometheus rejected its last configuration reload."
+
+      - alert: AlertmanagerNotificationFailing
+        expr: rate(alertmanager_notifications_failed_total[5m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager notifications are failing"
+          description: "Alertmanager is failing to deliver notifications."

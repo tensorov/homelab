@@ -20,9 +20,19 @@
           mode: '0644'
         - path: /opt/services/monitoring/rules.yml
           mode: '0644'
+        - path: /opt/services/monitoring/tempo.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/blackbox.yml
+          mode: '0644'
+        - path: /opt/services/monitoring/alloy.alloy
+          mode: '0644'
         - path: /opt/services/monitoring/grafana/provisioning/dashboards/provider.yml
           mode: '0644'
         - path: /opt/services/monitoring/grafana/dashboards/homelab-overview.json
+          mode: '0644'
+        - path: /opt/services/monitoring/grafana/dashboards/node-use.json
+          mode: '0644'
+        - path: /opt/services/monitoring/grafana/dashboards/containers.json
           mode: '0644'
       register: monitoring_files
       changed_when: false
@@ -55,7 +65,15 @@
           - "'container_name: monitoring-loki' in monitoring_compose"
           - "'container_name: monitoring-alertmanager' in monitoring_compose"
           - "'container_name: monitoring-node-exporter' in monitoring_compose"
+          - "'container_name: monitoring-cadvisor' in monitoring_compose"
+          - "'container_name: monitoring-blackbox-exporter' in monitoring_compose"
+          - "'container_name: monitoring-alloy' in monitoring_compose"
+          - "'container_name: monitoring-tempo' in monitoring_compose"
           - "'./loki-config.yml:/etc/loki/local-config.yaml:ro' in monitoring_compose"
+          - "'./tempo.yml:/etc/tempo/tempo.yml:ro' in monitoring_compose"
+          - "'./blackbox.yml:/etc/blackbox_exporter/config.yml:ro' in monitoring_compose"
+          - "'./alloy.alloy:/etc/alloy/config.alloy:ro' in monitoring_compose"
+          - "'/var/run/docker.sock:/var/run/docker.sock:ro' in monitoring_compose"
           - "'./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro' in monitoring_compose"
           - "'./rules.yml:/etc/prometheus/rules.yml:ro' in monitoring_compose"
           - "'./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro' in monitoring_compose"
@@ -64,10 +82,10 @@
           - "'internal: true' not in monitoring_compose"
         fail_msg: >-
           docker-compose.yml is missing expected containers, config mounts
-          (rules.yml, Grafana dashboard provisioning), leaks public traefik
-          routing while disabled, or marks the monitoring network internal
-          (which breaks port publishing and webhooks)
-        success_msg: "compose defines all five containers, mounts rules + Grafana dashboards, keeps traefik disabled and the network routable"
+          (Tempo/Alloy/blackbox/rules/Grafana provisioning), leaks public
+          traefik routing while disabled, or marks the monitoring network
+          internal (which breaks port publishing and webhooks)
+        success_msg: "compose defines all nine observability containers, mounts telemetry configs, keeps traefik disabled and the network routable"
       vars:
         monitoring_compose: "{{ monitoring_compose_raw.content | b64decode }}"
 
@@ -84,9 +102,13 @@
           - "'http://prometheus:9090' in monitoring_datasources"
           - "'type: loki' in monitoring_datasources"
           - "'http://loki:3100' in monitoring_datasources"
+          - "'type: tempo' in monitoring_datasources"
+          - "'http://tempo:3200' in monitoring_datasources"
+          - "'tracesToLogsV2' in monitoring_datasources"
         fail_msg: >-
-          datasources.yml does not provision both Prometheus and Loki
-        success_msg: "datasources.yml provisions Prometheus (default) and Loki"
+          datasources.yml does not provision Prometheus, Loki and Tempo with
+          Loki derived fields and Tempo traces-to-logs correlation
+        success_msg: "datasources.yml provisions Prometheus, Loki and Tempo with trace/log correlation"
       vars:
         monitoring_datasources: "{{ monitoring_datasources_raw.content | b64decode }}"
 
@@ -101,6 +123,11 @@
         that:
           - "'prometheus:9090' in monitoring_prometheus"
           - "'node_exporter:9100' in monitoring_prometheus"
+          - "'cadvisor:8080' in monitoring_prometheus"
+          - "'alloy:12345' in monitoring_prometheus"
+          - "'loki:3100' in monitoring_prometheus"
+          - "'tempo:3200' in monitoring_prometheus"
+          - "'blackbox_exporter:9115' in monitoring_prometheus"
           - "'/etc/prometheus/rules.yml' in monitoring_prometheus"
         fail_msg: >-
           prometheus.yml does not scrape prometheus:9090 and node_exporter:9100
@@ -132,22 +159,35 @@
 
     - name: Read rendered Grafana dashboard JSON
       ansible.builtin.slurp:
-        src: /opt/services/monitoring/grafana/dashboards/homelab-overview.json
+        src: "{{ item }}"
+      loop:
+        - /opt/services/monitoring/grafana/dashboards/homelab-overview.json
+        - /opt/services/monitoring/grafana/dashboards/node-use.json
+        - /opt/services/monitoring/grafana/dashboards/containers.json
       register: monitoring_grafana_dashboard_raw
       changed_when: false
 
-    - name: Assert Homelab dashboard is valid JSON with an up panel
+    - name: Assert Grafana dashboards are valid JSON with panels
       ansible.builtin.assert:
         that:
-          - (monitoring_grafana_dashboard | from_json).title == 'Homelab Overview'
-          - (monitoring_grafana_dashboard | from_json).panels | length > 0
-          - (monitoring_grafana_dashboard | from_json).panels[0].targets[0].expr == 'up'
-        fail_msg: >-
-          Grafana dashboard is not valid JSON, is not titled 'Homelab Overview',
-          or lacks an 'up' Prometheus panel
-        success_msg: "Homelab Overview dashboard is valid JSON with an up query panel"
+          - (item.content | b64decode | from_json).title is string
+          - (item.content | b64decode | from_json).panels | length > 0
+          - (item.content | b64decode | from_json).uid is string
+        fail_msg: "Grafana dashboard is not valid JSON or lacks title/panels/uid"
+        success_msg: "Grafana dashboard valid: {{ (item.content | b64decode | from_json).title }}"
+      loop: "{{ monitoring_grafana_dashboard_raw.results }}"
+      loop_control:
+        label: "{{ item.source }}"
+
+    - name: Assert Homelab overview keeps the canonical up panel
+      ansible.builtin.assert:
+        that:
+          - (monitoring_overview | from_json).title == 'Homelab Overview'
+          - monitoring_overview is search('expr.*up')
+        fail_msg: "Homelab Overview is not titled correctly or lacks the up query panel"
+        success_msg: "Homelab Overview retains the canonical up query panel"
       vars:
-        monitoring_grafana_dashboard: "{{ monitoring_grafana_dashboard_raw.content | b64decode }}"
+        monitoring_overview: "{{ monitoring_grafana_dashboard_raw.results[0].content | b64decode }}"
 
     - name: Inspect monitoring containers
       community.docker.docker_container_info:
@@ -158,6 +198,10 @@
         - monitoring-loki
         - monitoring-alertmanager
         - monitoring-node-exporter
+        - monitoring-cadvisor
+        - monitoring-blackbox-exporter
+        - monitoring-tempo
+        - monitoring-alloy
       register: monitoring_containers
       changed_when: false
 
@@ -175,10 +219,28 @@
       loop_control:
         label: "{{ item.item }}"
 
-    - name: Validate Prometheus alert rules with promtool
+    - name: Validate Prometheus config and alert rules with promtool
       community.docker.docker_container_exec:
         container: monitoring-prometheus
-        command: promtool check rules /etc/prometheus/rules.yml
+        command: "{{ item }}"
+      loop:
+        - promtool check config /etc/prometheus/prometheus.yml
+        - promtool check rules /etc/prometheus/rules.yml
       register: monitoring_promtool
       changed_when: false
       failed_when: monitoring_promtool.rc != 0
+
+    - name: Validate Alloy, Tempo and Loki configs with native validators
+      community.docker.docker_container_exec:
+        container: "{{ item.container }}"
+        command: "{{ item.command }}"
+      loop:
+        - container: monitoring-alloy
+          command: alloy validate /etc/alloy/config.alloy
+        - container: monitoring-tempo
+          command: /tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
+        - container: monitoring-loki
+          command: /usr/bin/loki -config.file=/etc/loki/local-config.yaml -verify-config
+      register: monitoring_telemetry_validate
+      changed_when: false
+      failed_when: monitoring_telemetry_validate.rc != 0

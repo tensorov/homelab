@@ -83,3 +83,18 @@
           (exists={{ litellm_container.exists }},
           running={{ litellm_container.container.State.Running | default('?') }})
         success_msg: "litellm exists and is running"
+    - name: Wait for litellm container health
+      community.docker.docker_container_info:
+        name: litellm
+      register: litellm_health
+      until: litellm_health.container.State.Health.Status | default('') == 'healthy'
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Assert litellm healthcheck is healthy
+      ansible.builtin.assert:
+        that:
+          - litellm_health.container.State.Health.Status | default('') == 'healthy'
+        fail_msg: "litellm healthcheck did not become healthy"
+        success_msg: "litellm healthcheck healthy"

@@ -81,3 +81,18 @@
           (exists={{ garage_container.exists }},
           running={{ garage_container.container.State.Running | default('?') }})
         success_msg: "garage exists and is running"
+    - name: Wait for garage container health
+      community.docker.docker_container_info:
+        name: garage
+      register: garage_health
+      until: garage_health.container.State.Health.Status | default('') == 'healthy'
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Assert garage healthcheck is healthy
+      ansible.builtin.assert:
+        that:
+          - garage_health.container.State.Health.Status | default('') == 'healthy'
+        fail_msg: "garage healthcheck did not become healthy"
+        success_msg: "garage healthcheck healthy"

@@ -1,0 +1,83 @@
+---
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
+# backup_verify: verify the newest (or explicitly selected) backup artifact set.
+# Usage:
+#   ansible-playbook playbooks/backup_verify.yml
+#   ansible-playbook playbooks/backup_verify.yml -e backup_manifest=/opt/services/backups/manifest-2026-12-08-2132.sha256
+
+- name: Verify backup artifact set
+  hosts: all
+  become: true
+  gather_facts: false
+  tags: [backup, verify]
+
+  tasks:
+    - name: Resolve manifest path
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: >-
+          set -o pipefail;
+          if [ -n "{{ backup_manifest | default('') }}" ]; then
+            printf '%s\n' "{{ backup_manifest | default('') }}";
+          else
+            ls -1t "{{ backup_dir }}"/manifest-*.sha256 2>/dev/null | head -1;
+          fi
+      register: backup_manifest_resolved
+      changed_when: false
+
+    - name: Fail when no manifest exists
+      ansible.builtin.assert:
+        that:
+          - backup_manifest_resolved.stdout | trim | length > 0
+        fail_msg: "No manifest-*.sha256 found in {{ backup_dir }}; run backup.yml first."
+
+    - name: Set manifest facts
+      ansible.builtin.set_fact:
+        backup_manifest_path: "{{ backup_manifest_resolved.stdout | trim }}"
+        backup_manifest_dir: "{{ backup_manifest_resolved.stdout | trim | dirname }}"
+        backup_checksum_name: "{{ backup_manifest_resolved.stdout | trim | basename }}"
+
+    - name: Verify checksums and artifact presence
+      ansible.builtin.command:
+        cmd: "sha256sum -c {{ backup_checksum_name }}"
+        chdir: "{{ backup_manifest_dir }}"
+      changed_when: false
+      register: backup_checksum_result
+
+    - name: Assert every artifact is non-empty
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          cd "{{ backup_manifest_dir }}"
+          while IFS= read -r line; do
+            file="${line#*  }"
+            [ -s "$file" ] || { echo "EMPTY: $file"; exit 1; }
+          done < "{{ backup_checksum_name }}"
+      changed_when: false
+
+    - name: Read manifest metadata
+      ansible.builtin.slurp:
+        src: "{{ backup_manifest_dir }}/manifest-{{ backup_checksum_name | regex_replace('^manifest-', '') | regex_replace('\\.sha256$', '') }}.json"
+      register: backup_manifest_json
+
+    - name: Parse manifest metadata
+      ansible.builtin.set_fact:
+        backup_meta: "{{ backup_manifest_json.content | b64decode | from_json }}"
+
+    - name: Verify metadata count matches checksum manifest
+      ansible.builtin.assert:
+        that:
+          - backup_meta.artifact_count | int == backup_checksum_result.stdout_lines | length
+        fail_msg: >-
+          Manifest metadata says {{ backup_meta.artifact_count }} artifacts but
+          checksum file contains {{ backup_checksum_result.stdout_lines | length }} lines.
+
+    - name: Show verified backup
+      ansible.builtin.debug:
+        msg:
+          manifest: "{{ backup_manifest_path }}"
+          artifacts: "{{ backup_meta.artifact_count }}"
+          timestamp: "{{ backup_meta.timestamp }}"

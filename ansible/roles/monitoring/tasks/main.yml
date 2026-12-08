@@ -1,5 +1,5 @@
 ---
-# monitoring: Prometheus + Grafana + Loki + Alertmanager + node_exporter
+# monitoring: Prometheus + Grafana + Loki + Tempo + Alertmanager + Alloy + exporters
 
 - name: Create monitoring directory
   ansible.builtin.file:
@@ -47,6 +47,30 @@
   notify: restart monitoring
   when: monitoring_enable | default(false)
 
+- name: Deploy Tempo config
+  ansible.builtin.template:
+    src: tempo.yml.j2
+    dest: /opt/services/monitoring/tempo.yml
+    mode: "0644"
+  notify: restart monitoring
+  when: monitoring_enable | default(false)
+
+- name: Deploy blackbox exporter config
+  ansible.builtin.template:
+    src: blackbox.yml.j2
+    dest: /opt/services/monitoring/blackbox.yml
+    mode: "0644"
+  notify: restart monitoring
+  when: monitoring_enable | default(false)
+
+- name: Deploy Alloy telemetry pipeline
+  ansible.builtin.template:
+    src: alloy.alloy.j2
+    dest: /opt/services/monitoring/alloy.alloy
+    mode: "0644"
+  notify: restart monitoring
+  when: monitoring_enable | default(false)
+
 - name: Deploy Prometheus rules.yml
   ansible.builtin.template:
     src: rules.yml.j2
@@ -77,11 +101,17 @@
     - monitoring_enable | default(false)
     - grafana_enable | default(false)
 
-- name: Deploy Grafana Homelab dashboard
+- name: Deploy Grafana dashboards
   ansible.builtin.template:
-    src: grafana-dashboard.json.j2
-    dest: /opt/services/monitoring/grafana/dashboards/homelab-overview.json
+    src: "{{ item.src }}"
+    dest: "/opt/services/monitoring/grafana/dashboards/{{ item.dest }}"
     mode: "0644"
+  loop:
+    - { src: grafana-dashboard.json.j2, dest: homelab-overview.json }
+    - { src: grafana-node-use.json.j2, dest: node-use.json }
+    - { src: grafana-containers.json.j2, dest: containers.json }
+  loop_control:
+    label: "{{ item.dest }}"
   notify: restart monitoring
   when:
     - monitoring_enable | default(false)

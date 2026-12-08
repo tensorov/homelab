@@ -14,7 +14,7 @@ SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy backup update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
+.PHONY: lint deploy backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
 
 all: lint
 
@@ -31,6 +31,7 @@ help:
 	@echo "  make secrets-check  Verify SOPS files are encrypted"
 	@echo "  make digest-check   Fail if first-party images are not digest-pinned"
 	@echo "  make sbom           Generate an SPDX JSON SBOM with Syft"
+	@echo "  make backup-verify   Verify newest checksum manifest and all artifacts"
 	@echo "  make dr-test        Synthetic backup -> restore -> verify round-trip (local Docker)"
 	@echo "  make integration    Disposable MicroVM integration test (INTEGRATION_BACKEND=firecracker|qemu)"
 	@echo "                      INTEGRATION_SCOPE=traefik|monitoring|all (default: traefik)"
@@ -66,6 +67,9 @@ update:
 
 backup:
 	ansible-playbook $(PLAYBOOKS)/backup.yml $(VAULT_ARG)
+
+backup-verify:
+	ansible-playbook $(PLAYBOOKS)/backup_verify.yml $(VAULT_ARG)
 
 restore:
 	ansible-playbook $(PLAYBOOKS)/restore.yml $(VAULT_ARG)

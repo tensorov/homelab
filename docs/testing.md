@@ -21,6 +21,7 @@ Run from the repo root.
 | `make digest-check` | Supply chain | `awk`/`grep`; network not required |
 | `make sbom` | Inventory | `syft` |
 | `make dr-test` | Backup/restore proof | Docker daemon |
+| `make backup-verify` | Backup manifest/checksum proof | Existing backup set |
 
 ## What each gate proves
 
@@ -32,8 +33,9 @@ Run from the repo root.
   throwaway `localhost,` inventory, injecting `group_vars/all/vars.yml` plus the
   dummy `.github/ci-check-vars.yml`. Proves playbook wiring and template
   rendering without touching a host. `deploy.yml` runs with vendor-only tags
-  skipped; `matrix.yml`, `restore.yml`, and `rotate-secrets.yml` (guard
-  contracts) are allowlisted, so they do **not** gate.
+  skipped; `matrix.yml`, `restore.yml`, `backup_verify.yml`, and
+  `rotate-secrets.yml` (guard/contracts) are allowlisted, so they do **not**
+  gate.
 - **`make molecule`** — `molecule syntax` for all 12 scenarios. Proves each
   scenario config parses and resolves. Fast, runs in CI on every change.
 - **`make molecule-test`** — full `molecule test` (create → converge →
@@ -48,9 +50,10 @@ Run from the repo root.
   default, `INTEGRATION_BACKEND=qemu` fallback), runs `bootstrap.yml` then
   `deploy.yml --tags <scope>` where `INTEGRATION_SCOPE` is `traefik`,
   `monitoring`, or `all`. It asserts Docker active / `traefik` network /
-  selected containers and endpoints, validates Prometheus rules with
-  `promtool`, checks Grafana provisioning/API, and proves Alertmanager delivers
-  a synthetic alert to a local webhook. It then re-converges both runs and
+  selected containers and endpoints, validates Prometheus config and rules with
+  `promtool`, checks synthetic probe health through Prometheus, verifies all
+  three Grafana dashboards through the API, and proves Alertmanager delivers a
+  synthetic alert to a local webhook. It then re-converges both runs and
   asserts `changed=0`. Proves real convergence, observability delivery, and
   **idempotency** end-to-end.
 - **`make secrets-check`** — runs `sops filestatus` over every `*.sops.yml` and
@@ -60,10 +63,17 @@ Run from the repo root.
   because their digests cannot be resolved without registry credentials.
 - **`make sbom`** — generates an SPDX JSON SBOM with Syft. CI stores the same
   artifact for 90 days.
+- **Image CVE gate** — `cve-report.yml` still publishes the weekly CRITICAL/HIGH
+  report, but now fails the job when any scanned image has a fixed CRITICAL CVE;
+  the report is uploaded with `if: always()` for triage.
 - **`make dr-test`** — seeds synthetic rows in a throwaway Postgres container,
   dumps with the same command shape as `backup.yml`, restores into a fresh
   container, and asserts the row count. This is a real dump/restore round-trip,
   not a file-existence check; it never touches production data.
+- **`make backup-verify`** — re-verifies the newest `manifest-<ts>.sha256`
+  (or an explicit `backup_manifest`) and asserts every artifact is non-empty and
+  the JSON metadata count matches the checksum manifest. Complements the
+  synthetic DR proof by validating the real artifact set before a restore.
 
 ## What green looks like
 
@@ -75,8 +85,8 @@ Run from the repo root.
   `Verifier completed successfully`.
 - `make integration` → `fresh VM: bootstrap changed=>0`, `fresh VM: <scope>
   changed=>0`, scope-specific container/HTTP checks (Traefik `2xx/3xx/4xx`;
-  Prometheus/Grafana/Loki/Alertmanager/node_exporter health), Grafana dashboard
-  and `promtool` checks, Alertmanager webhook delivery, `idempotent: ...
+  Prometheus/Grafana/Loki/Tempo/Alloy/Alertmanager/node_exporter health),
+  Grafana dashboards and `promtool` checks, synthetic probe success, Alertmanager webhook delivery, `idempotent: ...
   changed=0`, `Integration PASSED`.
 - `make secrets-check` → no output, exit 0.
 - `make digest-check` → `OK: all first-party image refs are digest-pinned`.
@@ -91,7 +101,7 @@ Traefik, and monitoring.
 |------|-------------------|------------------|-------------|
 | `common` | `common` | Docker CLI/daemon, package/keyring, paths | ✅ via `bootstrap.yml` |
 | `traefik` | `traefik` | Config/dynamic/compose/env + container | ✅ via `deploy.yml --tags traefik` |
-| `monitoring` | `monitoring` | Five containers, rules, datasources, dashboards, inert Traefik labels | ✅ via `deploy.yml --tags monitoring`; alert delivery asserted |
+| `monitoring` | `monitoring` | Nine containers, USE/SLO rules, Prometheus/Loki/Tempo datasources, three dashboards, inert Traefik labels | ✅ via `deploy.yml --tags monitoring`; probes + alert delivery asserted |
 | `garage` | `garage` | Compose/config + running container | — |
 | `meilisearch` | `meilisearch` | Compose/config + running container | — |
 | `mlflow` | `mlflow` | Compose + running container | — |
@@ -105,7 +115,7 @@ Traefik, and monitoring.
 | `llama-factory` | — | **Unsupported:** multi-GB training UI, GPU-dependent | — |
 | `unsloth` | — | **Unsupported:** GPU training workspace blocked by host NVML/driver state | — |
 
-Behavioral verifies cover `common`, `monitoring`, `traefik`, `garage`,
+Behavioral verifies cover `common`, `monitoring` (containers, Prometheus config/rules, telemetry configs, dashboards), `traefik`, `garage`,
 `meilisearch`, `mlflow`, `litellm`, and `open-webui` (rendered configs plus a
 running container). The four heavy stacks (`authentik`, `gitlab`, `services`,
 `supabase`) remain file-oriented because their full stacks need multi-GB pulls
@@ -129,10 +139,16 @@ and long startup. UFW and sysctl assertions in `common` run only when
 - **Integration scope is limited:** it covers `bootstrap` plus
   `traefik`/`monitoring`, not GitLab, Authentik, Supabase, or the ML services.
   It needs KVM/tun/sudo, so GitHub-hosted runners cannot run it.
+- **Observability SLOs are synthetic:** burn-rate alerts use blackbox probe
+  success, not per-request RED metrics from each application. Tempo's
+  metrics-generator/service graph is not enabled; traces are stored and
+  correlated with logs, but span-derived service metrics are not claimed.
 - **DR proof is synthetic and Postgres-only:** `make dr-test` proves the
   dump/restore mechanics and row preservation, not each service's
-  application-level restore. Service-specific restore steps marked
-  `NEEDS-TASK` in [runbooks/DR.md](runbooks/DR.md) remain manual.
+  application-level restore. `restore.yml` now automates GitLab, Supabase,
+  Matrix, MLflow, Meilisearch, Garage, Traefik, and Authentik media; the
+  Authentik Postgres dump and live application-level validation remain
+  `NEEDS-TASK` in [runbooks/DR.md](runbooks/DR.md).
 - **Digest allowlist:** the two private `opencode` images cannot be resolved
   without registry credentials; they are explicitly allowlisted rather than
   silently ignored.
@@ -151,8 +167,8 @@ and confirm the expected failure, then revert:
   `make molecule-test` fails at converge or verify.
 - **Integration**: break a `common`/`traefik`/`monitoring` task, or make a task
   non-idempotent, → first-converge or `changed=0` assertion fails and logs land in
-  `~/.cache/homelab-it/last-failure/`. Breaking the Alertmanager route or webhook
-  fails the delivery assertion.
+  `~/.cache/homelab-it/last-failure/`. Breaking the Alertmanager route, a
+  synthetic probe target, or the webhook fails the corresponding assertion.
 - **DR**: make the restore replay fail or change the seed count → `make dr-test`
   fails with `RESTORE ROUND-TRIP FAILED` or a row-count mismatch.
 - **Digest**: replace a pinned image with `:latest` → `make digest-check` fails

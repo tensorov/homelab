@@ -78,7 +78,7 @@ ansible-playbook playbooks/deploy.yml --tags base,devops
 | `devops` | gitlab, semaphore, docker_registry |
 | `database` | supabase (gated; `supabase_enable: false`) |
 | `services` | searxng, mirotalk, smtp, jupyter, opencode-* |
-| `monitoring` | monitoring stack (Prometheus, Grafana, Loki, Alertmanager, node_exporter) |
+| `monitoring` | observability stack (Prometheus, Grafana, Loki, Tempo, Alloy, Alertmanager, node/cAdvisor/blackbox exporters) |
 | `notifications` | ntfy |
 | `storage` | garage (S3) |
 | `ml` | mlflow, ollama, open-webui, litellm, llama-factory, unsloth |

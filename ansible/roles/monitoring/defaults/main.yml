@@ -1,19 +1,31 @@
 ---
-# monitoring: Prometheus + Grafana + Loki + Alertmanager + node_exporter
+# monitoring: SOTA observability stack
+# Prometheus + Grafana + Loki + Tempo + Alertmanager + Alloy + exporters.
+#
+# Alloy is the telemetry agent: Docker logs -> Loki, OTLP traces -> Tempo.
+# Prometheus pulls metrics (USE/RED) and evaluates SLO/alert rules.
+# Tempo is the trace backend; Grafana provisions all three datasources.
 
 # Per-service enable flags
 monitoring_enable: false
 grafana_enable: false
 
-# Image versions
-prometheus_version: v2.53.0@sha256:075b1ba2c4ebb04bc3a6ab86c06ec8d8099f8fda1c96ef6d104d9bb1def1d8bc
-grafana_version: 11.1.0@sha256:079600c9517b678c10cda6006b4487d3174512fd4c6cface37df7822756ed7a5
+# Image versions (digest-pinned; bump deliberately via Renovate).
+prometheus_version: v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+grafana_version: 13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
 loki_version: 3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+tempo_version: 2.10.5@sha256:ee21727732c7a7199cb71c3eee9153bbf23f9b0b87619f0555a0cf21a67f1a33
 alertmanager_version: v0.28.1@sha256:27c475db5fb156cab31d5c18a4251ac7ed567746a2483ff264516437a39b15ba
 node_exporter_version: v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+alloy_version: v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+cadvisor_version: v0.52.1@sha256:f40e65878e25c2e78ea037f73a449527a0fb994e303dc3e34cb6b187b4b91435
+blackbox_exporter_version: v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
 
 # Retention
 prometheus_retention: 30d
+tempo_retention: 72h
+# Drop Docker log backlog older than this on first start / after Alloy downtime.
+monitoring_log_max_age: 1h
 
 # Alertmanager routing
 alertmanager_group_wait: 30s
@@ -23,6 +35,22 @@ alertmanager_repeat_interval: 4h
 # Extra /etc/hosts entries for the alertmanager container, e.g.
 # ["host.docker.internal:host-gateway"] to reach a receiver on the Docker host.
 alertmanager_extra_hosts: []
+
+# Synthetic availability probes executed by blackbox_exporter.
+monitoring_probe_targets:
+  - http://prometheus:9090/-/healthy
+  - http://alertmanager:9093/-/ready
+  - http://loki:3100/ready
+  - http://tempo:3200/ready
+  - http://alloy:12345/-/ready
+
+# SLO: availability target for probe_success over the rolling 1h/6h windows.
+monitoring_slo_availability_target: 0.999
+
+# Alloy ports. Keep internal; Grafana/Prometheus use the compose network.
+alloy_http_port: 12345
+alloy_otlp_grpc_port: 4317
+alloy_otlp_http_port: 4318
 
 # When true, publish each service on loopback only (VM smoke tests).
 # Production keeps this false so nothing is exposed off-host.

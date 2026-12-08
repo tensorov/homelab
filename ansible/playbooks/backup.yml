@@ -2,24 +2,36 @@
 - name: Load SOPS secrets
   import_playbook: _load-secrets.yml
 
-# backup: database dumps + restic remote sync
-# Run manually or trigged by deploy.yml pre_tasks.
-# Requires: restic installed on host (for remote sync)
+# backup: database dumps, service archives, checksummed manifest + restic sync.
+# Run manually or triggered by deploy.yml pre_tasks.
+# Requires: restic on the host when backup_remote_enable=true.
+#
+# A backup is only considered successful when every enabled producer completes,
+# a checksum manifest is written, and the manifest has been read back and
+# verified. Failures are intentionally fatal: a green backup run with a missing
+# database dump is worse than a red one.
 
 - name: Backup databases
   hosts: all
-  become: yes
+  become: true
   tags: [backup]
-  gather_facts: yes
+  gather_facts: true
   vars:
     ts: "{{ ansible_date_time.date }}-{{ ansible_date_time.hour }}{{ ansible_date_time.minute }}"
+    backup_marker: "{{ backup_dir }}/.backup-start-{{ ts }}"
 
   tasks:
     - name: Ensure backup directory exists
-      file:
+      ansible.builtin.file:
         path: "{{ backup_dir }}"
         state: directory
-        mode: '0755'
+        mode: '0700'
+
+    - name: Mark backup run start
+      ansible.builtin.copy:
+        content: "{{ ts }}\n"
+        dest: "{{ backup_marker }}"
+        mode: '0600'
 
     # ── GitLab ──────────────────────────────────────
     - name: Dump GitLab DB
@@ -27,31 +39,32 @@
         container: gitlab
         command: gitlab-backup create
       when: gitlab_enable | default(true)
-      ignore_errors: yes
       register: gitlab_backup
       tags: [db-gitlab]
 
     - name: List GitLab backup files
       community.docker.docker_container_exec:
         container: gitlab
-        command: ls -t /var/opt/gitlab/backups/*.tar 2>/dev/null || true
+        command: >-
+          sh -c "ls -1t /var/opt/gitlab/backups/*_gitlab_backup.tar 2>/dev/null | head -1"
       register: gitlab_backup_files
       changed_when: false
-      failed_when: false
-      when:
-        - gitlab_enable | default(true)
-        - gitlab_backup is succeeded
+      failed_when: gitlab_backup_files.stdout | default('') | trim == ''
+      when: gitlab_enable | default(true)
       tags: [db-gitlab]
 
-    # docker cp has no Ansible module
+    # docker cp has no Ansible module. Preserve the native timestamped filename:
+    # gitlab-backup restore requires <timestamp>_gitlab_backup.tar.
     - name: Copy GitLab backup
-      command:
-        cmd: "docker cp gitlab:{{ gitlab_backup_files.stdout_lines[0] }} {{ backup_dir }}/gitlab-{{ ts }}.tar"
+      ansible.builtin.command:
+        cmd: >-
+          docker cp
+          gitlab:{{ gitlab_backup_files.stdout | default('') | trim }}
+          {{ backup_dir }}/{{ gitlab_backup_files.stdout | default('') | trim | basename }}
       changed_when: true
       when:
         - gitlab_enable | default(true)
-        - gitlab_backup is succeeded
-        - gitlab_backup_files.stdout_lines | default([]) | length > 0
+        - gitlab_backup_files.stdout | default('') | trim | length > 0
       tags: [db-gitlab]
 
     # ── Supabase ────────────────────────────────────
@@ -60,69 +73,78 @@
         container: supabase-db
         command: pg_dump -U postgres --clean --if-exists -d postgres -f /tmp/supabase-dump.sql
       when: supabase_enable | default(true)
-      ignore_errors: yes
       register: supabase_dump
       tags: [db-supabase]
 
     # docker cp has no Ansible module
     - name: Copy Supabase dump
-      command:
-        cmd: docker cp supabase-db:/tmp/supabase-dump.sql "{{ backup_dir }}/supabase-{{ ts }}.sql"
+      ansible.builtin.command:
+        cmd: >-
+          docker cp supabase-db:/tmp/supabase-dump.sql
+          {{ backup_dir }}/supabase-{{ ts }}.sql
       changed_when: true
-      when:
-        - supabase_enable | default(true)
-        - supabase_dump is succeeded
+      when: supabase_enable | default(true)
       tags: [db-supabase]
 
     # ── MLflow (SQLite backend) ───────────────────────
     - name: Dump MLflow SQLite DB
       community.docker.docker_container_exec:
         container: mlflow
-        command: python -c "import sqlite3; src=sqlite3.connect('/mlflow/mlflow.db'); dst=sqlite3.connect('/tmp/mlflow-backup.db'); src.backup(dst); dst.close(); src.close()"
+        command: >-
+          python -c "import sqlite3;
+          src=sqlite3.connect('/mlflow/mlflow.db');
+          dst=sqlite3.connect('/tmp/mlflow-backup.db');
+          src.backup(dst); dst.close(); src.close()"
       when: mlflow_enable | default(false)
-      ignore_errors: yes
       register: mlflow_backup
       tags: [db-mlflow]
 
     - name: Copy MLflow backup
-      command:
-        cmd: docker cp mlflow:/tmp/mlflow-backup.db "{{ backup_dir }}/mlflow-{{ ts }}.db"
+      ansible.builtin.command:
+        cmd: >-
+          docker cp mlflow:/tmp/mlflow-backup.db
+          {{ backup_dir }}/mlflow-{{ ts }}.db
       changed_when: true
-      when:
-        - mlflow_enable | default(false)
-        - mlflow_backup is succeeded
+      when: mlflow_enable | default(false)
       tags: [db-mlflow]
 
     # ── Meilisearch (snapshot via API, no CLI in image) ─
     - name: Trigger Meilisearch snapshot
       community.docker.docker_container_exec:
         container: meilisearch
-        command: 'curl -sf -X POST "http://127.0.0.1:7700/snapshots" -H "Authorization: Bearer {{ vault_meili_master_key }}" -o /dev/null || true'
+        command: >-
+          curl -fsS -X POST "http://127.0.0.1:7700/snapshots"
+          -H "Authorization: Bearer {{ vault_meili_master_key }}"
+          -o /dev/null
       when: meilisearch_enable | default(false)
-      ignore_errors: yes
       register: meilisearch_snapshot
       tags: [db-meilisearch]
 
-    - name: Copy Meilisearch snapshot
-      command:
-        cmd: docker cp meilisearch:/meili_data/snapshots/. "{{ backup_dir }}/meilisearch-snapshot-{{ ts }}"
+    - name: Copy Meilisearch snapshots
+      ansible.builtin.command:
+        cmd: >-
+          docker cp meilisearch:/meili_data/snapshots
+          {{ backup_dir }}/meilisearch-snapshot-{{ ts }}
       changed_when: true
-      when:
-        - meilisearch_enable | default(false)
-        - meilisearch_snapshot is succeeded
+      when: meilisearch_enable | default(false)
       tags: [db-meilisearch]
 
-    # ── Garage (bucket data via mc, host-side conditional) ─
+    # ── Garage (bucket data via mc, host-side) ───────
+    - name: Require mc when Garage backup is enabled
+      ansible.builtin.command:
+        cmd: "{{ mc_binary | default('mc') }} --version"
+      register: garage_mc_version
+      changed_when: false
+      when: garage_enable | default(false)
+      tags: [db-garage]
+
     - name: Mirror Garage buckets (mc)
-      command:
+      ansible.builtin.command:
         cmd: >-
-          mc mirror --overwrite --preserve
+          {{ mc_binary | default('mc') }} mirror --overwrite --preserve
           garage/ "{{ backup_dir }}/garage-{{ ts }}"
       changed_when: true
-      when:
-        - garage_enable | default(false)
-        - mc_binary is defined
-      ignore_errors: yes
+      when: garage_enable | default(false)
       tags: [db-garage]
 
     # ── Traefik config ───────────────────────────────
@@ -133,8 +155,7 @@
           - /opt/services/traefik/letsencrypt/
         dest: "{{ backup_dir }}/traefik-config-{{ ts }}.tar.gz"
         format: gz
-        # explicit archive permissions (ansible-lint: risky-file-permissions)
-        mode: '0644'
+        mode: '0600'
       when: traefik_enable | default(true)
       tags: [config-traefik]
 
@@ -144,14 +165,13 @@
         path: /opt/services/authentik/media/
         dest: "{{ backup_dir }}/authentik-media-{{ ts }}.tar.gz"
         format: gz
-        # explicit archive permissions (ansible-lint: risky-file-permissions)
-        mode: '0644'
+        mode: '0600'
       when: authentik_enable | default(true)
       tags: [config-authentik]
 
     # ── Matrix (mda postgres; local dump only) ───────
     # matrix-postgres runs the official postgres image (pg_dump in PATH);
-    # user/db = matrix/matrix per vendor group_vars/matrix_servers (:4239/:4240).
+    # user/db = matrix/matrix per vendor group_vars/matrix_servers.
     - name: Matrix database backup
       when: matrix_deploy_enabled | default(false) | bool
       block:
@@ -159,39 +179,120 @@
           community.docker.docker_container_exec:
             container: matrix-postgres
             command: pg_dump -U matrix --clean --if-exists -d matrix -f /tmp/matrix-dump.sql
-          ignore_errors: yes
           register: matrix_dump
           tags: [db-matrix]
 
         # docker cp has no Ansible module
         - name: Copy Matrix dump
-          command:
-            cmd: docker cp matrix-postgres:/tmp/matrix-dump.sql "{{ backup_dir }}/matrix-{{ ts }}.sql"
+          ansible.builtin.command:
+            cmd: >-
+              docker cp matrix-postgres:/tmp/matrix-dump.sql
+              {{ backup_dir }}/matrix-{{ ts }}.sql
           changed_when: true
-          when: matrix_dump is succeeded
           tags: [db-matrix]
+
+    # ── Manifest + self-verification ────────────────
+    - name: Generate checksum manifest
+      when: not ansible_check_mode
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          cd "{{ backup_dir }}"
+          marker="$(basename "{{ backup_marker }}")"
+          {
+            find . -type f -newer "$marker" \
+              ! -name "$marker" ! -name 'manifest-*' -print
+            find . -path "./garage-{{ ts }}/*" -type f -print
+            find . -path "./meilisearch-snapshot-{{ ts }}/*" -type f -print
+          } | sort -u | while IFS= read -r file; do
+            sha256sum -- "$file"
+          done > "manifest-{{ ts }}.sha256"
+      changed_when: true
+      tags: [manifest]
+
+    - name: Enumerate artifacts created in this run
+      when: not ansible_check_mode
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          cd "{{ backup_dir }}"
+          marker="$(basename "{{ backup_marker }}")"
+          {
+            find . -type f -newer "$marker" \
+              ! -name "$marker" ! -name 'manifest-*' -print
+            find . -path "./garage-{{ ts }}/*" -type f -print
+            find . -path "./meilisearch-snapshot-{{ ts }}/*" -type f -print
+          } | sort -u | sed 's|^\./||'
+      register: backup_artifacts
+      changed_when: false
+      tags: [manifest]
+
+    - name: Write backup manifest metadata
+      when: not ansible_check_mode
+      ansible.builtin.copy:
+        content: >-
+          {{ {
+            'timestamp': ts,
+            'host': inventory_hostname,
+            'backup_dir': backup_dir,
+            'retention_days': backup_retention_days,
+            'artifact_count': backup_artifacts.stdout_lines | length,
+            'artifacts': backup_artifacts.stdout_lines | map('regex_replace', '^', './') | list,
+            'checksum_file': 'manifest-' ~ ts ~ '.sha256'
+          } | to_nice_json }}
+        dest: "{{ backup_dir }}/manifest-{{ ts }}.json"
+        mode: '0600'
+      tags: [manifest]
+
+    - name: Verify checksum manifest immediately
+      when: not ansible_check_mode
+      ansible.builtin.command:
+        cmd: "sha256sum -c manifest-{{ ts }}.sha256"
+        chdir: "{{ backup_dir }}"
+      changed_when: false
+      tags: [manifest, verify]
+
+    - name: Remove run marker
+      when: not ansible_check_mode
+      ansible.builtin.file:
+        path: "{{ backup_marker }}"
+        state: absent
+      tags: [manifest]
 
     # ── Rotate old backups ──────────────────────────
     - name: Remove backups older than retention days
-      find:
+      ansible.builtin.find:
         paths: "{{ backup_dir }}"
-        patterns: "*.sql,*.dump,*.tar"
+        patterns:
+          - "*.sql"
+          - "*.dump"
+          - "*.tar"
+          - "*.tar.gz"
+          - "*.db"
+          - "*.sha256"
+          - "manifest-*.json"
+          - "garage-*"
+          - "meilisearch-snapshot-*"
         age: "{{ backup_retention_days }}d"
+        file_type: any
       register: old_backups
       tags: [cleanup, never]
 
     - name: Delete old backup files
-      file:
+      ansible.builtin.file:
         path: "{{ item.path }}"
         state: absent
       loop: "{{ old_backups.files }}"
+      loop_control:
+        label: "{{ item.path }}"
       when: old_backups.files | length > 0
       tags: [cleanup, never]
 
     # ── Restic remote sync ──────────────────────────
-    # restic CLI has no Ansible module; password written to a
-    # temporary file to avoid leaking it in process listings.
-
+    # restic CLI has no Ansible module; password is written to a temporary
+    # file so it never appears in process listings.
     - name: Create restic password file
       ansible.builtin.tempfile:
         state: file
@@ -207,6 +308,7 @@
         content: "{{ vault_restic_password }}"
         dest: "{{ restic_password_file.path }}"
         mode: '0600'
+      no_log: true
       when: restic_password_file is not skipped
       tags: [remote]
 
@@ -217,7 +319,7 @@
         - vault_restic_password is defined
       block:
         - name: Sync backup dir to remote (restic)
-          command:
+          ansible.builtin.command:
             cmd: >-
               restic backup {{ backup_dir }}
               --repo {{ restic_repository }}
@@ -227,7 +329,7 @@
           tags: [remote]
 
         - name: Forget old restic snapshots (retain 30 daily, 12 monthly)
-          command:
+          ansible.builtin.command:
             cmd: >-
               restic forget --keep-daily 30 --keep-monthly 12 --prune
               --repo {{ restic_repository }}
@@ -242,11 +344,7 @@
           when: restic_password_file is not skipped
           tags: [remote]
 
-    # ── Restic repository integrity check (inert by default) ──
-    # restic_check_enable defaults to false: the check stanza never runs
-    # unless explicitly armed with -e restic_check_enable=true. It reads
-    # the remote repository (prod infra), so it is authored here but
-    # deliberately not executed by CI or any playbook run.
+    # ── Restic repository integrity check (armed explicitly) ──
     - name: Restic repository integrity check
       when: restic_check_enable | default(false) | bool
       block:
@@ -261,24 +359,25 @@
             content: "{{ vault_restic_password }}"
             dest: "{{ restic_check_password_file.path }}"
             mode: '0600'
+          no_log: true
           tags: [dr-check]
 
         - name: Restic repository consistency check
-          command:
+          ansible.builtin.command:
             cmd: >-
               restic check
               --repo {{ restic_repository }}
               --password-file={{ restic_check_password_file.path }}
-          changed_when: true
+          changed_when: false
           tags: [dr-check]
 
         - name: Restic spot-check 5% of backup data
-          command:
+          ansible.builtin.command:
             cmd: >-
               restic check --read-data-subset 5%
               --repo {{ restic_repository }}
               --password-file={{ restic_check_password_file.path }}
-          changed_when: true
+          changed_when: false
           tags: [dr-check]
       always:
         - name: Remove restic password file (check)

@@ -1,0 +1,93 @@
+// {{ ansible_managed }}
+// Grafana Alloy telemetry agent:
+//   Docker logs -> Loki
+//   OTLP traces -> Tempo
+// Metrics are pulled directly by Prometheus; this agent intentionally owns
+// the log/trace pipelines so app instrumentation only needs an OTLP endpoint.
+
+logging {
+  level = "info"
+}
+
+// ── Docker logs -> Loki ────────────────────────────────────────────────
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.containers.receiver]
+}
+
+// On first start Alloy can replay old Docker log files. Loki rejects samples
+// outside its accept window, and replaying weeks of backlog also trips the
+// ingestion rate limit. Drop anything older than the configured window instead
+// of spamming errors; 1h is enough for normal restarts.
+loki.process "containers" {
+  forward_to = [loki.write.default.receiver]
+
+  stage.drop {
+    older_than = "{{ monitoring_log_max_age }}"
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// ── OTLP traces -> Tempo ───────────────────────────────────────────────
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:{{ alloy_otlp_grpc_port }}"
+  }
+
+  http {
+    endpoint = "0.0.0.0:{{ alloy_otlp_http_port }}"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  timeout = "5s"
+
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}

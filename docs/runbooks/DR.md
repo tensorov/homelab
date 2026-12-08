@@ -22,7 +22,8 @@ round-trip proof is `ansible/playbooks/dr_restore_verify.yml`.
 | MLflow SQLite | `mlflow-<ts>.db` | § MLflow |
 | Meilisearch | `meilisearch-snapshot-<ts>` | § Meilisearch |
 | Garage buckets | `garage-<ts>/` (mc mirror) | § Garage |
-| Everything above | restic remote snapshots | § Restic |
+| Everything above | checksummed `manifest-<ts>.sha256` + JSON metadata | § 0.5 |
+| Everything above | restic remote snapshots (encrypted at rest) | § Restic |
 
 ## 0. Verify the pipeline before you need it
 
@@ -45,14 +46,32 @@ Expected output line: `SEED_ROWS==RESTORED_ROWS: 3==3`. Any other result
 means the dump/restore pipeline is broken — fix it before a disaster
 forces your hand.
 
+## 0.5 Verify a production backup set
+
+Every `backup.yml` run writes `manifest-<ts>.sha256` and
+`manifest-<ts>.json`, then verifies the checksum manifest before the run can
+succeed. To re-verify the newest set later:
+
+```bash
+make backup-verify
+# or select a specific manifest:
+ansible-playbook ansible/playbooks/backup_verify.yml \
+  -e backup_manifest=/opt/services/backups/manifest-<ts>.sha256
+```
+
+`backup_verify.yml` fails on a missing/empty artifact, checksum mismatch, or a
+metadata/checksum count disagreement. Local backups are mode `0700`; remote
+restic snapshots are encrypted by restic. Do not treat an unverified backup as
+recoverable.
+
 ## 1. Traefik
 
 backup.yml archives `/opt/services/traefik/dynamic/` and
 `/opt/services/traefik/letsencrypt/` into `traefik-config-<ts>.tar.gz`.
 
 ```bash
-# NEEDS-TASK: extract archive over /opt/services/traefik (manual, not automated)
-tar -xzf {{ backup_dir }}/traefik-config-<ts>.tar.gz -C /opt/services/traefik/
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=traefik -e backup_file={{ backup_dir }}/traefik-config-<ts>.tar.gz
 ```
 
 Then redeploy the reverse proxy so labels and config converge:
@@ -69,11 +88,12 @@ backup.yml archives `/opt/services/authentik/media/` into
 today.
 
 ```bash
-# NEEDS-TASK: authentik postgres dump/restore is not automated in backup.yml
-docker cp authentik-media-<ts>.tar.gz authentik-server:/media/
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=authentik -e backup_file={{ backup_dir }}/authentik-media-<ts>.tar.gz
 ```
 
-Redeploy after media is in place:
+Redeploy after media is in place (the Authentik Postgres dump is still not
+produced by backup.yml):
 
 ```bash
 ansible-playbook playbooks/deploy.yml --tags authentik
@@ -93,7 +113,7 @@ ansible-playbook playbooks/restore.yml -e "service=gitlab" -e "backup_file={{ ba
 restore.yml executes, inside the container:
 
 ```bash
-gitlab-backup restore BACKUP=<ts>
+gitlab-backup restore BACKUP=<epoch> force=yes
 ```
 
 GitLab also needs its `/etc/gitlab/gitlab-secrets.json` matched to the
@@ -130,14 +150,11 @@ Only when `matrix_deploy_enabled=true`. backup.yml dumps with:
 pg_dump -U matrix --clean --if-exists -d matrix -f /tmp/matrix-dump.sql
 ```
 
-```bash
-# NEEDS-TASK: matrix restore is not automated in restore.yml
-docker cp {{ backup_dir }}/matrix-<ts>.sql matrix-postgres:/tmp/restore.sql
-```
+Restore is automated:
 
 ```bash
-# NEEDS-TASK: then replay inside the container
-psql -U matrix -d matrix -f /tmp/restore.sql
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=matrix -e backup_file={{ backup_dir }}/matrix-<ts>.sql
 ```
 
 Synapse media lives under `/matrix/synapse/storage` on the host — it is
@@ -149,19 +166,19 @@ backup.yml makes a hot SQLite copy via python `sqlite3.backup()` into
 `mlflow-<ts>.db`. Restore = stop container, replace file, start:
 
 ```bash
-# NEEDS-TASK: mlflow restore is not automated
-docker cp {{ backup_dir }}/mlflow-<ts>.db mlflow:/mlflow/mlflow.db
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=mlflow -e backup_file={{ backup_dir }}/mlflow-<ts>.db
 ```
 
 ## 7. Meilisearch
 
-backup.yml triggers a snapshot via the API and copies
-`/meili_data/snapshots/.` out. Restore = copy snapshot dir back and
-restart; Meilisearch loads the newest snapshot at boot.
+backup.yml triggers a snapshot via the API and copies the whole
+`/meili_data/snapshots` directory out. Restore copies the snapshot directory
+back and restarts; Meilisearch loads the newest snapshot at boot.
 
 ```bash
-# NEEDS-TASK: meilisearch restore is not automated
-docker cp {{ backup_dir }}/meilisearch-snapshot-<ts>/. meilisearch:/meili_data/snapshots/
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=meilisearch -e backup_file={{ backup_dir }}/meilisearch-snapshot-<ts>
 ```
 
 ## 8. Garage
@@ -170,8 +187,8 @@ backup.yml mirrors all buckets with `mc mirror --overwrite --preserve`.
 Restore is the inverse mirror:
 
 ```bash
-# NEEDS-TASK: garage restore mirror is not automated
-mc mirror --overwrite --preserve "{{ backup_dir }}/garage-<ts>/" garage/
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=garage -e backup_file={{ backup_dir }}/garage-<ts>
 ```
 
 ## 9. Restic (remote snapshots)
@@ -199,10 +216,12 @@ restic restore latest --repo {{ restic_repository }} --password-file=<tmpfile> -
 | Service | RPO (data loss tolerance) | RTO (restore time) | Notes |
 |---------|---------------------------|--------------------|-------|
 | Traefik | 24h | 15 min | configs re-extractable from repo templates |
-| Authentik | 24h | 30 min | media + NEEDS-TASK db |
+| Authentik | 24h | 30 min | media archive automated; DB dump still NEEDS-TASK |
 | GitLab | 24h | 2 h | full gitlab-backup restore |
 | Supabase | 24h | 30 min | pg_dump replay |
-| Matrix | 24h | 1 h | only when deployed |
+| Matrix | 24h | 1 h | automated restore when deployed |
+| MLflow | 24h | 15 min | stop/copy/start automated |
+| Meilisearch | 24h | 15 min | snapshot copy/restart automated |
 | Garage | 24h | 2 h | bucket mirror size-dependent |
 
 Placeholders — measure during the first full DR drill and replace with
@@ -213,6 +232,7 @@ observed values.
 1. Run the synthetic round-trip proof (§0) — must print `SEED_ROWS==RESTORED_ROWS: 3==3`.
 2. Pick the newest backup set in `{{ backup_dir }}` (or restic `latest`).
 3. Restore each stack per its section above, on a scratch host first.
-4. Record actual RTO per service into the table in §10.
-5. Resolve every `NEEDS-TASK` marker into an automated playbook task or
+4. Verify the chosen set with `make backup-verify` before restoring.
+5. Record actual RTO per service into the table in §10.
+6. Resolve every `NEEDS-TASK` marker into an automated playbook task or
    a verified manual step.

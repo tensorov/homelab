@@ -56,3 +56,18 @@
           (exists={{ mlflow_container.exists }},
           running={{ mlflow_container.container.State.Running | default('?') }})
         success_msg: "mlflow container exists and is running"
+    - name: Wait for mlflow container health
+      community.docker.docker_container_info:
+        name: mlflow
+      register: mlflow_health
+      until: mlflow_health.container.State.Health.Status | default('') == 'healthy'
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Assert mlflow healthcheck is healthy
+      ansible.builtin.assert:
+        that:
+          - mlflow_health.container.State.Health.Status | default('') == 'healthy'
+        fail_msg: "mlflow healthcheck did not become healthy"
+        success_msg: "mlflow healthcheck healthy"

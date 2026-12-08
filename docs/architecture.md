@@ -118,7 +118,7 @@ sequenceDiagram
 ## Test pyramid
 
 ```text
-integration  Debian 12 VM: bootstrap + traefik/monitoring/all, alerts/dashboards, first changed>0, second changed=0
+integration  Debian 12 VM: bootstrap + traefik/monitoring/all, metrics/logs/traces, probes/alerts/dashboards, first changed>0, second changed=0
 supply       digest pinning + Renovate + SPDX SBOM; DR dump/restore round-trip
 molecule     twelve syntax scenarios; common/garage/meilisearch/mlflow/monitoring/traefik converge in Docker (local/CI)
 check-mode   renders every playbook with dummy vars

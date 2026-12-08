@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: LLaMA-Factory fine-tuning UI
+    options:
+      llamafactory_enable:
+        type: bool
+        description: "llamafactory enable"
+      llamafactory_data_path:
+        type: str
+        description: "llamafactory data path"
+      llamafactory_container_image:
+        type: str
+        description: "llamafactory container image"
+      llamafactory_container_tag:
+        type: str
+        description: "llamafactory container tag"
+      llamafactory_network:
+        type: str
+        description: "llamafactory network"
+      llamafactory_expose:
+        type: bool
+        description: "llamafactory expose"
+      llamafactory_hostname:
+        type: str
+        description: "llamafactory hostname"
+      llamafactory_models_dir:
+        type: str
+        description: "llamafactory models dir"

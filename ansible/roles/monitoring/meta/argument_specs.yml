@@ -1,0 +1,91 @@
+---
+argument_specs:
+  main:
+    short_description: SOTA observability stack
+    options:
+      monitoring_enable:
+        type: bool
+        description: "monitoring enable"
+      grafana_enable:
+        type: bool
+        description: "grafana enable"
+      prometheus_version:
+        type: str
+        description: "prometheus version"
+      grafana_version:
+        type: str
+        description: "grafana version"
+      loki_version:
+        type: str
+        description: "loki version"
+      tempo_version:
+        type: str
+        description: "tempo version"
+      alertmanager_version:
+        type: str
+        description: "alertmanager version"
+      node_exporter_version:
+        type: str
+        description: "node exporter version"
+      alloy_version:
+        type: str
+        description: "alloy version"
+      cadvisor_version:
+        type: str
+        description: "cadvisor version"
+      blackbox_exporter_version:
+        type: str
+        description: "blackbox exporter version"
+      prometheus_retention:
+        type: str
+        description: "prometheus retention"
+      tempo_retention:
+        type: str
+        description: "tempo retention"
+      monitoring_log_max_age:
+        type: str
+        description: "monitoring log max age"
+      alertmanager_group_wait:
+        type: str
+        description: "alertmanager group wait"
+      alertmanager_group_interval:
+        type: str
+        description: "alertmanager group interval"
+      alertmanager_repeat_interval:
+        type: str
+        description: "alertmanager repeat interval"
+      alertmanager_extra_hosts:
+        type: list
+        elements: str
+        description: "alertmanager extra hosts"
+      monitoring_probe_targets:
+        type: list
+        elements: str
+        description: "monitoring probe targets"
+      monitoring_slo_availability_target:
+        type: float
+        description: "monitoring slo availability target"
+      alloy_http_port:
+        type: int
+        description: "alloy http port"
+      alloy_otlp_grpc_port:
+        type: int
+        description: "alloy otlp grpc port"
+      alloy_otlp_http_port:
+        type: int
+        description: "alloy otlp http port"
+      monitoring_publish_ports:
+        type: bool
+        description: "monitoring publish ports"
+      grafana_admin_user:
+        type: str
+        description: "grafana admin user"
+      grafana_admin_password:
+        type: str
+        description: "grafana admin password"
+      grafana_domain:
+        type: str
+        description: "grafana domain"
+      traefik_network:
+        type: str
+        description: "traefik network"

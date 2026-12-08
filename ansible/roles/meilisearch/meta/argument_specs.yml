@@ -1,0 +1,26 @@
+---
+argument_specs:
+  main:
+    short_description: Meilisearch search engine
+    options:
+      meilisearch_enable:
+        type: bool
+        description: "meilisearch enable"
+      meilisearch_hostname:
+        type: str
+        description: "meilisearch hostname"
+      meilisearch_data_path:
+        type: str
+        description: "meilisearch data path"
+      meilisearch_container_image:
+        type: str
+        description: "meilisearch container image"
+      meilisearch_port:
+        type: int
+        description: "meilisearch port"
+      meilisearch_network:
+        type: str
+        description: "meilisearch network"
+      meilisearch_expose:
+        type: bool
+        description: "meilisearch expose"

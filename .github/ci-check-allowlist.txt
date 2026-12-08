@@ -18,3 +18,7 @@ restore.yml
 
 # rotate-secrets.yml — confirmation guard aborts ('Rotation cancelled.') without explicit opt-in (by design)
 rotate-secrets.yml
+
+# backup_verify.yml — requires a real manifest/artifact set; no production backup
+# exists on the ephemeral CI runner. The DR workflow covers the backup contract.
+backup_verify.yml

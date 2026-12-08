@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Authentik identity provider
+    options:
+      authentik_image:
+        type: str
+        description: "authentik image"
+      authentik_postgres_version:
+        type: str
+        description: "authentik postgres version"
+      authentik_redis_version:
+        type: str
+        description: "authentik redis version"
+      authentik_domain:
+        type: str
+        description: "authentik domain"

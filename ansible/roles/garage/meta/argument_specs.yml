@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Garage S3-compatible object storage
+    options:
+      garage_enable:
+        type: bool
+        description: "garage enable"
+      garage_hostname:
+        type: str
+        description: "garage hostname"
+      garage_data_path:
+        type: str
+        description: "garage data path"
+      garage_meta_path:
+        type: str
+        description: "garage meta path"
+      garage_config_path:
+        type: str
+        description: "garage config path"
+      garage_container_image:
+        type: str
+        description: "garage container image"
+      garage_s3_api_port:
+        type: int
+        description: "garage s3 api port"
+      garage_rpc_port:
+        type: int
+        description: "garage rpc port"
+      garage_s3_web_port:
+        type: int
+        description: "garage s3 web port"
+      garage_admin_port:
+        type: int
+        description: "garage admin port"
+      garage_default_bucket:
+        type: str
+        description: "garage default bucket"
+      garage_network:
+        type: str
+        description: "garage network"

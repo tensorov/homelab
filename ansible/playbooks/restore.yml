@@ -2,22 +2,43 @@
 - name: Load SOPS secrets
   import_playbook: _load-secrets.yml
 
-# restore: restore databases from backup dumps
-# Usage: ansible-playbook restore.yml -e "backup_file=/opt/services/backups/supabase-2026-07-11.sql"
+# restore: restore one service from a backup artifact.
+# Usage:
+#   ansible-playbook playbooks/restore.yml -e 'service=supabase' \
+#     -e 'backup_file=/opt/services/backups/supabase-2026-12-08-2132.sql'
+#
+# Destructive by design: restore is not idempotent. Verify the artifact and
+# run a DR drill before using this against production.
 
-- name: Restore databases
+- name: Restore a service from backup
   hosts: all
-  become: yes
-  gather_facts: yes
+  become: true
+  gather_facts: true
   tags: [restore]
 
-  tasks:
-    - name: Fail if no backup_file specified
-      ansible.builtin.fail:
-        msg: "Usage: ansible-playbook restore.yml -e 'backup_file=/path/to/dump.sql' -e 'service=supabase|gitlab'"
-      when: backup_file is not defined or service is not defined
+  vars:
+    restore_services:
+      - gitlab
+      - supabase
+      - matrix
+      - mlflow
+      - meilisearch
+      - garage
+      - traefik
+      - authentik
 
-    - name: Check backup file exists
+  tasks:
+    - name: Require service and backup_file
+      ansible.builtin.assert:
+        that:
+          - service | default('') | length > 0
+          - backup_file | default('') | length > 0
+          - service | default('') in restore_services
+        fail_msg: >-
+          Usage: -e 'service=<{{ restore_services | join('|') }}>'
+          -e 'backup_file=/path/to/artifact'
+
+    - name: Stat backup artifact
       ansible.builtin.stat:
         path: "{{ backup_file }}"
       register: backup_stat
@@ -25,31 +46,167 @@
 
     - name: Show restore info
       ansible.builtin.debug:
-        msg: "Restoring {{ service }} from {{ backup_file }} ({{ backup_stat.stat.size | default(0) | filesizeformat }})"
+        msg: >-
+          Restoring {{ service }} from {{ backup_file }}
+          ({{ backup_stat.stat.size | default(0) | filesizeformat }})
 
-    - name: Restore Supabase DB
-      when: service == "supabase"
+    - name: Stop services that must be offline for a consistent file restore
+      community.docker.docker_container:
+        name: "{{ item }}"
+        state: stopped
+      loop:
+        - mlflow
+        - meilisearch
+      when: service == item
+
+    - name: Restore GitLab
+      when: service == 'gitlab'
       block:
-        - name: Copy dump into container
-          command:
-            cmd: "docker cp {{ backup_file }} supabase-db:/tmp/restore.sql"
+        - name: Copy GitLab backup into container
+          ansible.builtin.command:
+            cmd: >-
+              docker cp {{ backup_file }}
+              gitlab:/var/opt/gitlab/backups/{{ backup_file | basename }}
           changed_when: true
 
-        - name: Drop and recreate postgres DB
+        - name: Restore GitLab from backup
+          community.docker.docker_container_exec:
+            container: gitlab
+            command: >-
+              gitlab-backup restore
+              BACKUP={{ backup_file | basename | regex_replace('_gitlab_backup\.tar$', '') }}
+              force=yes
+
+    - name: Restore Supabase Postgres
+      when: service == 'supabase'
+      block:
+        - name: Copy dump into Supabase db container
+          ansible.builtin.command:
+            cmd: docker cp {{ backup_file }} supabase-db:/tmp/restore.sql
+          changed_when: true
+
+        - name: Drop and recreate Supabase postgres database
           community.docker.docker_container_exec:
             container: supabase-db
             command: psql -U postgres -c 'DROP DATABASE IF EXISTS postgres; CREATE DATABASE postgres;'
 
-        - name: Restore from dump
+        - name: Replay Supabase dump
           community.docker.docker_container_exec:
             container: supabase-db
             command: psql -U postgres -d postgres -f /tmp/restore.sql
 
-    - name: Restore GitLab
-      when: service == "gitlab"
+    - name: Restore Matrix Postgres
+      when: service == 'matrix'
       block:
-        - name: Restore GitLab from backup
+        - name: Copy Matrix dump into container
+          ansible.builtin.command:
+            cmd: docker cp {{ backup_file }} matrix-postgres:/tmp/restore.sql
+          changed_when: true
+
+        - name: Replay Matrix dump
           community.docker.docker_container_exec:
-            container: gitlab
-            command: gitlab-backup restore BACKUP={{ backup_file | basename | replace('_gitlab_backup.tar', '') }}
-          failed_when: false
+            container: matrix-postgres
+            command: psql -U matrix -d matrix -f /tmp/restore.sql
+
+    - name: Restore MLflow SQLite
+      when: service == 'mlflow'
+      block:
+        - name: Copy MLflow SQLite database into container
+          ansible.builtin.command:
+            cmd: docker cp {{ backup_file }} mlflow:/mlflow/mlflow.db
+          changed_when: true
+
+        - name: Start MLflow
+          community.docker.docker_container:
+            name: mlflow
+            state: started
+
+    - name: Restore Meilisearch snapshots
+      when: service == 'meilisearch'
+      block:
+        - name: Copy Meilisearch snapshots into container
+          ansible.builtin.command:
+            cmd: docker cp {{ backup_file }}/. meilisearch:/meili_data/snapshots/
+          changed_when: true
+
+        - name: Start Meilisearch
+          community.docker.docker_container:
+            name: meilisearch
+            state: started
+
+    - name: Restore Garage buckets
+      when: service == 'garage'
+      block:
+        - name: Require mc for Garage restore
+          ansible.builtin.command:
+            cmd: "{{ mc_binary | default('mc') }} --version"
+          changed_when: false
+
+        - name: Mirror backup into Garage
+          ansible.builtin.command:
+            cmd: >-
+              {{ mc_binary | default('mc') }} mirror --overwrite --preserve
+              "{{ backup_file }}/" garage/
+          changed_when: true
+
+    - name: Restore Traefik config archive
+      when: service == 'traefik'
+      block:
+        - name: Extract Traefik config archive
+          ansible.builtin.unarchive:
+            src: "{{ backup_file }}"
+            dest: /opt/services/traefik
+            remote_src: true
+            extra_opts:
+              - --no-same-owner
+
+    - name: Restore Authentik media archive
+      when: service == 'authentik'
+      block:
+        - name: Extract Authentik media archive
+          ansible.builtin.unarchive:
+            src: "{{ backup_file }}"
+            dest: /opt/services/authentik
+            remote_src: true
+            extra_opts:
+              - --no-same-owner
+
+    - name: Post-restore smoke checks
+      when: not ansible_check_mode
+      block:
+        - name: Check Supabase restored database accepts queries
+          community.docker.docker_container_exec:
+            container: supabase-db
+            command: psql -U postgres -d postgres -tAc 'SELECT 1'
+          changed_when: false
+          when: service == 'supabase'
+
+        - name: Check Matrix restored database accepts queries
+          community.docker.docker_container_exec:
+            container: matrix-postgres
+            command: psql -U matrix -d matrix -tAc 'SELECT 1'
+          changed_when: false
+          when: service == 'matrix'
+
+        - name: Check MLflow database file is present
+          community.docker.docker_container_exec:
+            container: mlflow
+            command: test -s /mlflow/mlflow.db
+          changed_when: false
+          when: service == 'mlflow'
+
+        - name: Check Meilisearch health after restore
+          ansible.builtin.uri:
+            url: http://127.0.0.1:7700/health
+            status_code: 200
+          register: meili_health
+          retries: 30
+          delay: 2
+          until: meili_health.status == 200
+          when: service == 'meilisearch'
+
+        - name: Check Garage is reachable after restore
+          ansible.builtin.command:
+            cmd: "{{ mc_binary | default('mc') }} ls garage/"
+          changed_when: false
+          when: service == 'garage'

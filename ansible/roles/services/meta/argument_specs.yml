@@ -1,0 +1,35 @@
+---
+argument_specs:
+  main:
+    short_description: Auxiliary services (SearXNG, MiroTalk, SMTP, opencode)
+    options:
+      searxng_domain:
+        type: str
+        description: "searxng domain"
+      mirotalk_domain:
+        type: str
+        description: "mirotalk domain"
+      jupyter_domain:
+        type: str
+        description: "jupyter domain"
+      searxng_enable:
+        type: bool
+        description: "searxng enable"
+      mirotalk_enable:
+        type: bool
+        description: "mirotalk enable"
+      jupyter_enable:
+        type: bool
+        description: "jupyter enable"
+      smtp_enable:
+        type: bool
+        description: "smtp enable"
+      opencode_web_enable:
+        type: bool
+        description: "opencode web enable"
+      opencode_webhook_enable:
+        type: bool
+        description: "opencode webhook enable"
+      smtp_username:
+        type: str
+        description: "smtp username"
