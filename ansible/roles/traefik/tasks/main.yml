@@ -1,68 +1,13 @@
 ---
 # traefik: reverse proxy
 
-- name: Create traefik directories
-  file:
-    path: "{{ item }}"
-    state: directory
-    mode: '0755'
-  loop:
-    - /opt/services/traefik
-    - /opt/services/traefik/dynamic
-    - /opt/services/traefik/letsencrypt
-    - /opt/services/traefik/ssl
+- name: Configure Traefik
+  ansible.builtin.include_tasks: config.yml
 
-- name: Deploy docker-compose.yml
-  template:
-    src: docker-compose.yml.j2
-    dest: /opt/services/traefik/docker-compose.yml
-    mode: '0644'
-  notify: restart traefik
+- name: Deploy Traefik with Docker Compose
+  ansible.builtin.include_tasks: compose.yml
+  when: traefik_deploy_mode | default('compose') == 'compose'
 
-- name: Deploy traefik static config
-  template:
-    src: traefik.yml.j2
-    dest: /opt/services/traefik/traefik.yml
-    mode: '0644'
-  notify: restart traefik
-
-- name: Deploy dynamic config
-  template:
-    src: config.yml.j2
-    dest: /opt/services/traefik/dynamic/config.yml
-    mode: '0644'
-  notify: restart traefik
-
-- name: Deploy service-specific dynamic configs
-  template:
-    src: "{{ item }}.j2"
-    dest: "/opt/services/traefik/dynamic/{{ item }}"
-    mode: '0644'
-  loop: "{{ traefik_service_dynamic_configs }}"
-  notify: restart traefik
-  when:
-    - deploy_all_services | default(true)
-    - traefik_public_routes_enable | default(false)
-
-- name: Remove service-specific dynamic configs when public routes are disabled
-  ansible.builtin.file:
-    path: "/opt/services/traefik/dynamic/{{ item }}"
-    state: absent
-  loop: "{{ traefik_service_dynamic_configs }}"
-  notify: restart traefik
-  when: not (traefik_public_routes_enable | default(false))
-
-- name: Deploy .env
-  template:
-    src: env.j2
-    dest: /opt/services/traefik/.env
-    mode: '0600'
-  no_log: true
-  notify: restart traefik
-
-- name: Start Traefik
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/traefik
-    state: "{{ 'restarted' if traefik_force_restart | default(false) else 'present' }}"
-  register: traefik_output
-  when: not ansible_check_mode
+- name: Deploy Traefik as a Swarm stack
+  ansible.builtin.include_tasks: swarm.yml
+  when: traefik_deploy_mode | default('compose') == 'swarm'

@@ -3,4 +3,19 @@
   community.docker.docker_compose_v2:
     project_src: /opt/services/traefik
     state: restarted
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - traefik_deploy_mode | default('compose') == 'compose'
+
+- name: redeploy traefik stack
+  community.docker.docker_stack:
+    name: "{{ traefik_stack_name }}"
+    compose:
+      - /opt/services/traefik/stack.yml
+    prune: false
+    resolve_image: never
+    detach: "{{ traefik_stack_detach }}"
+  when:
+    - not ansible_check_mode
+    - traefik_deploy_mode | default('compose') == 'swarm'
+    - inventory_hostname == (swarm_primary_manager | default(groups.get('swarm_managers', []) | first | default('')))

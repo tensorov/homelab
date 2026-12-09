@@ -47,3 +47,36 @@ argument_specs:
         type: bool
         default: false
         description: Force a container restart instead of a plain converge.
+      traefik_deploy_mode:
+        type: str
+        default: compose
+        choices: [compose, swarm]
+        description: >-
+          Deployment path. compose keeps the single-host Docker Compose
+          behavior; swarm deploys Traefik as an opt-in Swarm stack.
+      traefik_stack_name:
+        type: str
+        default: traefik
+        description: Docker Swarm stack (and service) name.
+      traefik_stack_network:
+        type: str
+        default: traefik_swarm
+        description: >-
+          Overlay network shared by the Swarm stack. Must differ from the
+          Compose bridge in traefik_network.
+      traefik_swarm_cutover:
+        type: bool
+        default: false
+        description: >-
+          Allow the Swarm path to stop an existing Compose Traefik before
+          deploying the stack. Volumes are preserved.
+      traefik_swarm_update_parallelism:
+        type: int
+        default: 1
+        description: Number of stack tasks updated in parallel during a redeploy.
+      traefik_stack_detach:
+        type: bool
+        default: false
+        description: >-
+          Wait for stack convergence. Set true only for environments where
+          tasks cannot be scheduled (for example nested-Docker Molecule tests).

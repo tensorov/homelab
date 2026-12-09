@@ -1,0 +1,53 @@
+---
+# Single-node Swarm pilot for the Traefik stack deployment path.
+dependency:
+  name: galaxy
+  options:
+    requirements-file: ${MOLECULE_PROJECT_DIRECTORY}/../requirements.yml
+driver:
+  name: docker
+platforms:
+  - name: edge1
+    image: "${MOLECULE_IMAGE:-geerlingguy/docker-debian12-ansible@sha256:324494545c4da6fd1604c3fd702840a37242410254950d855199a4a540e592cf}"
+    pre_build_image: true
+    command: /lib/systemd/systemd
+    privileged: true
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    cgroupns_mode: host
+    groups:
+      - swarm_managers
+      - edge
+provisioner:
+  name: ansible
+  config_options:
+    defaults:
+      stdout_callback: default
+      callback_result_format: yaml
+      ansible_python_interpreter: /usr/bin/python3
+  env:
+    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/../roles
+  inventory:
+    group_vars:
+      all:
+        swarm_enabled: true
+        swarm_primary_manager: edge1
+        swarm_traefik_network: traefik_swarm
+        # Nested Docker cannot install the encrypted-overlay VXLAN mangle rules;
+        # the dedicated swarm scenarios still assert encryption on a real path.
+        swarm_traefik_network_encrypted: false
+        traefik_deploy_mode: swarm
+        traefik_stack_network: traefik_swarm
+        traefik_stack_detach: true
+        domain: test.example.com
+        acme_email: test@example.com
+        cf_api_email: test@example.com
+        cf_dns_api_token: test-cf-token
+        deploy_all_services: false
+        traefik_public_routes_enable: false
+        traefik_acme_enable: false
+        swarm_node_labels:
+          platform.role: manager
+          platform.edge: "true"
+verifier:
+  name: ansible

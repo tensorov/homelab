@@ -1,0 +1,98 @@
+---
+- name: Verify — swarm-traefik
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Read the Traefik stack service
+      ansible.builtin.command:
+        argv: [docker, service, inspect, traefik_traefik]
+      register: traefik_swarm_service
+      changed_when: false
+      retries: 10
+      delay: 2
+      until: traefik_swarm_service.rc == 0
+
+    - name: Assert the Traefik stack service exists
+      ansible.builtin.assert:
+        that:
+          - traefik_swarm_service.rc == 0
+        fail_msg: "Traefik stack service was not created"
+      when: traefik_swarm_service.rc is defined
+
+    - name: Read service placement and update policy
+      ansible.builtin.command:
+        argv: [docker, service, inspect, traefik_traefik, "--format", "{{ '{{' }}json .Spec{{ '}}' }}"]
+      register: traefik_swarm_spec
+      changed_when: false
+
+    - name: Assert global placement, edge constraint, and stop-first updates
+      ansible.builtin.assert:
+        that:
+          - traefik_swarm_spec.stdout is contains('"Global":{}')
+          - traefik_swarm_spec.stdout is search('node.labels.platform.edge == true')
+          - traefik_swarm_spec.stdout is search('"Order":"stop-first"')
+        fail_msg: >-
+          Unexpected Traefik service spec: {{ traefik_swarm_spec.stdout }}
+
+    - name: Read published host ports
+      ansible.builtin.command:
+        argv: [docker, service, inspect, traefik_traefik, "--format", "{{ '{{' }}json .Endpoint.Ports{{ '}}' }}"]
+      register: traefik_swarm_ports
+      changed_when: false
+
+    - name: Assert host-mode 80 and 443
+      ansible.builtin.assert:
+        that:
+          - traefik_swarm_ports.stdout is search('"PublishedPort":80')
+          - traefik_swarm_ports.stdout is search('"PublishedPort":443')
+          - traefik_swarm_ports.stdout is search('"PublishMode":"host"')
+        fail_msg: >-
+          Unexpected published ports: {{ traefik_swarm_ports.stdout }}
+
+    - name: Read the Swarm overlay driver
+      ansible.builtin.command:
+        argv: [docker, network, inspect, traefik_swarm, "--format", "{{ '{{' }}.Driver{{ '}}' }}"]
+      register: traefik_swarm_network
+      changed_when: false
+
+    - name: Assert the stack uses the Swarm overlay
+      ansible.builtin.assert:
+        that:
+          - traefik_swarm_network.stdout | trim == 'overlay'
+        fail_msg: >-
+          traefik_swarm driver is
+          {{ traefik_swarm_network.stdout | default('?') | trim }}
+
+    - name: Read the rendered static config
+      ansible.builtin.slurp:
+        src: /opt/services/traefik/traefik.yml
+      register: traefik_swarm_static_raw
+      changed_when: false
+
+    - name: Assert the Swarm provider is active
+      ansible.builtin.assert:
+        that:
+          - "'swarm:' in traefik_swarm_static"
+          - "'network: traefik_swarm' in traefik_swarm_static"
+        fail_msg: "Rendered traefik.yml does not select the Swarm provider"
+      vars:
+        traefik_swarm_static: "{{ traefik_swarm_static_raw.content | b64decode }}"
+
+    - name: Read the rendered stack definition
+      ansible.builtin.slurp:
+        src: /opt/services/traefik/stack.yml
+      register: traefik_swarm_stack_raw
+      changed_when: false
+
+    - name: Assert the stack file is Swarm-safe
+      ansible.builtin.assert:
+        that:
+          - "'container_name:' not in traefik_swarm_stack"
+          - "'env_file:' not in traefik_swarm_stack"
+          - "'mode: global' in traefik_swarm_stack"
+          - "'mode: host' in traefik_swarm_stack"
+          - "'node.labels.platform.edge == true' in traefik_swarm_stack"
+        fail_msg: "Rendered stack.yml contains Compose-only or unsafe keys"
+      vars:
+        traefik_swarm_stack: "{{ traefik_swarm_stack_raw.content | b64decode }}"

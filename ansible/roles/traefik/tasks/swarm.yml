@@ -1,0 +1,101 @@
+---
+# traefik: opt-in Docker Swarm stack deployment path.
+#
+# This pilot keeps Traefik on the Compose bridge until an operator opts in with
+# `traefik_deploy_mode=swarm`. ACME stays Compose-only until a secret-aware
+# cutover lands, and Traefik must run on managers because it mounts the local
+# Docker socket.
+
+- name: Assert Swarm is enabled
+  ansible.builtin.assert:
+    that:
+      - swarm_enabled | default(false) | bool
+    fail_msg: >-
+      traefik_deploy_mode=swarm requires swarm_enabled=true. Run the swarm
+      playbook first, or set traefik_deploy_mode=compose.
+    quiet: true
+
+- name: Assert Traefik deploy mode is swarm
+  ansible.builtin.assert:
+    that:
+      - traefik_deploy_mode == 'swarm'
+    fail_msg: >-
+      This task file only runs when traefik_deploy_mode=swarm.
+    quiet: true
+
+- name: Assert ACME is disabled for the Swarm pilot
+  ansible.builtin.assert:
+    that:
+      - not (traefik_acme_enable | default(false) | bool)
+    fail_msg: >-
+      The Swarm Traefik pilot does not support ACME yet. Keep
+      traefik_acme_enable=false until a secret-aware cutover lands, or use
+      traefik_deploy_mode=compose.
+    quiet: true
+
+- name: Assert the Swarm overlay network is valid
+  ansible.builtin.assert:
+    that:
+      - traefik_stack_network | length > 0
+      - traefik_stack_network != traefik_network
+    fail_msg: >-
+      traefik_stack_network must be non-empty and must not reuse the Compose
+      bridge name {{ traefik_network }}. Expected the overlay created by the
+      swarm role (default traefik_swarm).
+    quiet: true
+
+- name: Assert every edge host is a Swarm manager
+  ansible.builtin.assert:
+    that:
+      - >-
+        (groups.get('edge', []) | difference(groups.get('swarm_managers', []))
+        | length) == 0
+    fail_msg: >-
+      Traefik runs on the local Docker socket and must be placed on Swarm
+      managers only. These edge hosts are not managers:
+      {{ groups.get('edge', []) | difference(groups.get('swarm_managers', [])) }}
+    quiet: true
+
+- name: Inspect for a standalone Traefik container
+  community.docker.docker_container_info:
+    name: traefik
+  register: traefik_standalone
+  failed_when: false
+
+- name: Refuse to deploy the Swarm stack over a running Compose Traefik
+  ansible.builtin.assert:
+    that:
+      - traefik_swarm_cutover | bool
+    fail_msg: >-
+      A standalone container named traefik is running. Stop the Compose Traefik
+      or set traefik_swarm_cutover=true to stop the Compose project and deploy
+      the Swarm stack. Volumes are preserved.
+    quiet: true
+  when:
+    - traefik_standalone.exists | default(false)
+    - traefik_standalone.container.State.Running | default(false)
+
+- name: Stop the Compose Traefik project before the Swarm cutover
+  community.docker.docker_compose_v2:
+    project_src: /opt/services/traefik
+    state: stopped
+  when:
+    - traefik_swarm_cutover | bool
+    - traefik_standalone.exists | default(false)
+
+- name: Deploy Traefik Swarm stack definition
+  ansible.builtin.template:
+    src: stack.yml.j2
+    dest: /opt/services/traefik/stack.yml
+    mode: '0644'
+
+- name: Deploy Traefik Swarm stack
+  community.docker.docker_stack:
+    name: "{{ traefik_stack_name }}"
+    compose:
+      - /opt/services/traefik/stack.yml
+    prune: false
+    resolve_image: never
+    detach: "{{ traefik_stack_detach }}"
+  register: traefik_stack_output
+  when: not ansible_check_mode

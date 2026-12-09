@@ -1,0 +1,42 @@
+# {{ ansible_managed }}
+
+version: "3.8"
+
+services:
+  traefik:
+    image: {{ traefik_image }}
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: host
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/services/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - /opt/services/traefik/dynamic:/etc/traefik/dynamic:ro
+      - /opt/services/traefik/letsencrypt:/letsencrypt
+    networks:
+      - {{ traefik_stack_network }}
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.labels.platform.edge == true
+      update_config:
+        order: stop-first
+        parallelism: {{ traefik_swarm_update_parallelism }}
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 0
+
+networks:
+  {{ traefik_stack_network }}:
+    external: true
+    name: {{ traefik_stack_network }}

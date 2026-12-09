@@ -35,10 +35,17 @@ certificatesResolvers:
 
 # Providers
 providers:
+{% if traefik_deploy_mode | default('compose') == 'swarm' %}
+  swarm:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+    network: {{ traefik_stack_network }}
+{% else %}
   docker:
     endpoint: "unix:///var/run/docker.sock"
     exposedByDefault: false
     network: traefik
+{% endif %}
 
   file:
     directory: /etc/traefik/dynamic

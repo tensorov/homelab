@@ -52,6 +52,7 @@
     name:
       - docker
       - jsondiff
+      - pyyaml
     state: present
     # PEP 668: only Debian 12+ / Ubuntu 24.04+ need the externally-managed override.
     break_system_packages: >-

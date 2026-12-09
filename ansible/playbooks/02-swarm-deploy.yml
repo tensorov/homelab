@@ -1,0 +1,45 @@
+---
+# 02-swarm-deploy: deploy selected stacks onto an initialized Swarm cluster.
+#
+# First slice: Traefik as a global edge service. Configuration is rendered on
+# every edge node; the stack is deployed once from the primary manager. The
+# Compose deploy path remains the default and is untouched.
+
+- name: Load SOPS secrets
+  import_playbook: _load-secrets.yml
+
+- name: Render Traefik config on edge nodes
+  hosts: edge
+  gather_facts: true
+  become: true
+  vars:
+    traefik_deploy_mode: swarm
+    traefik_stack_network: "{{ swarm_traefik_network | default('traefik_swarm') }}"
+
+  tasks:
+    - name: Render shared Traefik configuration
+      ansible.builtin.include_role:
+        name: traefik
+        tasks_from: config.yml
+      when:
+        - swarm_enabled | default(false) | bool
+        - traefik_deploy_mode | default('compose') == 'swarm'
+
+- name: Deploy the Traefik Swarm stack
+  hosts: swarm_managers
+  gather_facts: true
+  become: true
+  vars:
+    traefik_deploy_mode: swarm
+    traefik_stack_network: "{{ swarm_traefik_network | default('traefik_swarm') }}"
+
+  tasks:
+    - name: Deploy Traefik as a global stack service
+      ansible.builtin.include_role:
+        name: traefik
+        tasks_from: swarm.yml
+      when:
+        - swarm_enabled | default(false) | bool
+        - traefik_deploy_mode | default('compose') == 'swarm'
+        - inventory_hostname == (swarm_primary_manager | default(groups.get('swarm_managers', []) | first | default('')))
+      tags: [traefik, swarm]

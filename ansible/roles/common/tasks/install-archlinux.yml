@@ -12,6 +12,7 @@
       - logrotate
       - python-docker
       - python-jsondiff
+      - python-yaml
     state: present
     update_cache: true
   become: true

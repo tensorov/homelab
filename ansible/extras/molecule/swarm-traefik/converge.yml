@@ -1,0 +1,52 @@
+---
+- name: Converge — swarm-traefik
+  hosts: all
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure Docker config directory exists
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        mode: '0755'
+
+    - name: Configure nested Docker storage driver
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        mode: '0644'
+        content: |
+          {"storage-driver": "vfs"}
+
+  tasks:
+    - name: Install the Docker baseline
+      ansible.builtin.include_role:
+        name: common
+
+    - name: Initialize Swarm
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: init.yml
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Finalize Swarm
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: finalize.yml
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Render Traefik configuration
+      ansible.builtin.include_role:
+        name: traefik
+        tasks_from: config.yml
+
+    - name: Deploy Traefik stack
+      ansible.builtin.include_role:
+        name: traefik
+        tasks_from: swarm.yml
+      when: inventory_hostname == swarm_primary_manager

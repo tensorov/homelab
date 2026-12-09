@@ -37,5 +37,6 @@
     name:
       - docker
       - jsondiff
+      - pyyaml
     state: present
   become: true

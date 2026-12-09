@@ -6,6 +6,23 @@
 traefik_image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
 # External Docker network for inter-service communication
 traefik_network: traefik
+
+# Deployment path. `compose` keeps the legacy single-host Docker Compose
+# behavior; `swarm` deploys Traefik as an opt-in Docker Swarm stack.
+traefik_deploy_mode: compose
+# Swarm stack/service name.
+traefik_stack_name: traefik
+# Overlay network shared by the Swarm stack. This must stay distinct from the
+# Compose bridge in `traefik_network` so a host can be cut over without
+# recreating its bridge; the swarm role creates it as `traefik_swarm`.
+traefik_stack_network: "{{ swarm_traefik_network | default('traefik_swarm') }}"
+# Allow the Swarm path to stop an existing Compose Traefik before deploying.
+traefik_swarm_cutover: false
+# Number of stack tasks updated in parallel during a redeploy.
+traefik_swarm_update_parallelism: 1
+# Wait for stack convergence by default. Molecule sets true because nested
+# Docker lacks the kernel VXLAN support needed to run overlay tasks.
+traefik_stack_detach: false
 # Fully qualified domain for the Traefik dashboard
 traefik_dashboard_domain: "traefik.{{ domain }}"
 # Log verbosity level (INFO, DEBUG, WARN, ERROR)
