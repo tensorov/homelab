@@ -38,6 +38,7 @@
     that:
       - traefik_stack_network | length > 0
       - traefik_stack_network != traefik_network
+      - traefik_swarm_published_ports | length > 0
     fail_msg: >-
       traefik_stack_network must be non-empty and must not reuse the Compose
       bridge name {{ traefik_network }}. Expected the overlay created by the
@@ -70,6 +71,39 @@
       A standalone container named traefik is running. Stop the Compose Traefik
       or set traefik_swarm_cutover=true to stop the Compose project and deploy
       the Swarm stack. Volumes are preserved.
+    quiet: true
+  when:
+    - traefik_standalone.exists | default(false)
+    - traefik_standalone.container.State.Running | default(false)
+
+- name: Read published ports on the standalone Traefik
+  ansible.builtin.set_fact:
+    traefik_standalone_ports: >-
+      {{
+        (traefik_standalone.container.HostConfig.PortBindings | default({}))
+        | dict2items
+        | map(attribute='key')
+        | map('regex_replace', '/.*$', '')
+        | map('int')
+        | sort
+      }}
+  when:
+    - traefik_standalone.exists | default(false)
+    - traefik_standalone.container.State.Running | default(false)
+
+- name: Assert the Swarm stack preserves every published Compose port
+  ansible.builtin.assert:
+    that:
+      - >-
+        (traefik_standalone_ports | default([]))
+        | difference(traefik_swarm_published_ports | map('int') | list)
+        | length == 0
+    fail_msg: >-
+      The running Compose Traefik publishes
+      {{ traefik_standalone_ports | default([]) }}, but the Swarm stack only
+      publishes {{ traefik_swarm_published_ports | map('int') | list }}.
+      Add the missing ports to traefik_swarm_published_ports and the matching
+      entrypoints, or stop Compose without cutover.
     quiet: true
   when:
     - traefik_standalone.exists | default(false)

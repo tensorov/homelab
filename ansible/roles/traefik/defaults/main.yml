@@ -18,6 +18,12 @@ traefik_stack_name: traefik
 traefik_stack_network: "{{ swarm_traefik_network | default('traefik_swarm') }}"
 # Allow the Swarm path to stop an existing Compose Traefik before deploying.
 traefik_swarm_cutover: false
+# Host-mode ports published by the Swarm stack. Keep this in sync with the
+# entrypoints in traefik.yml.j2. The cutover guard refuses to drop ports that
+# the running Compose Traefik already publishes.
+traefik_swarm_published_ports:
+  - 80
+  - 443
 # Number of stack tasks updated in parallel during a redeploy.
 traefik_swarm_update_parallelism: 1
 # Wait for stack convergence by default. Molecule sets true because nested

@@ -6,14 +6,12 @@ services:
   traefik:
     image: {{ traefik_image }}
     ports:
-      - target: 80
-        published: 80
+{% for port in traefik_swarm_published_ports %}
+      - target: {{ port | int }}
+        published: {{ port | int }}
         protocol: tcp
         mode: host
-      - target: 443
-        published: 443
-        protocol: tcp
-        mode: host
+{% endfor %}
     security_opt:
       - no-new-privileges:true
     volumes:

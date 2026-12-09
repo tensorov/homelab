@@ -149,6 +149,10 @@ and long startup. UFW and sysctl assertions in `common` run only when
   the rendered stack, deployment call, and service spec with
   `traefik_stack_detach=true`; the overlay task/data plane must be validated on a
   real host. `swarm` and `swarm-cluster` still verify overlay creation/options.
+- **Cutover port loss is guarded.** When `traefik_swarm_cutover=true`, the
+  playbook refuses to stop Compose Traefik if it publishes ports missing from
+  `traefik_swarm_published_ports` (default `80`, `443`); add the missing ports
+  and matching entrypoints deliberately.
 - **CI converge is not every scenario:** it runs `common`, `garage`,
   `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`,
   `swarm-traefik`, and `traefik`. `litellm` and

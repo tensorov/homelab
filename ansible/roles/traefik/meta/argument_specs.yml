@@ -70,6 +70,13 @@ argument_specs:
         description: >-
           Allow the Swarm path to stop an existing Compose Traefik before
           deploying the stack. Volumes are preserved.
+      traefik_swarm_published_ports:
+        type: list
+        elements: int
+        default: [80, 443]
+        description: >-
+          Host-mode ports published by the Swarm stack. The cutover guard
+          refuses to drop ports already published by the Compose Traefik.
       traefik_swarm_update_parallelism:
         type: int
         default: 1
