@@ -1,0 +1,27 @@
+---
+# swarm: opt-in Docker Swarm cluster baseline.
+#
+# Existing single-host Compose remains the default. Set swarm_enabled=true only
+# after the hosts are bootstrapped and the inventory topology is valid.
+
+swarm_enabled: false
+
+# First inventory manager owns initialization, tokens, labels, and the overlay.
+swarm_primary_manager: "{{ groups.get('swarm_managers', []) | first | default('') }}"
+
+# Address other nodes use to reach this node. Override when the default route
+# is not the private/public Swarm network.
+swarm_advertise_addr: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+swarm_data_path_addr: "{{ swarm_advertise_addr }}"
+swarm_listen_addr: "0.0.0.0:2377"
+swarm_autolock_managers: false
+
+# The overlay that Swarm services and the edge Traefik share. Keep it distinct
+# from the existing Compose bridge named `traefik` so a host can be migrated
+# without recreating or renaming its bridge network.
+swarm_traefik_network: "traefik_swarm"
+swarm_traefik_network_attachable: true
+swarm_traefik_network_encrypted: true
+
+# Apply inventory labels to every node through the manager.
+swarm_node_labels_state: merge

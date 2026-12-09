@@ -1,0 +1,64 @@
+---
+# Label nodes and create the encrypted overlay from the primary manager.
+
+- name: Read Swarm cluster nodes
+  community.docker.docker_swarm_info:
+    nodes: true
+  register: swarm_cluster
+  no_log: true
+
+- name: Assert every inventory node joined the Swarm
+  ansible.builtin.assert:
+    that:
+      - swarm_cluster.nodes | length == (groups.get('swarm_managers', []) + groups.get('swarm_workers', [])) | length
+    fail_msg: >-
+      Swarm has {{ swarm_cluster.nodes | length }} nodes, expected
+      {{ (groups.get('swarm_managers', []) + groups.get('swarm_workers', [])) | length }}.
+
+- name: Apply inventory node labels
+  community.docker.docker_node:
+    hostname: >-
+      {{
+        hostvars[item].swarm_node_name
+        | default(hostvars[item].ansible_facts['hostname'] | default(item))
+      }}
+    labels: "{{ hostvars[item].swarm_node_labels | default({}) }}"
+    labels_state: "{{ swarm_node_labels_state }}"
+  loop: "{{ groups.get('swarm_managers', []) + groups.get('swarm_workers', []) }}"
+  when:
+    - hostvars[item].swarm_node_labels is defined
+    - hostvars[item].swarm_node_labels | length > 0
+
+- name: Create encrypted Traefik overlay network
+  community.docker.docker_network:
+    name: "{{ swarm_traefik_network }}"
+    driver: overlay
+    attachable: "{{ swarm_traefik_network_attachable }}"
+    driver_options:
+      encrypted: "true"
+    state: present
+  when: swarm_traefik_network_encrypted | bool
+
+- name: Create unencrypted Traefik overlay network
+  community.docker.docker_network:
+    name: "{{ swarm_traefik_network }}"
+    driver: overlay
+    attachable: "{{ swarm_traefik_network_attachable }}"
+    state: present
+  when: not swarm_traefik_network_encrypted | bool
+
+- name: Read the Traefik overlay network
+  community.docker.docker_network_info:
+    name: "{{ swarm_traefik_network }}"
+  register: swarm_traefik_network_info
+
+- name: Assert the Traefik overlay is encrypted
+  ansible.builtin.assert:
+    that:
+      - swarm_traefik_network_info.network.Driver == 'overlay'
+      - >-
+        (not swarm_traefik_network_encrypted)
+        or (swarm_traefik_network_info.network.Options.encrypted | default('false')) == 'true'
+    fail_msg: >-
+      Traefik network {{ swarm_traefik_network }} is not the expected encrypted
+      overlay: {{ swarm_traefik_network_info.network | default({}) }}

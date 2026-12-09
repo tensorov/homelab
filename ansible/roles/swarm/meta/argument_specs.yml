@@ -1,0 +1,32 @@
+---
+argument_specs:
+  main:
+    short_description: Docker Swarm cluster baseline
+    options:
+      swarm_enabled:
+        type: bool
+        description: "Enable Swarm cluster management"
+      swarm_advertise_addr:
+        type: str
+        description: "Address advertised to other Swarm nodes"
+      swarm_data_path_addr:
+        type: str
+        description: "Address used for Swarm data-path traffic"
+      swarm_listen_addr:
+        type: str
+        description: "Swarm manager listen address"
+      swarm_autolock_managers:
+        type: bool
+        description: "Lock manager data with an unlock key"
+      swarm_traefik_network:
+        type: str
+        description: "Overlay network shared by edge and services"
+      swarm_traefik_network_attachable:
+        type: bool
+        description: "Allow standalone containers to attach"
+      swarm_traefik_network_encrypted:
+        type: bool
+        description: "Enable IPsec encryption for the overlay"
+      swarm_node_labels_state:
+        type: str
+        description: "merge or replace inventory labels"

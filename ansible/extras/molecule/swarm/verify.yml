@@ -1,0 +1,62 @@
+---
+- name: Verify — swarm
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Read local Swarm state
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.Swarm.LocalNodeState{{ '}}' }}"]
+      register: swarm_verify_state
+      changed_when: false
+
+    - name: Assert Swarm is active
+      ansible.builtin.assert:
+        that:
+          - swarm_verify_state.stdout | trim == 'active'
+        fail_msg: "Swarm state is {{ swarm_verify_state.stdout | default('unknown') | trim }}"
+
+    - name: Assert this node is a manager
+      community.docker.docker_swarm_info:
+      register: swarm_verify_info
+      no_log: true
+
+    - name: Check manager role
+      ansible.builtin.assert:
+        that:
+          - swarm_verify_info.docker_swarm_manager | bool
+        fail_msg: "Node is not a Swarm manager"
+
+    - name: Read the overlay driver
+      ansible.builtin.command:
+        argv: [docker, network, inspect, "{{ swarm_traefik_network }}", "--format", "{{ '{{' }}.Driver{{ '}}' }}"]
+      register: swarm_verify_driver
+      changed_when: false
+
+    - name: Read the overlay encryption option
+      ansible.builtin.command:
+        argv: [docker, network, inspect, "{{ swarm_traefik_network }}", "--format", "{{ '{{' }}index .Options \"encrypted\"{{ '}}' }}"]
+      register: swarm_verify_encrypted
+      changed_when: false
+
+    - name: Assert the Traefik network is an encrypted overlay
+      ansible.builtin.assert:
+        that:
+          - swarm_verify_driver.stdout | trim == 'overlay'
+          - swarm_verify_encrypted.stdout | trim == 'true'
+        fail_msg: >-
+          overlay driver={{ swarm_verify_driver.stdout | default('?') | trim }},
+          encrypted={{ swarm_verify_encrypted.stdout | default('?') | trim }}
+
+    - name: Read local node labels
+      ansible.builtin.command:
+        argv: [docker, node, inspect, self, "--format", "{{ '{{' }}json .Spec.Labels{{ '}}' }}"]
+      register: swarm_verify_labels
+      changed_when: false
+
+    - name: Assert inventory labels were applied
+      ansible.builtin.assert:
+        that:
+          - swarm_verify_labels.stdout is contains('platform.role')
+          - swarm_verify_labels.stdout is contains('manager')
+        fail_msg: "Node labels missing: {{ swarm_verify_labels.stdout | default('') }}"

@@ -1,0 +1,18 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  tasks:
+    - name: Install the Docker baseline
+      ansible.builtin.include_role:
+        name: common
+
+    - name: Initialize Swarm
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: init.yml
+
+    - name: Finalize Swarm
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: finalize.yml

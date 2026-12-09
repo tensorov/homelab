@@ -1,0 +1,6 @@
+---
+# The Debian Molecule image provides systemd and Python; no extra prep needed.
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks: []

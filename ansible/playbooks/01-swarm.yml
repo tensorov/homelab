@@ -1,0 +1,55 @@
+---
+# 01-swarm: opt-in Docker Swarm cluster baseline.
+#
+# This playbook does not migrate services. It initializes the first manager,
+# joins the remaining managers/workers, applies inventory node labels, and
+# creates the encrypted Traefik overlay used by later Swarm stacks.
+#
+# Usage:
+#   ansible-playbook playbooks/01-swarm.yml -e swarm_enabled=true
+#   ansible-playbook inventories/staging/playbooks/01-swarm.yml -e swarm_enabled=true
+
+- name: Initialize the primary Swarm manager
+  hosts: swarm_managers
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Initialize Swarm on the first inventory manager
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: init.yml
+      when:
+        - swarm_enabled | default(false) | bool
+        - inventory_hostname == (swarm_primary_manager | default(groups.get('swarm_managers', []) | first | default('')))
+      tags: [swarm]
+
+- name: Join managers and workers
+  hosts: swarm_managers:swarm_workers
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Join non-primary Swarm nodes
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: join.yml
+      when:
+        - swarm_enabled | default(false) | bool
+        - inventory_hostname != (swarm_primary_manager | default(groups.get('swarm_managers', []) | first | default('')))
+      tags: [swarm]
+
+- name: Finalize the Swarm cluster
+  hosts: swarm_managers
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Label nodes and create the overlay
+      ansible.builtin.include_role:
+        name: swarm
+        tasks_from: finalize.yml
+      when:
+        - swarm_enabled | default(false) | bool
+        - inventory_hostname == (swarm_primary_manager | default(groups.get('swarm_managers', []) | first | default('')))
+      tags: [swarm]

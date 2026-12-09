@@ -1,0 +1,9 @@
+---
+# Entry point when the role is included without tasks_from.
+- name: Include Swarm initialization
+  ansible.builtin.include_tasks: init.yml
+  when: inventory_hostname == swarm_primary_manager
+
+- name: Include Swarm join
+  ansible.builtin.include_tasks: join.yml
+  when: inventory_hostname != swarm_primary_manager

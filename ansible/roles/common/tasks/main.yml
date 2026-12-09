@@ -34,6 +34,7 @@
     name: "{{ traefik_network | default('traefik') }}"
     driver: bridge
     state: present
+  when: not (swarm_enabled | default(false) | bool)
 
 - name: Hardening baseline
   ansible.builtin.include_tasks: hardening.yml

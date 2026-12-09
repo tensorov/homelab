@@ -1,0 +1,60 @@
+---
+# Initialize the first manager and publish join facts for the next plays.
+
+- name: Validate Swarm bootstrap inputs
+  ansible.builtin.assert:
+    that:
+      - groups.get('swarm_managers', []) | length > 0
+      - groups.get('swarm_managers', []) | length % 2 == 1
+      - swarm_advertise_addr | length > 0
+    fail_msg: >-
+      Swarm needs an odd, non-empty manager group and a routable
+      swarm_advertise_addr on {{ inventory_hostname }}.
+
+- name: Inspect existing Swarm state
+  community.docker.docker_swarm_info:
+  register: swarm_init_before
+  failed_when: false
+  no_log: true
+
+- name: Initialize the Swarm
+  community.docker.docker_swarm:
+    state: present
+    advertise_addr: "{{ swarm_advertise_addr }}"
+    listen_addr: "{{ swarm_listen_addr }}"
+    data_path_addr: "{{ swarm_data_path_addr }}"
+    autolock_managers: "{{ swarm_autolock_managers }}"
+  when:
+    - not ansible_check_mode
+    - not (swarm_init_before.docker_swarm_active | default(false) | bool)
+  no_log: true
+
+- name: Read Swarm join facts
+  community.docker.docker_swarm_info:
+  register: swarm_init_after
+  when: not ansible_check_mode
+  no_log: true
+
+- name: Assert the primary node is a Swarm manager
+  ansible.builtin.assert:
+    that:
+      - swarm_init_after.docker_swarm_active | default(false) | bool
+      - swarm_init_after.docker_swarm_manager | default(false) | bool
+    fail_msg: >-
+      {{ inventory_hostname }} did not become a Swarm manager.
+  when: not ansible_check_mode
+
+- name: Publish join facts to the other plays
+  ansible.builtin.set_fact:
+    swarm_primary_addr: "{{ swarm_advertise_addr }}"
+    swarm_manager_token: "{{ swarm_init_after.swarm_facts.JoinTokens.Manager }}"
+    swarm_worker_token: "{{ swarm_init_after.swarm_facts.JoinTokens.Worker }}"
+  when: not ansible_check_mode
+  no_log: true
+
+- name: Report check-mode Swarm initialization
+  ansible.builtin.debug:
+    msg: >-
+      CHECK MODE: would initialize Swarm on {{ inventory_hostname }}
+      at {{ swarm_advertise_addr }}.
+  when: ansible_check_mode

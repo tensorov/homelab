@@ -1,4 +1,19 @@
 ---
+- name: Guard deployment mode
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Refuse single-host Compose deployment when Swarm is enabled
+      ansible.builtin.assert:
+        that:
+          - not (swarm_enabled | default(false) | bool)
+        fail_msg: >-
+          swarm_enabled=true means services must be migrated to Swarm stacks.
+          Refusing to run the single-host Compose deploy on all inventory hosts.
+          Use the Swarm deploy path once it lands, or set swarm_enabled=false.
+        quiet: true
+
 - name: Load SOPS secrets
   import_playbook: _load-secrets.yml
 

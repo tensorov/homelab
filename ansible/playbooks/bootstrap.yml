@@ -25,12 +25,13 @@
 
     - name: Create Docker network for Traefik
       community.docker.docker_network:
-        name: traefik
+        name: "{{ traefik_network | default('traefik') }}"
         state: present
         driver: bridge
         ipam_config:
           - subnet: "172.20.0.0/16"
             gateway: "172.20.0.1"
+      when: not (swarm_enabled | default(false) | bool)
 
     - name: Create service directories
       file:

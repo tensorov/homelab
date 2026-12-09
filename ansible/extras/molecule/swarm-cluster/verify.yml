@@ -1,0 +1,75 @@
+---
+- name: Verify — swarm cluster
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Read local Swarm state
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.Swarm.LocalNodeState{{ '}}' }}"]
+      register: swarm_cluster_state
+      changed_when: false
+
+    - name: Assert every node joined Swarm
+      ansible.builtin.assert:
+        that:
+          - swarm_cluster_state.stdout | trim == 'active'
+        fail_msg: >-
+          {{ inventory_hostname }} Swarm state is
+          {{ swarm_cluster_state.stdout | default('unknown') | trim }}
+
+    - name: Read cluster nodes from the primary manager
+      community.docker.docker_swarm_info:
+        nodes: true
+      register: swarm_cluster_nodes
+      no_log: true
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Assert all inventory nodes joined
+      ansible.builtin.assert:
+        that:
+          - swarm_cluster_nodes.nodes | length == (groups.get('swarm_managers', []) + groups.get('swarm_workers', [])) | length
+        fail_msg: >-
+          Swarm has {{ swarm_cluster_nodes.nodes | default([]) | length }} nodes,
+          expected {{ (groups.get('swarm_managers', []) + groups.get('swarm_workers', [])) | length }}
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Read manager count
+      ansible.builtin.command:
+        argv: [docker, node, ls, --filter, role=manager, --format, "{{ '{{' }}.ID{{ '}}' }}"]
+      register: swarm_cluster_managers
+      changed_when: false
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Assert the manager quorum size
+      ansible.builtin.assert:
+        that:
+          - swarm_cluster_managers.stdout_lines | length == groups.get('swarm_managers', []) | length
+        fail_msg: >-
+          Manager count is {{ swarm_cluster_managers.stdout_lines | default([]) | length }},
+          expected {{ groups.get('swarm_managers', []) | length }}
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Read the overlay driver
+      ansible.builtin.command:
+        argv: [docker, network, inspect, "{{ swarm_traefik_network }}", "--format", "{{ '{{' }}.Driver{{ '}}' }}"]
+      register: swarm_cluster_driver
+      changed_when: false
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Read the overlay encryption option
+      ansible.builtin.command:
+        argv: [docker, network, inspect, "{{ swarm_traefik_network }}", "--format", "{{ '{{' }}index .Options \"encrypted\"{{ '}}' }}"]
+      register: swarm_cluster_encrypted
+      changed_when: false
+      when: inventory_hostname == swarm_primary_manager
+
+    - name: Assert the Traefik network is an encrypted overlay
+      ansible.builtin.assert:
+        that:
+          - swarm_cluster_driver.stdout | trim == 'overlay'
+          - swarm_cluster_encrypted.stdout | trim == 'true'
+        fail_msg: >-
+          overlay driver={{ swarm_cluster_driver.stdout | default('?') | trim }},
+          encrypted={{ swarm_cluster_encrypted.stdout | default('?') | trim }}
+      when: inventory_hostname == swarm_primary_manager

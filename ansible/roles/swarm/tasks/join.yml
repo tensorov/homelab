@@ -1,0 +1,27 @@
+---
+# Join non-primary managers and workers to the primary manager.
+
+- name: Inspect local Swarm membership
+  community.docker.docker_swarm_info:
+  register: swarm_join_before
+  failed_when: false
+  no_log: true
+
+- name: Join this node to the Swarm
+  community.docker.docker_swarm:
+    state: join
+    remote_addrs:
+      - "{{ hostvars[swarm_primary_manager].swarm_primary_addr | default(swarm_advertise_addr) }}:2377"
+    join_token: >-
+      {{
+        hostvars[swarm_primary_manager].swarm_manager_token
+        if inventory_hostname in groups.get('swarm_managers', [])
+        else hostvars[swarm_primary_manager].swarm_worker_token
+      }}
+    advertise_addr: "{{ swarm_advertise_addr }}"
+    listen_addr: "{{ swarm_listen_addr }}"
+    data_path_addr: "{{ swarm_data_path_addr }}"
+  when:
+    - not ansible_check_mode
+    - not (swarm_join_before.docker_swarm_active | default(false) | bool)
+  no_log: true
