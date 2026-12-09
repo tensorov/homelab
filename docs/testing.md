@@ -14,6 +14,8 @@ Run from the repo root.
 | `make lint` | Static | pip tools from `ansible/README.md`; `sops`, `age` on PATH |
 | `make check-mode` | Dry-run | ansible-core, collections, localhost stub (no SSH) |
 | `make preflight` | Inventory/host contract | current inventory; read-only |
+| `make swarm` | Opt-in Swarm baseline | current inventory; `swarm_enabled=true` |
+| `make swarm-deploy` | Phase 3 Traefik Swarm pilot | initialized Swarm; `swarm_enabled=true` |
 | `make molecule` | Scenario validity | molecule + `molecule-plugins[docker]` |
 | `make molecule-test` | Converge/verify | Docker daemon, more time/CPU |
 | `make molecule-test-all` | Every scenario | Docker daemon, large image pulls, nested Docker |
@@ -38,12 +40,17 @@ Run from the repo root.
   skipped; `matrix.yml`, `restore.yml`, `backup_verify.yml`, and
   `rotate-secrets.yml` (guard/contracts) are allowlisted, so they do **not**
   gate.
-- **`make molecule`** — `molecule syntax` for all 12 scenarios. Proves each
+- **`make molecule`** — `molecule syntax` for all 15 scenarios. Proves each
   scenario config parses and resolves. Fast, runs in CI on every change.
 - **`make molecule-test`** — full `molecule test` (create → converge →
   idempotence → verify → destroy) in Docker for `common`, `garage`,
-  `meilisearch`, `mlflow`, `monitoring`, and `traefik`. The new service scenarios
-  assert rendered configs and a running container. Heavy; CI runs this set on PRs
+  `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`,
+  `swarm-traefik`, and `traefik`. `swarm` proves single-node init, labels, and
+  the encrypted overlay; `swarm-cluster` joins three managers and one worker and
+  verifies quorum; `swarm-traefik` deploys the stack definition and verifies the
+  global edge service spec. The service scenarios assert rendered configs
+  and (where the runtime can start) a running container. Heavy; CI runs this
+  set on PRs
   touching role/molecule paths, the weekly schedule, and dispatch.
   `make molecule-test-all` adds the remaining scenarios, including the
   file-oriented GitLab/Authentik/Supabase stacks and the LiteLLM/Open WebUI
@@ -86,8 +93,8 @@ Run from the repo root.
 - `make lint` → all hooks and linters exit 0, no diff left behind.
 - `make check-mode` → each playbook prints `PASS: <pb>` or
   `ALLOWED FAILURE: <pb> ...`, ends with no `FAIL:` lines, exit 0.
-- `make molecule` → `=== molecule syntax: <scenario> ===` for all twelve, exit 0.
-- `make molecule-test` → the six core runtime scenarios reach
+- `make molecule` → `=== molecule syntax: <scenario> ===` for all fifteen, exit 0.
+- `make molecule-test` → the nine core runtime scenarios reach
   `Verifier completed successfully`.
 - `make integration` → `fresh VM: bootstrap changed=>0`, `fresh VM: <scope>
   changed=>0`, scope-specific container/HTTP checks (Traefik `2xx/3xx/4xx`;
@@ -100,12 +107,13 @@ Run from the repo root.
 
 ## Coverage matrix (per role)
 
-Molecule scenarios exist for 12 of 15 roles. Integration covers the base path,
+Molecule scenarios exist for 13 of 16 roles. Integration covers the base path,
 Traefik, and monitoring.
 
 | Role | Molecule scenario | Runtime/converge | Integration |
 |------|-------------------|------------------|-------------|
 | `common` | `common` | Docker CLI/daemon, package/keyring, paths | ✅ via `bootstrap.yml` |
+| `swarm` | `swarm`, `swarm-cluster`, `swarm-traefik` | Single-node init; 3 managers + 1 worker join, quorum, labels, encrypted overlay; Traefik stack spec | — |
 | `traefik` | `traefik` | Config/dynamic/compose/env + container | ✅ via `deploy.yml --tags traefik` |
 | `monitoring` | `monitoring` | Nine containers, USE/SLO rules, Prometheus/Loki/Tempo datasources, three dashboards, inert Traefik labels | ✅ via `deploy.yml --tags monitoring`; probes + alert delivery asserted |
 | `garage` | `garage` | Compose/config + running container | — |
@@ -130,15 +138,20 @@ and long startup. UFW and sysctl assertions in `common` run only when
 
 ## Honest gaps
 
-- **Three of fifteen roles have no Molecule scenario:** `ollama`,
+- **Three of sixteen roles have no Molecule scenario:** `ollama`,
   `llama-factory`, and `unsloth`. They are **unsupported for automated runtime
   coverage** because they require multi-GB images and/or a working GPU; they are
   still covered by lint, syntax, and render-only check-mode. Do not read that as
   runtime proof.
 - **Four scenarios are file-oriented, not full runtime health checks:**
   `authentik`, `gitlab`, `services`, and `supabase`.
+- **`swarm-traefik` cannot schedule overlay tasks in nested Docker.** It verifies
+  the rendered stack, deployment call, and service spec with
+  `traefik_stack_detach=true`; the overlay task/data plane must be validated on a
+  real host. `swarm` and `swarm-cluster` still verify overlay creation/options.
 - **CI converge is not every scenario:** it runs `common`, `garage`,
-  `meilisearch`, `mlflow`, `monitoring`, and `traefik`. `litellm` and
+  `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`,
+  `swarm-traefik`, and `traefik`. `litellm` and
   `open-webui` pass full local `molecule test` but are syntax-gated in CI;
   `authentik`, `gitlab`, `services`, and `supabase` are also syntax-gated.
   `make molecule-test-all` runs everything locally.

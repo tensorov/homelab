@@ -2,7 +2,7 @@
 
 # home-datacenter
 
-**Ansible + Docker Compose infrastructure-as-code for a single-node homelab datacenter.**
+**Ansible + Docker Compose/Swarm infrastructure-as-code for a reproducible homelab datacenter.**
 
 [![CI](https://github.com/tensorov/homelab/actions/workflows/lint.yml/badge.svg)](https://github.com/tensorov/homelab/actions/workflows/lint.yml)
 ![Ansible](https://img.shields.io/badge/Ansible-2.18-EE060A?logo=ansible&logoColor=white)
@@ -13,26 +13,32 @@
 
 </div>
 
-One Linux host — Debian/Ubuntu, RHEL-family, or Arch Linux — one operator, no
-Kubernetes. Everything a service needs to exist — package baseline, Docker
-Compose stack, reverse-proxy route, backup hook — is described in an Ansible
-role and deployable by tag. First-party secrets are encrypted with SOPS + age;
+A small set of Linux hosts — Debian/Ubuntu, RHEL-family, or Arch Linux — one
+operator, no Kubernetes. The default deployment path is a single-host Docker
+Compose stack; the opt-in Swarm baseline adds cluster init/join, node labels,
+and an encrypted overlay for the multi-host target. Everything a service needs
+to exist — package baseline, compose/stack definition, reverse-proxy route,
+backup hook — is described in an Ansible role and deployable by tag.
+First-party secrets are encrypted with SOPS + age;
 the repo never contains a plaintext secret and never deploys itself from CI.
 
 ## What this is
 
-This repository is the source of truth for a single-host self-hosted platform.
+This repository is the source of truth for a self-hosted platform that defaults
+to a single host and can grow into a Swarm cluster.
 The public domain is configured with `domain`; it currently defaults to the
 placeholder `homelab.invalid`, and public Traefik routes/ACME stay disabled
 until a real hostname and DNS credentials are supplied. It provisions a Docker
-host and implements 15 first-party roles: ingress and identity, Git and CI, a
+host and implements 16 first-party roles: ingress and identity, Git and CI, a
 gated Supabase stack, object storage, observability, search, and a local AI
 stack.
 
 It is deliberately **not** a general-purpose distribution:
 
-- Single-host, single-operator. The production inventory connects to
-  `localhost`; there is no HA, clustering, or multi-tenant control plane.
+- Single-operator. Production currently runs on one host; the Swarm cluster
+  baseline is opt-in; most service stacks remain Compose, with a Traefik
+  Swarm pilot in `02-swarm-deploy.yml`. HA is not claimed yet, and there is no
+  multi-tenant control plane.
 - Ansible is the orchestrator. There is no Terraform, Kubernetes, or GitOps
   controller.
 - Heavy or immature services are feature-flagged and default to off.
@@ -96,11 +102,12 @@ selected routes, not as a blanket gateway over every service. See
 [docs/architecture.md](docs/architecture.md) for trust boundaries, deployment
 and secrets flow, and failure modes.
 
-## Services — 15 first-party roles
+## Services — 16 first-party roles
 
 | Role | Stack | Purpose |
 |------|-------|---------|
 | **common** | Docker Engine + Compose plugin, apt baseline, logrotate, optional UFW/CIS hardening | Base layer applied by `bootstrap.yml` to every host |
+| **swarm** | Swarm init/join, inventory node labels, encrypted overlay network | Opt-in cluster baseline; `swarm_enabled: false` |
 | **traefik** | Traefik `v3.8.1`, ACME DNS-01, dynamic file provider, security headers | TLS termination, HTTP→HTTPS, host/path routing |
 | **authentik** | Authentik `2026.11.0` server + worker, Postgres 15, Redis 7, nginx static | SSO / OIDC identity provider and forwardAuth outpost |
 | **gitlab** | GitLab CE `18.8.4`, Postgres 16, Redis 7, GitLab Runner | Git hosting, container registry, CI/CD executor |
@@ -118,12 +125,12 @@ and secrets flow, and failure modes.
 
 Roles are enabled per service with `<role>_enable` flags where the stack is
 optional. Vendor roles pulled by the `mash-playbook` submodule add Semaphore,
-Docker Registry, ntfy, and Uptime Kuma; they are not part of the 15 first-party
+Docker Registry, ntfy, and Uptime Kuma; they are not part of the 16 first-party
 roles above.
 
 ## Playbooks and tags
 
-There are 11 functional playbooks. `playbooks/_load-secrets.yml` is imported by
+There are 14 functional playbooks. `playbooks/_load-secrets.yml` is imported by
 the playbooks that need secrets and is not run directly. `00-preflight.yml` is
 intentionally secret-free and read-only.
 
@@ -131,6 +138,8 @@ intentionally secret-free and read-only.
 |----------|--------------|
 | `00-preflight.yml` | Read-only inventory/host contract checks before bootstrap or Swarm work |
 | `bootstrap.yml` | Provision a fresh host: packages, Docker, network, directories |
+| `01-swarm.yml` | Opt-in Swarm init/join, node labels, encrypted overlay (`swarm_enabled=true`) |
+| `02-swarm-deploy.yml` | Phase 3 pilot: deploy Traefik as a global Swarm service (`swarm_enabled=true`) |
 | `deploy.yml` | Converge the full stack or a tag-selected subset |
 | `deploy-tunnels.yml` | Vendor reverse-SSH tunnel add-on (`ssh-rtg`) |
 | `update.yml` | Pull latest images and restart the affected stacks |
@@ -157,7 +166,7 @@ intentionally secret-free and read-only.
 | `tunnels` | Vendor reverse-SSH add-on via `deploy-tunnels.yml` |
 
 The vendored Uptime Kuma play is gated by `uptime_kuma_enabled: false` and is
-not part of the 15 first-party roles; it is skipped in default deploys.
+not part of the 16 first-party roles; it is skipped in default deploys.
 
 Combine tags: `ansible-playbook playbooks/deploy.yml --tags base,monitoring`.
 
@@ -236,8 +245,8 @@ including key-loss and rotation.
 |---------|----------------|------------------|
 | `make lint` | YAML strictness, Ansible best practices, pre-commit hooks, shell scripts | All linters exit `0`; no skip-listed debt |
 | `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only guard-contract/idempotency playbooks are allowlisted |
-| `make molecule` | All twelve Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `garage`, `gitlab`, `litellm`, `meilisearch`, `mlflow`, `monitoring`, `open-webui`, `services`, `supabase`, `traefik` |
-| `make molecule-test` | Full converge + verify for the core runtime scenarios in Docker | `common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `traefik` reach `Verifier completed successfully`; `make molecule-test-all` runs all twelve (heavy, nested-Docker dependent) |
+| `make molecule` | All fifteen Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `garage`, `gitlab`, `litellm`, `meilisearch`, `mlflow`, `monitoring`, `open-webui`, `services`, `supabase`, `swarm`, `swarm-cluster`, `swarm-traefik`, `traefik` |
+| `make molecule-test` | Full converge + verify for the core runtime scenarios in Docker | `common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`, `swarm-traefik`, `traefik` reach `Verifier completed successfully`; `make molecule-test-all` runs all fifteen (heavy, nested-Docker dependent) |
 | `make dr-test` | Synthetic backup → dump → restore → row-count round-trip on throwaway Postgres containers | Prints `SEED_ROWS==RESTORED_ROWS: 3==3`; never touches production data |
 | `make backup-verify` | Real backup artifact integrity: checksum manifest, non-empty files, metadata count | Reports the verified timestamp/artifact count; fails on any mismatch |
 | `make digest-check` | Every first-party image reference is pinned by digest | Exits 0 with only the documented `opencode` allowlist exceptions |
@@ -260,7 +269,7 @@ nested KVM.
 | [`lint`](.github/workflows/lint.yml) | Push or PR to `main` touching `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, or `.sops.yaml`; weekly Monday 04:00 UTC | **Blocking:** `yamllint --strict`, `ansible-lint`, syntax check, check-mode, Molecule syntax, digest pinning, pre-commit, shellcheck, SOPS encryption status, and age-key leak scan |
 | [`security-scan`](.github/workflows/security-scan.yml) | Push or PR to `main` touching `ansible/**` | **Blocking:** Trivy config scan of first-party roles, playbooks, and group_vars at CRITICAL/HIGH with a fix available |
 | [`cve-report`](.github/workflows/cve-report.yml) | Weekly Monday 05:00 UTC; manual dispatch | **Report-only:** collects first-party image refs, scans with Trivy, uploads a Markdown artifact; never fails on findings |
-| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `traefik`) runs on every trigger, including PRs |
+| [`molecule`](.github/workflows/molecule.yml) | PR touching role/molecule paths; weekly Monday 06:00 UTC; manual dispatch | **Syntax blocking** always. Full converge (`common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`, `swarm-traefik`, `traefik`) runs on every trigger, including PRs |
 | [`integration`](.github/workflows/integration.yml) | Push to `main` touching `ansible/**`, `scripts/integration/**`, `Makefile`, or the workflow; manual dispatch with backend and scope choice | **Self-hosted only** (`[self-hosted, linux, kvm]`). Runs the Firecracker/QEMU microVM test for `traefik`, `monitoring`, or `all`, including Grafana dashboard and Alertmanager webhook delivery, and uploads failure logs. Not a PR gate and not runnable on GitHub-hosted runners |
 | [`dr-restore`](.github/workflows/dr-restore.yml) | Push/PR touching backup, restore, DR, role, or Makefile paths; manual dispatch | **Blocking:** runs `make dr-test` — a real Postgres dump → restore → row-count proof on throwaway containers |
 | [`sbom`](.github/workflows/sbom.yml) | Push to `main` touching `ansible/**`, `scripts/**`, or `renovate.json`; weekly Monday 07:00 UTC; manual dispatch | Generates and retains an SPDX JSON SBOM artifact; not a vulnerability gate |
@@ -295,8 +304,8 @@ a throwaway VM. The operator still applies it to the real host.
 ```text
 .
 ├── ansible/
-│   ├── roles/                  # 15 first-party roles
-│   ├── playbooks/              # 11 functional playbooks + _load-secrets.yml
+│   ├── roles/                  # 16 first-party roles
+│   ├── playbooks/              # 14 functional playbooks + _load-secrets.yml
 │   ├── group_vars/all/         # non-secret vars + SOPS plaintext example
 │   ├── secrets/                # encrypted staging placeholders; production local-only
 │   ├── inventories/            # production, staging, vendor tunnel inventory

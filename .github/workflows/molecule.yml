@@ -49,7 +49,7 @@ jobs:
 
       - name: molecule syntax (all scenarios)
         run: |
-          for s in authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase traefik; do
+          for s in authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase swarm swarm-cluster swarm-traefik traefik; do
             echo "=== molecule syntax: $s ==="
             ( cd ansible/extras && molecule syntax -s "$s" ) || exit 1
           done
@@ -91,7 +91,7 @@ jobs:
 
       - name: molecule test (remaining core runtime scenarios)
         run: |
-          for s in garage meilisearch mlflow monitoring traefik; do
+          for s in garage meilisearch mlflow monitoring swarm swarm-cluster swarm-traefik traefik; do
             echo "=== molecule test: $s ==="
             ( cd ansible/extras && molecule test -s "$s" ) || exit 1
           done

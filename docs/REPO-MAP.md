@@ -4,7 +4,7 @@ Ground-truth map of the repository as it exists today. **Verified 2026-12-08**
 (no commit hash pinned — this doc tracks `main`). For operational history and
 before/after findings see `docs/adr/`; this file describes what is current.
 
-## 1. First-party roles (15)
+## 1. First-party roles (16)
 
 All live in `ansible/roles/`. Deployable services follow the *service-role
 pattern*: `defaults/main.yml` (feature gate), `tasks/main.yml` (render Compose +
@@ -14,6 +14,7 @@ plus `templates/`.
 | Role | Stack | Gate / state |
 |------|-------|--------------|
 | `common` | Packages, Docker, UFW, sysctl | Base; hardening behind `common_hardening_enable` / `cis_hardening_enable` (default false) |
+| `swarm` | Swarm init/join, labels, encrypted overlay | Opt-in; `swarm_enabled: false` |
 | `traefik` | Reverse proxy + TLS + dynamic config | Deployed via `base` |
 | `authentik` | IdP: server + worker + Postgres + Redis | Deployed via `base` |
 | `gitlab` | CE + Runner + Postgres + Redis | Deployed via `devops` |
@@ -29,7 +30,7 @@ plus `templates/`.
 | `unsloth` | Fast fine-tuning workspace | `unsloth_enable: false` (GPU blocked) |
 | `meilisearch` | Typo-tolerant search (`search.{{ domain }}`) | `meilisearch_enable: false` |
 
-## 2. Playbooks (10 functional + loader)
+## 2. Playbooks (14 functional + loader)
 
 `ansible/playbooks/`:
 
@@ -37,6 +38,8 @@ plus `templates/`.
 |----------|---------|
 | `00-preflight.yml` | Read-only platform inventory/host contract checks |
 | `bootstrap.yml` | First-run host provisioning (common: Docker, dirs, logrotate) |
+| `01-swarm.yml` | Opt-in Swarm init/join, node labels, encrypted Traefik overlay (`traefik_swarm`) |
+| `02-swarm-deploy.yml` | Phase 3 pilot: render Traefik on edge nodes and deploy a global Swarm stack from the primary manager |
 | `deploy.yml` | Full stack, tag-selectable (`base`, `devops`, `database`, `services`, `monitoring`, `notifications`, `storage`, `ml`, `search`, per-service) |
 | `update.yml` | Pull latest images and restart stacks |
 | `backup.yml` | DB dumps + restic remote sync (`--tags remote`) |
@@ -89,7 +92,7 @@ scans, and secret handling.
 |----------|---------|---------------|
 | `lint.yml` | push/PR on `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, `.sops.yaml` + weekly | yamllint, ansible-lint, syntax-check, check-mode (three guard playbooks), molecule syntax, pre-commit, shellcheck, SOPS-encrypted + no-age-key |
 | `security-scan.yml` | push/PR | trivy config, first-party paths only, CRITICAL/HIGH |
-| `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax for all 12 scenarios; full converge for `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`traefik` |
+| `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax for all 15 scenarios; full converge for `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`swarm`/`swarm-cluster`/`swarm-traefik`/`traefik` |
 | `integration.yml` | push to `main` + dispatch (self-hosted KVM) | MicroVM bootstrap + `traefik`/`monitoring`/`all` idempotency; backend/scope choice; failure artifacts |
 | `cve-report.yml` | weekly | report-only image CVE scan of first-party refs |
 | `dr-restore.yml` | push/PR on backup/restore/DR paths + dispatch | real Postgres dump → restore → row-count round-trip (`make dr-test`) |
@@ -97,7 +100,7 @@ scans, and secret handling.
 
 Local equivalents and the full pyramid: `make lint`, `make check-mode`,
 `make molecule`, `make molecule-test` (core `common`/`garage`/`meilisearch`/
-`mlflow`/`monitoring`/`traefik`), `make molecule-test-all` (all twelve, heavy),
+`mlflow`/`monitoring`/`swarm`/`swarm-cluster`/`swarm-traefik`/`traefik`), `make molecule-test-all` (all fifteen, heavy),
 `make integration` (`INTEGRATION_SCOPE=traefik|monitoring|all`),
 `make secrets-check`, `make digest-check`, and `make dr-test`. See
 [docs/testing.md](testing.md).
@@ -118,11 +121,20 @@ Local equivalents and the full pyramid: `make lint`, `make check-mode`,
   `restore.yml`, and `rotate-secrets.yml` are allowlisted by their guard
   contracts. All first-party roles are covered by molecule + lint instead.
 - **Molecule converge is not full** — CI converge covers
-  `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`traefik` on PR,
+  `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`swarm`/`swarm-cluster`/`swarm-traefik`/`traefik` on PR,
   schedule, and dispatch; the other six scenarios are syntax-gated only.
   `ollama`, `llama-factory`, and `unsloth` have no scenario and are explicitly
   unsupported for automated runtime coverage (multi-GB/GPU). Integration covers
   `bootstrap` plus the selected `traefik`/`monitoring` scope.
+- **Swarm is opt-in and not yet a broad service migration.** `01-swarm.yml` initializes/joins
+  nodes and creates the encrypted overlay, but `deploy.yml` deliberately refuses
+  to run while `swarm_enabled=true`; `02-swarm-deploy.yml` is the pilot path
+  for Traefik only, and the remaining service stacks stay Compose. Molecule
+  covers single-node init and a 3-manager + 1-worker join; `swarm-traefik`
+  verifies stack rendering/deployment and the service spec. Nested Docker
+  cannot create VXLAN interfaces, so the stack scenario sets
+  `traefik_stack_detach=true` and does not prove task scheduling or data-plane
+  traffic; validate that on a real host.
 - **No public domain yet** — `domain` defaults to `homelab.invalid`;
   `traefik_public_routes_enable` and `traefik_acme_enable` default to false, so
   no certificate is requested and service routes stay inert.

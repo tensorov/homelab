@@ -125,9 +125,9 @@ jobs:
 
       - name: molecule syntax (scenario validity)
         run: |
-          for s in authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase traefik; do
+          for s in authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase swarm swarm-cluster swarm-traefik traefik; do
             echo "=== molecule syntax: $s ==="
-            ( cd extras && molecule syntax -s "$s" )
+            ( cd extras && molecule syntax -s "$s" ) || exit 1
           done
 
       - name: Check container image digests

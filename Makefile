@@ -7,14 +7,14 @@ ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
 # Extra vars for check-mode: real non-secret config + dummy vault values.
 CHECK_VARS  := -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml
 MOLECULE_DIR := $(ANSIBLE_DIR)/extras
-MOLECULE_SCENARIOS := authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase traefik
+MOLECULE_SCENARIOS := authentik common garage gitlab litellm meilisearch mlflow monitoring open-webui services supabase swarm swarm-cluster swarm-traefik traefik
 # Scenarios whose full converge/verify is cheap and reliable in nested Docker.
-MOLECULE_CONVERGE_SCENARIOS := common garage meilisearch mlflow monitoring traefik
+MOLECULE_CONVERGE_SCENARIOS := common garage meilisearch mlflow monitoring swarm swarm-cluster swarm-traefik traefik
 SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy preflight backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all molecule-test-common secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
+.PHONY: lint deploy swarm swarm-deploy preflight backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all molecule-test-common secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
 
 all: lint
 
@@ -26,10 +26,12 @@ help:
 	@echo "  make lint           ansible-lint + yamllint + shellcheck + pre-commit"
 	@echo "  make check-mode     Dry-run all playbooks against a local stub inventory"
 	@echo "  make preflight      Read-only platform inventory/host checks (uses current inventory)"
+	@echo "  make swarm          Opt-in Swarm init/join/labels/overlay (swarm_enabled=true)"
+	@echo "  make swarm-deploy   Phase 3 Traefik Swarm pilot (swarm_enabled=true)"
 	@echo "  make molecule-syntax  Validate all molecule scenarios"
 	@echo "  make molecule-test  Full molecule converge/verify (heavy, Docker required)"
 	@echo "  make molecule-test-common  common role on Debian, Ubuntu, Rocky, and Arch"
-	@echo "  make molecule-test-all  All twelve scenarios (very heavy, nested Docker)"
+	@echo "  make molecule-test-all  All fifteen scenarios (very heavy, nested Docker)"
 	@echo "  make secrets-check  Verify SOPS files are encrypted"
 	@echo "  make digest-check   Fail if first-party images are not digest-pinned"
 	@echo "  make sbom           Generate an SPDX JSON SBOM with Syft"
@@ -63,6 +65,12 @@ shellcheck:
 
 preflight:
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/00-preflight.yml
+
+swarm:
+	ansible-playbook $(PLAYBOOKS)/01-swarm.yml -e swarm_enabled=true
+
+swarm-deploy:
+	ansible-playbook $(PLAYBOOKS)/02-swarm-deploy.yml -e swarm_enabled=true
 
 deploy:
 	ansible-playbook $(PLAYBOOKS)/deploy.yml $(VAULT_ARG)
@@ -152,7 +160,7 @@ molecule-test:
 		( cd $(MOLECULE_DIR) && molecule test -s $$s ) || exit 1; \
 	done
 
-# All twelve scenarios; several stacks pull large images and assume a
+# All fifteen scenarios; several stacks pull large images and assume a
 # working nested Docker daemon, so this is intentionally separate.
 molecule-test-all:
 	@for s in $(MOLECULE_SCENARIOS); do \

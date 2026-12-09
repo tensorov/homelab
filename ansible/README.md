@@ -3,9 +3,10 @@
 [![CI](https://github.com/tensorov/homelab/actions/workflows/lint.yml/badge.svg)](https://github.com/tensorov/homelab/actions/workflows/lint.yml)
 [![license](https://img.shields.io/github/license/tensorov/homelab)](../LICENSE)
 
-Ansible deployment layer for the single-node homelab datacenter. It manages the
-full `/opt/services/` Docker Compose stack on Debian/Ubuntu, RHEL-family, or
-Arch Linux: reverse proxy,
+Ansible deployment layer for the homelab datacenter. The default path manages
+the full `/opt/services/` Docker Compose stack on Debian/Ubuntu, RHEL-family, or
+Arch Linux; the opt-in Swarm baseline adds cluster init/join. It covers reverse
+proxy,
 identity provider, Git hosting, storage, observability, and ML/auxiliary
 services. Secrets are encrypted with **SOPS + age**. For the high-level picture
 see the [root README](../README.md); for the current topology see
@@ -51,6 +52,10 @@ sops secrets/production.sops.yml
 # 3. Check the inventory/host, provision a fresh host, then deploy
 ansible-playbook playbooks/00-preflight.yml
 ansible-playbook playbooks/bootstrap.yml
+# optional multi-host cluster baseline
+ansible-playbook playbooks/01-swarm.yml -e swarm_enabled=true
+# optional Phase 3 pilot: Traefik as a global Swarm service
+ansible-playbook playbooks/02-swarm-deploy.yml -e swarm_enabled=true
 ansible-playbook playbooks/deploy.yml --tags base
 ansible-playbook playbooks/health.yml
 ```
@@ -94,11 +99,11 @@ ansible/
 ├── requirements.yml        # Galaxy collections
 ├── group_vars/all/         # vars.yml (non-secret), secrets.sops.yml.example
 ├── secrets/                # staging.sops.yml (committed encrypted placeholders)
-├── roles/                  # 15 first-party roles
-├── playbooks/              # 11 functional playbooks + _load-secrets.yml
+├── roles/                  # 16 first-party roles
+├── playbooks/              # 14 functional playbooks + _load-secrets.yml
 ├── inventories/            # production/, staging/, vendor/tunnels/
 ├── vendor/                 # 7 pinned submodules (ssh-rtg, mash, mda, devture)
-└── extras/molecule/        # 12 Docker scenarios
+└── extras/molecule/        # 15 Docker scenarios
 ```
 
 `roles_path` in `ansible.cfg` includes the first-party roles plus the vendor
@@ -112,9 +117,11 @@ and Docker Registry). Fetch submodules after clone:
 make lint            # pre-commit + ansible-lint + yamllint --strict + shellcheck
 make check-mode      # dry-run every playbook against a stub localhost
 make preflight       # read-only platform inventory/host checks
-make molecule        # molecule syntax for all 12 scenarios (fast CI gate)
-make molecule-test   # full converge/verify: common + garage + meilisearch + mlflow + monitoring + traefik
-make molecule-test-all  # all twelve scenarios (very heavy, nested-Docker dependent)
+make swarm           # opt-in Swarm init/join/labels/overlay (swarm_enabled=true)
+make swarm-deploy    # Phase 3 Traefik Swarm pilot (swarm_enabled=true)
+make molecule        # molecule syntax for all 15 scenarios (fast CI gate)
+make molecule-test   # full converge/verify: common + garage + meilisearch + mlflow + monitoring + swarm + swarm-cluster + swarm-traefik + traefik
+make molecule-test-all  # all fifteen scenarios (very heavy, nested-Docker dependent)
 make integration     # disposable Debian 12 MicroVM; INTEGRATION_SCOPE=traefik|monitoring|all
 make secrets-check   # assert all *.sops.yml files are encrypted
 make digest-check    # assert first-party images are digest-pinned

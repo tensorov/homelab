@@ -63,9 +63,15 @@ The inventory now models the future platform contract explicitly:
 production as one host in `swarm_managers`, `edge`, and `stateful`;
 `playbooks/00-preflight.yml` validates group shape, odd manager count, host
 labels, OS, systemd, and CPU/RAM/disk without loading secrets or changing the
-host. Docker Swarm itself is a later phase. The Phase 1 host baseline supports
-Debian/Ubuntu, RHEL-family, and Arch Linux through distro-specific install paths
-in the `common` role; Molecule exercises all four images.
+host. The opt-in Swarm baseline now lives in `playbooks/01-swarm.yml` and the `swarm`
+role: it initializes the first manager, joins the remaining managers/workers,
+applies inventory node labels, and creates the encrypted `traefik_swarm` overlay. It
+is inert unless `swarm_enabled=true`. Most service stacks remain Compose;
+Traefik has a pilot Swarm path in `02-swarm-deploy.yml`, and `deploy.yml`
+refuses mixed Compose/Swarm mode. The Phase 1
+host baseline supports Debian/Ubuntu, RHEL-family, and Arch Linux through
+distro-specific install paths in the `common` role; Molecule exercises all four
+images.
 
 ## Deployment flow
 
@@ -79,7 +85,11 @@ in the `common` role; Molecule exercises all four images.
 5. A second run must converge without changes.
 
 `bootstrap.yml` is a separate first-run step: it installs Docker and creates the
-shared network. `deploy.yml` assumes that baseline exists.
+shared network. `deploy.yml` assumes that baseline exists. `01-swarm.yml` is the
+opt-in cluster step and replaces the bridge network with an encrypted overlay
+when `swarm_enabled=true`. `02-swarm-deploy.yml` is the Phase 3 pilot: it renders
+Traefik on edge nodes and deploys a global Swarm stack from the primary manager;
+ACME stays Compose-only and service stacks are not migrated yet.
 
 ```bash
 ansible-playbook playbooks/deploy.yml --tags base,monitoring
@@ -129,7 +139,7 @@ sequenceDiagram
 ```text
 integration  Debian 12 VM: bootstrap + traefik/monitoring/all, metrics/logs/traces, probes/alerts/dashboards, first changed>0, second changed=0
 supply       digest pinning + Renovate + SPDX SBOM; DR dump/restore round-trip
-molecule     twelve syntax scenarios; common/garage/meilisearch/mlflow/monitoring/traefik converge in Docker (local/CI)
+molecule     fifteen syntax scenarios; common/garage/meilisearch/mlflow/monitoring/swarm/swarm-cluster/swarm-traefik/traefik converge in Docker (local/CI)
 check-mode   renders every playbook with dummy vars
 lint         yamllint, ansible-lint, pre-commit, shellcheck
 ```
@@ -143,7 +153,8 @@ idempotent Traefik; it cannot run on GitHub-hosted runners.
 ## Key design decisions
 
 - **Ansible + Compose over Kubernetes.** One host and one operator do not need a
-  control plane (ADR 0003).
+  control plane (ADR 0003); Swarm is an opt-in cluster baseline, not a
+  Kubernetes replacement.
 - **Role-per-stack with feature flags and localhost binds.** Optional services
   are inert until enabled; removal handlers make disabling safe; internal data
   and AI services are not published unless deliberately configured.
