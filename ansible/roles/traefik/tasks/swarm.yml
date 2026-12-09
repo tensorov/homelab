@@ -109,27 +109,46 @@
     - traefik_standalone.exists | default(false)
     - traefik_standalone.container.State.Running | default(false)
 
-- name: Stop the Compose Traefik project before the Swarm cutover
-  community.docker.docker_compose_v2:
-    project_src: /opt/services/traefik
-    state: stopped
-  when:
-    - traefik_swarm_cutover | bool
-    - traefik_standalone.exists | default(false)
-
 - name: Deploy Traefik Swarm stack definition
   ansible.builtin.template:
     src: stack.yml.j2
     dest: /opt/services/traefik/stack.yml
     mode: '0644'
 
-- name: Deploy Traefik Swarm stack
-  community.docker.docker_stack:
-    name: "{{ traefik_stack_name }}"
-    compose:
-      - /opt/services/traefik/stack.yml
-    prune: false
-    resolve_image: never
-    detach: "{{ traefik_stack_detach }}"
-  register: traefik_stack_output
-  when: not ansible_check_mode
+- name: Cut over Traefik from Compose to Swarm
+  block:
+    - name: Stop the Compose Traefik project before the Swarm cutover
+      community.docker.docker_compose_v2:
+        project_src: /opt/services/traefik
+        state: stopped
+      when:
+        - traefik_swarm_cutover | bool
+        - traefik_standalone.exists | default(false)
+
+    - name: Deploy Traefik Swarm stack
+      community.docker.docker_stack:
+        name: "{{ traefik_stack_name }}"
+        compose:
+          - /opt/services/traefik/stack.yml
+        prune: false
+        resolve_image: never
+        detach: "{{ traefik_stack_detach }}"
+      register: traefik_stack_output
+      when: not ansible_check_mode
+  rescue:
+    - name: Roll back to the Compose Traefik project
+      community.docker.docker_compose_v2:
+        project_src: /opt/services/traefik
+        state: started
+      when:
+        - traefik_swarm_cutover | bool
+        - traefik_standalone.exists | default(false)
+
+    - name: Fail after restoring Compose Traefik
+      ansible.builtin.fail:
+        msg: >-
+          Swarm cutover failed at
+          '{{ ansible_failed_task.name | default('stack deploy') }}':
+          {{ ansible_failed_result.msg | default('unknown error') }}.
+          The Compose Traefik project was restarted when a standalone
+          container existed; verify ingress before retrying.

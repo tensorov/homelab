@@ -152,7 +152,8 @@ and long startup. UFW and sysctl assertions in `common` run only when
 - **Cutover port loss is guarded.** When `traefik_swarm_cutover=true`, the
   playbook refuses to stop Compose Traefik if it publishes ports missing from
   `traefik_swarm_published_ports` (default `80`, `443`); add the missing ports
-  and matching entrypoints deliberately.
+  and matching entrypoints deliberately. If the stack deploy still fails, the
+  `rescue` path restarts the Compose Traefik project before the play aborts.
 - **CI converge is not every scenario:** it runs `common`, `garage`,
   `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`,
   `swarm-traefik`, and `traefik`. `litellm` and
