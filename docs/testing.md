@@ -47,7 +47,11 @@ Run from the repo root.
   touching role/molecule paths, the weekly schedule, and dispatch.
   `make molecule-test-all` adds the remaining scenarios, including the
   file-oriented GitLab/Authentik/Supabase stacks and the LiteLLM/Open WebUI
-  pair.
+  pair. `make molecule-test-common` runs `common` across Debian 12, Ubuntu
+  24.04, Rocky Linux 9, and Arch Linux with pinned image digests. The
+  flag-gated UFW/firewalld hardening path is not exercised by default because
+  containers lack the kernel modules UFW needs; validate that path on a real
+  host before flipping `common_hardening_enable`.
 - **`make integration`** — boots a disposable Debian 12 MicroVM (Firecracker
   default, `INTEGRATION_BACKEND=qemu` fallback), runs `bootstrap.yml` then
   `deploy.yml --tags <scope>` where `INTEGRATION_SCOPE` is `traefik`,

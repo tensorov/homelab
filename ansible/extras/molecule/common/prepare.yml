@@ -1,0 +1,26 @@
+---
+# Distro-specific Molecule prep. The official Arch image ships systemd but no
+# Python/sudo; RHEL containers need the nftables iptables backend for Docker.
+# Other distro images are no-ops. gather_facts must stay false because Python
+# is absent on the first Arch run.
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Bootstrap Arch Linux test image
+      ansible.builtin.raw: |
+        if [ -e /etc/arch-release ]; then
+          pacman -Sy --noconfirm python sudo
+        fi
+      changed_when: false
+
+    # RHEL-family Molecule containers use the legacy iptables backend, whose
+    # nat table is unavailable in the container kernel. Real hosts are fine;
+    # this is test-harness-only so Docker can start inside the container.
+    - name: Use nftables iptables backend in RHEL-family test images
+      ansible.builtin.raw: |
+        if [ -e /etc/redhat-release ]; then
+          dnf -y install iptables-nft
+          alternatives --set iptables /usr/sbin/iptables-nft
+        fi
+      changed_when: false

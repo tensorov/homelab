@@ -1,0 +1,64 @@
+---
+# common: Debian/Ubuntu Docker installation
+
+- name: Install Debian system dependencies
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - logrotate
+      - software-properties-common
+      - python3-pip
+      - python3-venv
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Add Docker GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/{{ docker_apt_os }}/gpg
+    dest: /usr/share/keyrings/docker.asc
+    mode: "0644"
+  become: true
+
+- name: Add Docker repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ docker_apt_arch }} signed-by=/usr/share/keyrings/docker.asc]
+      https://download.docker.com/linux/{{ docker_apt_os }}
+      {{ ansible_facts['distribution_release'] }} stable
+    state: present
+  become: true
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+  notify: restart docker
+
+- name: Install Python Docker SDK
+  ansible.builtin.pip:
+    name:
+      - docker
+      - jsondiff
+    state: present
+    # PEP 668: only Debian 12+ / Ubuntu 24.04+ need the externally-managed override.
+    break_system_packages: >-
+      {{
+      (ansible_facts['distribution'] == 'Debian'
+      and ansible_facts['distribution_major_version'] | int >= 12)
+      or (ansible_facts['distribution'] == 'Ubuntu'
+      and ansible_facts['distribution_major_version'] | int >= 24)
+      }}
+  become: true

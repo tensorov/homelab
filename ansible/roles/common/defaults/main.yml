@@ -4,8 +4,18 @@
 
 # Edition of Docker to install (ce = Community Edition)
 docker_edition: ce
-# Docker apt distribution path: Debian uses /linux/debian, everything else /linux/ubuntu
-docker_apt_os: "{{ 'debian' if ansible_distribution == 'Debian' else 'ubuntu' }}"
+# Supported target families. RHEL covers RHEL/AlmaLinux/Rocky; Fedora uses the
+# Fedora Docker CE repository below.
+common_supported_os_families:
+  - Debian
+  - RedHat
+  - Archlinux
+# Docker apt distribution path: Debian uses /linux/debian, Ubuntu /linux/ubuntu.
+docker_apt_os: "{{ 'debian' if ansible_facts['distribution'] == 'Debian' else 'ubuntu' }}"
+# Docker apt repository architecture.
+docker_apt_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+# Docker yum repository path: Fedora uses /linux/fedora, RHEL-family /linux/centos.
+docker_rhel_repo_os: "{{ 'fedora' if ansible_facts['distribution'] == 'Fedora' else 'centos' }}"
 # Version of Docker Compose plugin to install
 docker_compose_version: v2.32.0
 # System timezone for the host
@@ -44,6 +54,17 @@ common_hardening_ufw_rules:
   - rule: allow
     from_ip: 192.168.0.0/16
     comment: "Allow all from private LAN 192.168.0.0/16"
+
+# RHEL-family uses firewalld instead of UFW. Keep the same public surface:
+# SSH, HTTP, HTTPS, plus private LAN source ranges.
+common_hardening_firewalld_services:
+  - ssh
+  - http
+  - https
+common_hardening_firewalld_sources:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
 
 # CIS-style hardening layer (devsec.hardening.os_hardening). Separate knob from
 # the lean baseline above; repo documents desired state, flipped at explicit deploy.

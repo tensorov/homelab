@@ -1,0 +1,41 @@
+---
+# common: RHEL-family Docker installation (RHEL, AlmaLinux, Rocky, Fedora)
+
+- name: Install RHEL system dependencies
+  ansible.builtin.dnf:
+    name:
+      - ca-certificates
+      - dnf-plugins-core
+      - logrotate
+      - python3-pip
+    state: present
+    update_cache: true
+  become: true
+
+- name: Add Docker CE repository
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/{{ docker_rhel_repo_os }}/docker-ce.repo
+    dest: /etc/yum.repos.d/docker-ce.repo
+    mode: "0644"
+  become: true
+
+- name: Install Docker
+  ansible.builtin.dnf:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+  become: true
+  notify: restart docker
+
+- name: Install Python Docker SDK
+  ansible.builtin.pip:
+    name:
+      - docker
+      - jsondiff
+    state: present
+  become: true

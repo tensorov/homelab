@@ -6,9 +6,19 @@ argument_specs:
       docker_edition:
         type: str
         description: "docker edition"
+      common_supported_os_families:
+        type: list
+        elements: str
+        description: "Supported ansible os_family values"
       docker_apt_os:
         type: str
         description: "docker apt os"
+      docker_apt_arch:
+        type: str
+        description: "docker apt repository architecture"
+      docker_rhel_repo_os:
+        type: str
+        description: "docker yum repository path (centos or fedora)"
       docker_compose_version:
         type: str
         description: "docker compose version"
@@ -22,6 +32,14 @@ argument_specs:
         type: list
         elements: dict
         description: "common hardening ufw rules"
+      common_hardening_firewalld_services:
+        type: list
+        elements: str
+        description: "firewalld services allowed publicly"
+      common_hardening_firewalld_sources:
+        type: list
+        elements: str
+        description: "firewalld source ranges trusted"
       cis_hardening_enable:
         type: bool
         description: "cis hardening enable"

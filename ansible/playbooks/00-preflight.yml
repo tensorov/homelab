@@ -90,25 +90,24 @@
           - >-
             platform_preflight_allow_unsupported_os | default(false) | bool
             or (
-              ansible_facts['os_family'] in (platform_supported_os_families | default(['Debian']))
-              and ansible_facts['distribution'] in ['Debian', 'Ubuntu']
+              ansible_facts['os_family'] in (platform_supported_os_families | default(['Debian', 'RedHat', 'Archlinux']))
             )
           - ansible_facts['architecture'] in ['x86_64', 'aarch64']
         fail_msg: >-
           Unsupported host {{ inventory_hostname }}:
           {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
-          on {{ ansible_facts['architecture'] }}. Use Debian/Ubuntu on x86_64 or aarch64.
+          on {{ ansible_facts['architecture'] }}. Use a supported OS family on x86_64 or aarch64: {{ platform_supported_os_families | default(['Debian', 'RedHat', 'Archlinux']) | join(', ') }}.
 
     - name: Report unsupported OS override
       ansible.builtin.debug:
         msg: >-
           WARNING: {{ inventory_hostname }} runs
-          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }};
-          the platform target is Debian/Ubuntu. This is allowed only by the
-          inventory override platform_preflight_allow_unsupported_os=true.
+          {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }},
+          which is outside the configured supported OS families. This is allowed
+          only by platform_preflight_allow_unsupported_os=true.
       when:
         - platform_preflight_allow_unsupported_os | default(false) | bool
-        - ansible_facts['distribution'] not in ['Debian', 'Ubuntu']
+        - ansible_facts['os_family'] not in (platform_supported_os_families | default(['Debian', 'RedHat', 'Archlinux']))
 
     - name: Require systemd
       ansible.builtin.assert:

@@ -1,31 +1,20 @@
 ---
-# common: flag-gated UFW + sysctl hardening baseline
-# Inert unless common_hardening_enable=true (default false)
+# common: flag-gated host firewall + sysctl hardening baseline
+# Inert unless common_hardening_enable=true (default false).
+# Debian/Arch use UFW; RHEL-family uses firewalld.
 
-- name: Hardening baseline
-  when: common_hardening_enable | default(false) | bool
-  block:
-    - name: Install UFW package
-      ansible.builtin.apt:
-        name: ufw
-        state: present
-      become: true
+- name: Apply UFW hardening on Debian/Arch
+  ansible.builtin.include_tasks: hardening-ufw.yml
+  when: ansible_facts['os_family'] in ['Debian', 'Archlinux']
 
-    - name: Apply UFW default policies and allow rules
-      community.general.ufw:
-      args: "{{ item }}"
-      loop: "{{ common_hardening_ufw_rules }}"
-      become: true
+- name: Apply firewalld hardening on RHEL family
+  ansible.builtin.include_tasks: hardening-firewalld.yml
+  when: ansible_facts['os_family'] == 'RedHat'
 
-    - name: Enable UFW
-      community.general.ufw:
-        state: enabled
-      become: true
-
-    - name: Enable IPv4 forwarding via sysctl
-      ansible.posix.sysctl:
-        name: net.ipv4.ip_forward
-        value: "1"
-        sysctl_set: true
-        reload: true
-      become: true
+- name: Enable IPv4 forwarding via sysctl
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    reload: true
+  become: true

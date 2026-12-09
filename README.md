@@ -6,18 +6,18 @@
 
 [![CI](https://github.com/tensorov/homelab/actions/workflows/lint.yml/badge.svg)](https://github.com/tensorov/homelab/actions/workflows/lint.yml)
 ![Ansible](https://img.shields.io/badge/Ansible-2.18-EE060A?logo=ansible&logoColor=white)
-![Debian](https://img.shields.io/badge/Debian%20%7C%20Ubuntu-12%20%7C%2024.04-A81D33?logo=debian&logoColor=white)
+![Linux](https://img.shields.io/badge/Debian%20%7C%20Ubuntu%20%7C%20RHEL%20%7C%20Arch-A81D33?logo=linux&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![SOPS](https://img.shields.io/badge/secrets-SOPS%20%2B%20age-4B8BBE)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 </div>
 
-One Debian 12 host, one operator, no Kubernetes. Everything a service needs to
-exist — package baseline, Docker Compose stack, reverse-proxy route, backup
-hook — is described in an Ansible role and deployable by tag. First-party
-secrets are encrypted with SOPS + age; the repo never contains a plaintext
-secret and never deploys itself from CI.
+One Linux host — Debian/Ubuntu, RHEL-family, or Arch Linux — one operator, no
+Kubernetes. Everything a service needs to exist — package baseline, Docker
+Compose stack, reverse-proxy route, backup hook — is described in an Ansible
+role and deployable by tag. First-party secrets are encrypted with SOPS + age;
+the repo never contains a plaintext secret and never deploys itself from CI.
 
 ## What this is
 
@@ -73,7 +73,7 @@ flowchart LR
   Dev -->|ansible-playbook| AC[Ansible control node<br/>SOPS + age key]
   AC -->|SSH or local connection| HOST
 
-  subgraph HOST["Debian 12 host — /opt/services"]
+  subgraph HOST["Linux host — /opt/services"]
     direction TB
     TR[Traefik<br/>TLS termination + routing]
     AU[Authentik<br/>SSO / Identity Provider]
@@ -163,7 +163,8 @@ Combine tags: `ansible-playbook playbooks/deploy.yml --tags base,monitoring`.
 
 ## Quick Start
 
-Prerequisites: Debian 12 / Ubuntu 24.04 target, `ansible-core` 2.18,
+Prerequisites: Debian 12+, Ubuntu 24.04+, RHEL 9-family (RHEL/Alma/Rocky), or
+Arch Linux target, `ansible-core` 2.18,
 `sops` ≥ 3.13, `age` ≥ 1.2, and SSH (or local) access with sudo.
 
 ```bash

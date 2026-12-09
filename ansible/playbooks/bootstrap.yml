@@ -11,10 +11,12 @@
   become: yes
 
   pre_tasks:
-    - name: Fail if not Debian
+    - name: Fail if unsupported OS
       ansible.builtin.fail:
-        msg: "This playbook requires Debian/Ubuntu"
-      when: ansible_os_family != "Debian"
+        msg: >-
+          This playbook supports Debian/Ubuntu, RHEL-family, and Arch Linux;
+          found {{ ansible_facts['distribution'] }}.
+      when: ansible_facts['os_family'] not in ['Debian', 'RedHat', 'Archlinux']
 
   tasks:
     - name: Include common role

@@ -4,6 +4,12 @@
   become: true
   gather_facts: true
   tasks:
+    - name: Assert the test host is a supported family
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] in ['Debian', 'RedHat', 'Archlinux']
+        fail_msg: "Unsupported test family {{ ansible_facts['os_family'] }}"
+
     # ------------------------------------------------------------------
     # Docker client / daemon
     # ------------------------------------------------------------------
@@ -63,49 +69,68 @@
         success_msg: "Docker daemon reachable"
 
     # ------------------------------------------------------------------
-    # Docker installation artifacts (repository + keyring + socket)
+    # Docker installation artifacts (socket + distro packages)
     # ------------------------------------------------------------------
-    - name: Check Docker install artifacts exist
+    - name: Check Docker client and socket artifacts exist
       ansible.builtin.stat:
         path: "{{ item }}"
       loop:
         - /usr/bin/docker
-        - /usr/share/keyrings/docker.asc
         - /var/run/docker.sock
       register: common_docker_artifacts
       changed_when: false
 
-    - name: Assert every Docker install artifact is present
+    - name: Assert Docker client and socket artifacts are present
       ansible.builtin.assert:
         that:
           - common_docker_artifacts.results | rejectattr('stat.exists') | list | length == 0
         fail_msg: >-
           Missing Docker artifacts:
           {{ common_docker_artifacts.results | rejectattr('stat.exists') | map(attribute='item') | list }}
-        success_msg: "All Docker client/socket artifacts present"
+        success_msg: "Docker client/socket artifacts present"
 
     - name: Gather installed package facts
       ansible.builtin.package_facts:
         manager: auto
 
-    - name: Assert the Docker packages are installed
+    - name: Assert Debian Docker packages are installed
       ansible.builtin.assert:
         that:
           - "'docker-ce' in ansible_facts.packages"
           - "'docker-compose-plugin' in ansible_facts.packages"
-        fail_msg: >-
-          Docker packages missing:
-          docker-ce={{ 'docker-ce' in ansible_facts.packages }},
-          docker-compose-plugin={{ 'docker-compose-plugin' in ansible_facts.packages }}
-        success_msg: "docker-ce and docker-compose-plugin packages installed"
+          - "'containerd.io' in ansible_facts.packages"
+        fail_msg: "Debian Docker packages missing"
+        success_msg: "Debian Docker packages installed"
+      when: ansible_facts['os_family'] == 'Debian'
 
-    - name: Check Docker APT keyring ownership and mode
+    - name: Assert RHEL family Docker packages are installed
+      ansible.builtin.assert:
+        that:
+          - "'docker-ce' in ansible_facts.packages"
+          - "'docker-compose-plugin' in ansible_facts.packages"
+          - "'containerd.io' in ansible_facts.packages"
+        fail_msg: "RHEL family Docker packages missing"
+        success_msg: "RHEL family Docker packages installed"
+      when: ansible_facts['os_family'] == 'RedHat'
+
+    - name: Assert Arch Docker packages are installed
+      ansible.builtin.assert:
+        that:
+          - "'docker' in ansible_facts.packages"
+          - "'docker-compose' in ansible_facts.packages"
+          - "'python-docker' in ansible_facts.packages"
+        fail_msg: "Arch Docker packages missing"
+        success_msg: "Arch Docker packages installed"
+      when: ansible_facts['os_family'] == 'Archlinux'
+
+    - name: Check Debian Docker APT keyring ownership and mode
       ansible.builtin.stat:
         path: /usr/share/keyrings/docker.asc
       register: common_docker_keyring
       changed_when: false
+      when: ansible_facts['os_family'] == 'Debian'
 
-    - name: Assert the Docker keyring is root-owned and world-readable
+    - name: Assert the Debian Docker keyring is root-owned and world-readable
       ansible.builtin.assert:
         that:
           - common_docker_keyring.stat.exists
@@ -116,6 +141,7 @@
           owner={{ common_docker_keyring.stat.pw_name | default('?') }}
           mode={{ common_docker_keyring.stat.mode | default('?') }}
         success_msg: "docker.asc owned by root with mode 0644"
+      when: ansible_facts['os_family'] == 'Debian'
 
     # ------------------------------------------------------------------
     # /opt layout
@@ -142,7 +168,9 @@
         cmd: ufw status
       register: common_ufw_status
       changed_when: false
-      when: common_hardening_enable | default(false) | bool
+      when:
+        - common_hardening_enable | default(false) | bool
+        - ansible_facts['os_family'] in ['Debian', 'Archlinux']
 
     - name: Assert UFW is active while hardening is enabled
       ansible.builtin.assert:
@@ -152,7 +180,30 @@
           common_hardening_enable=true but UFW is not active:
           {{ common_ufw_status.stdout | default('') | trim }}
         success_msg: "UFW active (hardening enabled)"
-      when: common_hardening_enable | default(false) | bool
+      when:
+        - common_hardening_enable | default(false) | bool
+        - ansible_facts['os_family'] in ['Debian', 'Archlinux']
+
+    - name: Check firewalld status while hardening is enabled
+      ansible.builtin.command:
+        cmd: firewall-cmd --state
+      register: common_firewalld_status
+      changed_when: false
+      when:
+        - common_hardening_enable | default(false) | bool
+        - ansible_facts['os_family'] == 'RedHat'
+
+    - name: Assert firewalld is running while hardening is enabled
+      ansible.builtin.assert:
+        that:
+          - common_firewalld_status.stdout | trim == 'running'
+        fail_msg: >-
+          common_hardening_enable=true but firewalld is not running:
+          {{ common_firewalld_status.stdout | default('') | trim }}
+        success_msg: "firewalld running (hardening enabled)"
+      when:
+        - common_hardening_enable | default(false) | bool
+        - ansible_facts['os_family'] == 'RedHat'
 
     - name: Check IPv4 forwarding while hardening is enabled
       ansible.builtin.command:

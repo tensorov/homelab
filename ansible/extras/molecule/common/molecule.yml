@@ -8,7 +8,9 @@ driver:
   name: docker
 platforms:
   - name: instance
-    image: "geerlingguy/docker-${MOLECULE_DISTRO:-debian12}-ansible@${MOLECULE_IMAGE_DIGEST:-sha256:324494545c4da6fd1604c3fd702840a37242410254950d855199a4a540e592cf}"
+    # CI/local can override MOLECULE_IMAGE with a pinned Ubuntu, Rocky, or
+    # Arch image. Default remains the existing Debian 12 test image.
+    image: "${MOLECULE_IMAGE:-geerlingguy/docker-debian12-ansible@sha256:324494545c4da6fd1604c3fd702840a37242410254950d855199a4a540e592cf}"
     pre_build_image: true
     command: /lib/systemd/systemd
     privileged: true

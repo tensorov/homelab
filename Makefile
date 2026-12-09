@@ -14,7 +14,7 @@ SOPS ?= sops
 AGE_KEY_FILE ?= $(HOME)/.config/sops/age/keys.txt
 STAGING_SECRETS := $(ANSIBLE_DIR)/secrets/staging.sops.yml
 
-.PHONY: lint deploy preflight backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
+.PHONY: lint deploy preflight backup backup-verify update health dr-test shellcheck pre-commit all check-mode molecule molecule-syntax molecule-test molecule-test-all molecule-test-common secrets-keygen secrets-init secrets-edit secrets-view secrets-encrypt secrets-check digest-check sbom integration ci help
 
 all: lint
 
@@ -28,6 +28,7 @@ help:
 	@echo "  make preflight      Read-only platform inventory/host checks (uses current inventory)"
 	@echo "  make molecule-syntax  Validate all molecule scenarios"
 	@echo "  make molecule-test  Full molecule converge/verify (heavy, Docker required)"
+	@echo "  make molecule-test-common  common role on Debian, Ubuntu, Rocky, and Arch"
 	@echo "  make molecule-test-all  All twelve scenarios (very heavy, nested Docker)"
 	@echo "  make secrets-check  Verify SOPS files are encrypted"
 	@echo "  make digest-check   Fail if first-party images are not digest-pinned"
@@ -114,10 +115,6 @@ check-mode:
 	failures=0; \
 	for pb in playbooks/*.yml; do \
 		base=$$(basename "$$pb"); \
-		if [ "$$base" = "bootstrap.yml" ] && ! grep -qE '^(ID|ID_LIKE)=.*(debian|ubuntu)' /etc/os-release 2>/dev/null; then \
-			echo "SKIP: $$base (Debian/Ubuntu-only playbook; control host is not Debian)"; \
-			continue; \
-		fi; \
 		echo "=== $$pb ==="; \
 		extra=""; \
 		if [ "$$base" = "deploy.yml" ]; then \
@@ -161,6 +158,17 @@ molecule-test-all:
 	@for s in $(MOLECULE_SCENARIOS); do \
 		echo "=== molecule test: $$s ==="; \
 		( cd $(MOLECULE_DIR) && molecule test -s $$s ) || exit 1; \
+	done
+
+# Cross-distro common role matrix. Pinned to immutable image digests.
+molecule-test-common:
+	@for image in \
+		"geerlingguy/docker-debian12-ansible@sha256:324494545c4da6fd1604c3fd702840a37242410254950d855199a4a540e592cf" \
+		"geerlingguy/docker-ubuntu2404-ansible@sha256:8de35547f579463b406ebd4bbac9e06d30d6fe5adb44c529582a71f854d639a1" \
+		"geerlingguy/docker-rockylinux9-ansible@sha256:bf9cfa0ab99bbb0897a8d281f0b4cbcc8ae2a2cb45dc0913babcbfa9ec261616" \
+		"archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc"; do \
+		echo "=== molecule test: common ($$image) ==="; \
+		( cd $(MOLECULE_DIR) && MOLECULE_IMAGE="$$image" molecule test -s common ) || exit 1; \
 	done
 
 molecule: molecule-syntax

@@ -2,68 +2,25 @@
 # common: base infrastructure layer
 # Docker, Docker Compose, traefik network
 
-- name: Install system dependencies
-  ansible.builtin.apt:
-    name:
-      - apt-transport-https
-      - ca-certificates
-      - curl
-      - gnupg
-      - software-properties-common
-      - python3-pip
-      - python3-venv
-    state: present
-    update_cache: true
-    cache_valid_time: 3600
-  become: true
+- name: Validate supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in common_supported_os_families
+    fail_msg: >-
+      Unsupported OS family '{{ ansible_facts['os_family'] }}' on
+      {{ inventory_hostname }}. Supported: {{ common_supported_os_families | join(', ') }}.
 
-- name: Add Docker GPG key
-  ansible.builtin.get_url:
-    url: https://download.docker.com/linux/{{ docker_apt_os }}/gpg
-    dest: /usr/share/keyrings/docker.asc
-    mode: "0644"
-  become: true
+- name: Install Docker on Debian/Ubuntu
+  ansible.builtin.include_tasks: install-debian.yml
+  when: ansible_facts['os_family'] == 'Debian'
 
-- name: Add Docker repository
-  ansible.builtin.apt_repository:
-    repo: "deb [arch=amd64 signed-by=/usr/share/keyrings/docker.asc] https://download.docker.com/linux/{{ docker_apt_os }} {{ ansible_distribution_release }} stable"
-    state: present
-  become: true
+- name: Install Docker on RHEL family
+  ansible.builtin.include_tasks: install-rhel.yml
+  when: ansible_facts['os_family'] == 'RedHat'
 
-- name: Install Docker
-  ansible.builtin.apt:
-    name:
-      - docker-ce
-      - docker-ce-cli
-      - containerd.io
-      - docker-buildx-plugin
-    state: present
-    update_cache: true
-    cache_valid_time: 3600
-  become: true
-  notify: restart docker
-
-- name: Install Docker Compose plugin
-  ansible.builtin.apt:
-    name: docker-compose-plugin
-    state: present
-  become: true
-
-- name: Install Python Docker SDK
-  ansible.builtin.pip:
-    name:
-      - docker
-      - jsondiff
-    state: present
-    # PEP 668: only Debian 12+ / Ubuntu 24.04+ need the externally-managed override.
-    break_system_packages: >-
-      {{
-      (ansible_distribution == 'Debian'
-      and ansible_distribution_major_version | int >= 12)
-      or (ansible_distribution == 'Ubuntu'
-      and ansible_distribution_major_version | int >= 24)
-      }}
-  become: true
+- name: Install Docker on Arch Linux
+  ansible.builtin.include_tasks: install-archlinux.yml
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Ensure Docker is running
   ansible.builtin.service:
@@ -88,4 +45,6 @@
 - name: CIS hardening layer (devsec.hardening)
   ansible.builtin.include_role:
     name: devsec.hardening.os_hardening
-  when: cis_hardening_enable | default(false) | bool
+  when:
+    - cis_hardening_enable | default(false) | bool
+    - ansible_facts['os_family'] != 'Archlinux'

@@ -57,7 +57,7 @@ jobs:
   converge:
     needs: syntax
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,9 +76,22 @@ jobs:
             molecule 'molecule-plugins[docker]'
           ansible-galaxy collection install -r ansible/requirements.yml
 
-      - name: molecule test (core runtime scenarios)
+      - name: molecule test (common distro matrix)
         run: |
-          for s in common garage meilisearch mlflow monitoring traefik; do
+          images=(
+            "geerlingguy/docker-debian12-ansible@sha256:324494545c4da6fd1604c3fd702840a37242410254950d855199a4a540e592cf"
+            "geerlingguy/docker-ubuntu2404-ansible@sha256:8de35547f579463b406ebd4bbac9e06d30d6fe5adb44c529582a71f854d639a1"
+            "geerlingguy/docker-rockylinux9-ansible@sha256:bf9cfa0ab99bbb0897a8d281f0b4cbcc8ae2a2cb45dc0913babcbfa9ec261616"
+            "archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc"
+          )
+          for image in "${images[@]}"; do
+            echo "=== molecule test: common ($image) ==="
+            ( cd ansible/extras && MOLECULE_IMAGE="$image" molecule test -s common ) || exit 1
+          done
+
+      - name: molecule test (remaining core runtime scenarios)
+        run: |
+          for s in garage meilisearch mlflow monitoring traefik; do
             echo "=== molecule test: $s ==="
             ( cd ansible/extras && molecule test -s "$s" ) || exit 1
           done

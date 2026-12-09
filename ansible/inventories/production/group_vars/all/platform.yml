@@ -5,6 +5,8 @@
 platform_topology: single
 platform_supported_os_families:
   - Debian
+  - RedHat
+  - Archlinux
 platform_preflight_allow_unsupported_os: false
 platform_min_memory_mb: 2048
 platform_min_disk_gb: 20

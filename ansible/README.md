@@ -4,7 +4,8 @@
 [![license](https://img.shields.io/github/license/tensorov/homelab)](../LICENSE)
 
 Ansible deployment layer for the single-node homelab datacenter. It manages the
-full `/opt/services/` Docker Compose stack on Ubuntu/Debian: reverse proxy,
+full `/opt/services/` Docker Compose stack on Debian/Ubuntu, RHEL-family, or
+Arch Linux: reverse proxy,
 identity provider, Git hosting, storage, observability, and ML/auxiliary
 services. Secrets are encrypted with **SOPS + age**. For the high-level picture
 see the [root README](../README.md); for the current topology see

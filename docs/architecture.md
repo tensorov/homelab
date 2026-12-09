@@ -21,7 +21,7 @@ flowchart LR
     SOPS[(SOPS secrets)]
   end
 
-  subgraph Host["Debian 12 host — /opt/services"]
+  subgraph Host["Linux host — /opt/services"]
     TR[Traefik<br/>TLS + routing]
     AU[Authentik<br/>SSO / forwardAuth]
     GL[GitLab CE]
@@ -63,7 +63,9 @@ The inventory now models the future platform contract explicitly:
 production as one host in `swarm_managers`, `edge`, and `stateful`;
 `playbooks/00-preflight.yml` validates group shape, odd manager count, host
 labels, OS, systemd, and CPU/RAM/disk without loading secrets or changing the
-host. Docker Swarm itself is a later phase.
+host. Docker Swarm itself is a later phase. The Phase 1 host baseline supports
+Debian/Ubuntu, RHEL-family, and Arch Linux through distro-specific install paths
+in the `common` role; Molecule exercises all four images.
 
 ## Deployment flow
 

@@ -1,0 +1,18 @@
+---
+# common: Arch Linux Docker installation
+
+- name: Install Arch system dependencies
+  community.general.pacman:
+    name:
+      - ca-certificates
+      - curl
+      - docker
+      - docker-buildx
+      - docker-compose
+      - logrotate
+      - python-docker
+      - python-jsondiff
+    state: present
+    update_cache: true
+  become: true
+  notify: restart docker
