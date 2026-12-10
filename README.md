@@ -293,7 +293,9 @@ a throwaway VM. The operator still applies it to the real host.
   proves the dump→restore pipeline with synthetic rows. Full procedures and RTO
   placeholders are in [docs/runbooks/DR.md](docs/runbooks/DR.md).
 - **Health:** `ansible-playbook playbooks/health.yml` probes Traefik, Authentik,
-  GitLab, monitoring, AI, and other deployed services.
+  GitLab, monitoring, AI, and other deployed services. It fails when an
+  expected container is not running; use `-e health_expected_containers=[...]`
+  for a partial host or `-e health_report_only=true` to downgrade to a report.
 - **Security policy:** [SECURITY.md](SECURITY.md). Report vulnerabilities
   privately, not in public issues.
 - **Decisions:** [docs/adr/](docs/adr/README.md) records architecture decisions;
