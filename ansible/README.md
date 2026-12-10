@@ -119,6 +119,11 @@ ansible/
 └── extras/molecule/        # 15 Docker scenarios
 ```
 
+`playbooks/group_vars` is a symlink to `../group_vars`. Ansible loads
+playbook-level vars from the playbook directory (or the inventory directory),
+not from the `ansible/` root; the symlink keeps `group_vars/all` authoritative
+without duplicating files.
+
 `roles_path` in `ansible.cfg` includes the first-party roles plus the vendor
 role trees (`vendor/mash-playbook/roles/galaxy` for Semaphore, ntfy, Uptime Kuma,
 and Docker Registry). Fetch submodules after clone:

@@ -2,7 +2,7 @@ ANSIBLE_DIR := ansible
 PLAYBOOKS   := $(ANSIBLE_DIR)/playbooks
 INTEGRATION_BACKEND ?= firecracker
 INTEGRATION_SCOPE ?= traefik
-VAULT_ARG   := $(shell [ -f $(ANSIBLE_DIR)/vault-password ] && echo "--vault-password-file $(ANSIBLE_DIR)/vault-password")
+VAULT_ARG   := $(shell [ -f $(ANSIBLE_DIR)/vault-password ] && echo "--vault-password-file vault-password")
 ALLOWLIST   := $(CURDIR)/.github/ci-check-allowlist.txt
 # Extra vars for check-mode: real non-secret config + dummy vault values.
 CHECK_VARS  := -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml
@@ -67,31 +67,31 @@ preflight:
 	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/00-preflight.yml
 
 swarm:
-	ansible-playbook $(PLAYBOOKS)/01-swarm.yml -e swarm_enabled=true
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/01-swarm.yml -e swarm_enabled=true
 
 swarm-deploy:
-	ansible-playbook $(PLAYBOOKS)/02-swarm-deploy.yml -e swarm_enabled=true
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/02-swarm-deploy.yml -e swarm_enabled=true
 
 deploy:
-	ansible-playbook $(PLAYBOOKS)/deploy.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/deploy.yml $(VAULT_ARG)
 
 update:
-	ansible-playbook $(PLAYBOOKS)/update.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/update.yml $(VAULT_ARG)
 
 backup:
-	ansible-playbook $(PLAYBOOKS)/backup.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/backup.yml $(VAULT_ARG)
 
 backup-verify:
-	ansible-playbook $(PLAYBOOKS)/backup_verify.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/backup_verify.yml $(VAULT_ARG)
 
 restore:
-	ansible-playbook $(PLAYBOOKS)/restore.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/restore.yml $(VAULT_ARG)
 
 rotate-secrets:
-	ansible-playbook $(PLAYBOOKS)/rotate-secrets.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/rotate-secrets.yml $(VAULT_ARG)
 
 health:
-	ansible-playbook $(PLAYBOOKS)/health.yml
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/health.yml
 
 # Synthetic dump -> restore round-trip on the controller's Docker daemon.
 # No production containers, dumps, or hosts are touched.
@@ -100,12 +100,12 @@ dr-test:
 		ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local
 
 bootstrap:
-	ansible-playbook $(PLAYBOOKS)/bootstrap.yml $(VAULT_ARG)
+	cd $(ANSIBLE_DIR) && ansible-playbook playbooks/bootstrap.yml $(VAULT_ARG)
 
 # ── Syntax check all ────────────────────────────────
 
 syntax-check:
-	@for pb in $(PLAYBOOKS)/*.yml; do \
+	@cd $(ANSIBLE_DIR) && for pb in playbooks/*.yml; do \
 		echo "=== $$pb ==="; \
 		ansible-playbook --syntax-check $$pb; \
 	done
