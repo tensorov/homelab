@@ -56,11 +56,11 @@ traefik_service_dynamic_configs:
   - polymarket.yml
   - renderfarm.yml
 
-# Backend IPs for services on Docker overlay network
-# These are assigned by Docker's internal DNS / IPAM.
-# Each variable corresponds to a named variable in the
-# dynamic config templates under templates/*.yml.j2.
-x99_backend_ip: 10.0.1.2
+# Backend endpoints for services NOT managed by this repository (external
+# Compose/Docker hosts and host-network listeners). They are site-specific:
+# override them in inventory group_vars when the topology changes. The values
+# below match the current production host and are not Docker IPAM-assigned.
+# Each variable is consumed by a template under templates/*.yml.j2.
 renderfarm_backend_ip: 10.0.1.2
 polymarket_host_ip: 172.17.0.1
 onlybridge_host_ip: 172.17.0.1

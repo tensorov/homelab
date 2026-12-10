@@ -91,6 +91,19 @@ ansible-playbook playbooks/deploy.yml --tags base,devops
 | `ml` | mlflow, ollama, open-webui, litellm, llama-factory, unsloth |
 | `search` | meilisearch |
 
+## External Traefik backends
+
+Twelve file-provider routes in `traefik_service_dynamic_configs` point at
+services that this repository does **not** deploy: `renderfarm`, `polymarket`,
+`onlybridge`, `guacamole`, `distill`, `copytrading`, `amadeus`, and the
+`opencode-webhook` route when it is served outside Compose. Their addresses are
+site-specific defaults in `roles/traefik/defaults/main.yml`; override the
+matching `*_backend_ip` / `*_host_ip` variables in your inventory
+`group_vars` when the external topology changes. They are intentionally not
+discovered through Docker DNS because the backends may live on another host or
+bind the host network. Public routes stay disabled unless
+`traefik_public_routes_enable=true`.
+
 ## Directory layout
 
 ```
