@@ -15,6 +15,7 @@ round-trip proof is `ansible/playbooks/dr_restore_verify.yml`.
 | Asset | Backup artifact (backup.yml) | Restore path |
 |-------|-------------------------------|--------------|
 | Traefik dynamic configs + letsencrypt | `traefik-config-<ts>.tar.gz` | § Traefik |
+| Authentik Postgres | `authentik-<ts>.sql` (pg_dump) | § Authentik |
 | Authentik media | `authentik-media-<ts>.tar.gz` | § Authentik |
 | GitLab | `gitlab-<ts>.tar` (gitlab-backup) | § GitLab |
 | Supabase Postgres | `supabase-<ts>.sql` (pg_dump) | § Supabase |
@@ -82,18 +83,31 @@ ansible-playbook playbooks/deploy.yml --tags traefik
 
 ## 2. Authentik
 
-backup.yml archives `/opt/services/authentik/media/` into
-`authentik-media-<ts>.tar.gz`. The database itself is inside the
-`authentik-postgres` container — its dump is NOT produced by backup.yml
-today.
+backup.yml produces two independent Authentik artifacts:
+
+- `authentik-<ts>.sql` — `pg_dump --clean --if-exists` from
+  `authentik-postgresql`.
+- `authentik-media-<ts>.tar.gz` — `/opt/services/authentik/media/`.
+
+Restore the database first. The playbook stops `authentik-server` and
+`authentik-worker`, copies the dump into `authentik-postgresql`, replays it
+with `psql -v ON_ERROR_STOP=1`, starts the services again, and runs a
+`SELECT 1` smoke check:
+
+```bash
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=authentik -e backup_file={{ backup_dir }}/authentik-<ts>.sql
+```
+
+Then restore media, which only extracts the archive:
 
 ```bash
 ansible-playbook ansible/playbooks/restore.yml \
   -e service=authentik -e backup_file={{ backup_dir }}/authentik-media-<ts>.tar.gz
 ```
 
-Redeploy after media is in place (the Authentik Postgres dump is still not
-produced by backup.yml):
+After both artifacts are in place, redeploy if the compose files or `.env`
+changed:
 
 ```bash
 ansible-playbook playbooks/deploy.yml --tags authentik
@@ -216,7 +230,7 @@ restic restore latest --repo {{ restic_repository }} --password-file=<tmpfile> -
 | Service | RPO (data loss tolerance) | RTO (restore time) | Notes |
 |---------|---------------------------|--------------------|-------|
 | Traefik | 24h | 15 min | configs re-extractable from repo templates |
-| Authentik | 24h | 30 min | media archive automated; DB dump still NEEDS-TASK |
+| Authentik | 24h | 30 min | DB dump/replay + media archive automated |
 | GitLab | 24h | 2 h | full gitlab-backup restore |
 | Supabase | 24h | 30 min | pg_dump replay |
 | Matrix | 24h | 1 h | automated restore when deployed |

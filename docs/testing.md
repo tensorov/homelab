@@ -170,9 +170,9 @@ and long startup. UFW and sysctl assertions in `common` run only when
 - **DR proof is synthetic and Postgres-only:** `make dr-test` proves the
   dump/restore mechanics and row preservation, not each service's
   application-level restore. `restore.yml` now automates GitLab, Supabase,
-  Matrix, MLflow, Meilisearch, Garage, Traefik, and Authentik media; the
-  Authentik Postgres dump and live application-level validation remain
-  `NEEDS-TASK` in [runbooks/DR.md](runbooks/DR.md).
+  Matrix, MLflow, Meilisearch, Garage, Traefik, and Authentik DB/media; live
+  Authentik application-level validation remains a `NEEDS-TASK` item in
+  [runbooks/DR.md](runbooks/DR.md).
 - **Digest allowlist:** the two private `opencode` images cannot be resolved
   without registry credentials; they are explicitly allowlisted rather than
   silently ignored.

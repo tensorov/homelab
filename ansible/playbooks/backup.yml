@@ -159,7 +159,35 @@
       when: traefik_enable | default(true)
       tags: [config-traefik]
 
-    # ── Authentik media ──────────────────────────────
+    # ── Authentik (DB + media) ───────────────────────
+    - name: Dump Authentik DB
+      community.docker.docker_container_exec:
+        container: authentik-postgresql
+        command: >-
+          pg_dump -U {{ authentik_postgres_user | default('authentik') }}
+          --clean --if-exists
+          -d {{ authentik_postgres_db | default('authentik') }}
+          -f /tmp/authentik-dump.sql
+      when: authentik_enable | default(true)
+      tags: [db-authentik]
+
+    - name: Copy Authentik dump
+      ansible.builtin.command:
+        cmd: >-
+          docker cp authentik-postgresql:/tmp/authentik-dump.sql
+          {{ backup_dir }}/authentik-{{ ts }}.sql
+      changed_when: true
+      when: authentik_enable | default(true)
+      tags: [db-authentik]
+
+    - name: Remove Authentik dump from the postgres container
+      community.docker.docker_container_exec:
+        container: authentik-postgresql
+        command: rm -f /tmp/authentik-dump.sql
+      changed_when: false
+      when: authentik_enable | default(true)
+      tags: [db-authentik]
+
     - name: Archive Authentik media
       community.general.archive:
         path: /opt/services/authentik/media/

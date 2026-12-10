@@ -161,7 +161,9 @@
               - --no-same-owner
 
     - name: Restore Authentik media archive
-      when: service == 'authentik'
+      when:
+        - service == 'authentik'
+        - backup_file.endswith('.tar.gz')
       block:
         - name: Extract Authentik media archive
           ansible.builtin.unarchive:
@@ -170,6 +172,42 @@
             remote_src: true
             extra_opts:
               - --no-same-owner
+
+    - name: Restore Authentik database
+      when:
+        - service == 'authentik'
+        - backup_file.endswith('.sql')
+      block:
+        - name: Stop Authentik server and worker for database restore
+          community.docker.docker_container:
+            name: "{{ item }}"
+            state: stopped
+          loop:
+            - authentik-server
+            - authentik-worker
+
+        - name: Copy Authentik dump into postgres container
+          ansible.builtin.command:
+            cmd: >-
+              docker cp {{ backup_file }}
+              authentik-postgresql:/tmp/restore.sql
+          changed_when: true
+
+        - name: Replay Authentik database dump
+          community.docker.docker_container_exec:
+            container: authentik-postgresql
+            command: >-
+              psql -U {{ authentik_postgres_user | default('authentik') }}
+              -d {{ authentik_postgres_db | default('authentik') }}
+              -v ON_ERROR_STOP=1 -f /tmp/restore.sql
+      always:
+        - name: Start Authentik server and worker after database restore
+          community.docker.docker_container:
+            name: "{{ item }}"
+            state: started
+          loop:
+            - authentik-server
+            - authentik-worker
 
     - name: Post-restore smoke checks
       when: not ansible_check_mode
@@ -180,6 +218,18 @@
             command: psql -U postgres -d postgres -tAc 'SELECT 1'
           changed_when: false
           when: service == 'supabase'
+
+        - name: Check Authentik restored database accepts queries
+          community.docker.docker_container_exec:
+            container: authentik-postgresql
+            command: >-
+              psql -U {{ authentik_postgres_user | default('authentik') }}
+              -d {{ authentik_postgres_db | default('authentik') }}
+              -tAc 'SELECT 1'
+          changed_when: false
+          when:
+            - service == 'authentik'
+            - backup_file.endswith('.sql')
 
         - name: Check Matrix restored database accepts queries
           community.docker.docker_container_exec:
