@@ -7,12 +7,23 @@
     state: directory
     mode: "0755"
 
+- name: Assert Grafana credentials are provided when Grafana is enabled
+  ansible.builtin.assert:
+    that:
+      - vault_grafana_admin_password is defined
+      - vault_grafana_admin_password | length > 0
+    fail_msg: "vault_grafana_admin_password must be set when grafana_enable=true"
+  when:
+    - monitoring_enable | default(false)
+    - grafana_enable | default(false)
+
 - name: Deploy docker-compose.yml
   ansible.builtin.template:
     src: docker-compose.yml.j2
     dest: /opt/services/monitoring/docker-compose.yml
-    mode: "0644"
+    mode: "0600"
   notify: restart monitoring
+  no_log: true
   when: monitoring_enable | default(false)
 
 - name: Deploy prometheus.yml

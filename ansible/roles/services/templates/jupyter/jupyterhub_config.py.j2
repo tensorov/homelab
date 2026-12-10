@@ -22,8 +22,8 @@ c.GenericOAuthenticator.admin_users = {{ jupyter_admin_users | default('{"admin"
 # ── Spawner (Docker) ─────────────────────────────────────
 c.JupyterHub.spawner_class = "dockerspawner.DockerSpawner"
 c.DockerSpawner.image = "{{ jupyter_notebook_image | default('jupyter/scipy-notebook:latest') }}"
+c.DockerSpawner.allowed_images = [c.DockerSpawner.image]
 c.DockerSpawner.network_name = "traefik"
-c.DockerSpawner.extra_create_kwargs = {"user": "root"}
 c.DockerSpawner.remove = True
 c.DockerSpawner.debug = True
 c.DockerSpawner.default_url = "/lab"

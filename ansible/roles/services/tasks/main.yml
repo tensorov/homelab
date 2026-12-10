@@ -23,8 +23,9 @@
   template:
     src: searxng/settings.yml.j2
     dest: /opt/services/searxng/settings.yml
-    mode: '0644'
+    mode: '0600'
   notify: restart services stack
+  no_log: true
   when: searxng_enable | default(true)
 
 # ── MiroTalk ───────────────────────────────────────────
@@ -49,8 +50,9 @@
   template:
     src: jupyter/docker-compose.yml.j2
     dest: /opt/services/jupyter/docker-compose.yml
-    mode: '0644'
+    mode: '0600'
   notify: restart services stack
+  no_log: true
   when: jupyter_enable | default(false)
 
 - name: Deploy Jupyterhub config
@@ -66,8 +68,9 @@
   template:
     src: smtp/docker-compose.yml.j2
     dest: /opt/services/smtp/docker-compose.yml
-    mode: '0644'
+    mode: '0600'
   notify: restart services stack
+  no_log: true
   when: smtp_enable | default(true)
 
 # ── opencode-webhook ───────────────────────────────────

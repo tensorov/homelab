@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     command: --config /app/config.yaml --port {{ litellm_port }}
     environment:
-      LITELLM_MASTER_KEY: "{{ vault_litellm_master_key | default('sk-litellm-change-me') }}"
+      LITELLM_MASTER_KEY: "{{ vault_litellm_master_key }}"
     volumes:
       - "{{ litellm_data_path }}/config.yaml:/app/config.yaml"
       - litellm-data:/app/litellm

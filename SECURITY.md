@@ -69,6 +69,24 @@ treating the legacy password as retired. General rotation steps live in
 Never commit plaintext secrets, private keys, or age key material. Pre-commit and
 CI enforce this via `sops-encrypted` and `no-age-private-key` checks.
 
+## Runtime hardening defaults
+
+- **Secret-bearing rendered files are `0600`.** Compose files, config files, and
+  helper scripts that may contain vault values are rendered root-readable only.
+- **Missing credentials fail closed.** Roles that need `vault_*` values assert
+  they are defined and non-empty before rendering, instead of falling back to
+  known default passwords.
+- **GitLab Runner jobs do not receive the host Docker socket.** The runner keeps
+  its own socket to create job containers, but jobs are unprivileged and
+  untagged jobs are disabled. The runner registration token is rendered `0600`
+  and still needs rotation if it was ever exposed.
+- **JupyterHub is opt-in and spawns non-root notebooks.** When
+  `jupyter_enable=true`, DockerSpawner is restricted to the configured notebook
+  image; the Hub still needs Docker access, so treat Jupyter as a high-trust
+  service and keep it disabled unless required.
+- **Traefik's insecure API port is not published.** The Compose deployment
+  publishes only `80`/`443`; the dashboard/API remains internal or disabled.
+
 ## Safe harbor
 
 Good-faith research is welcome. We consider activity a safe harbor if you:

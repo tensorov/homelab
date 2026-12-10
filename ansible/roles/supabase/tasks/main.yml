@@ -28,7 +28,7 @@
   template:
     src: docker-compose.yml.j2
     dest: /opt/services/ai/supabase/docker/docker-compose.yml
-    mode: '0644'
+    mode: '0600'
   notify: restart supabase
   no_log: true
   when: supabase_enable | default(false)

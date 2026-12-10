@@ -7,12 +7,21 @@
     state: directory
     mode: '0755'
 
+- name: Assert Litellm master key is provided
+  ansible.builtin.assert:
+    that:
+      - vault_litellm_master_key is defined
+      - vault_litellm_master_key | length > 0
+    fail_msg: "vault_litellm_master_key must be set when litellm_enable=true"
+  when: litellm_enable | default(false)
+
 - name: Deploy litellm docker-compose.yml
   template:
     src: docker-compose.yml.j2
     dest: "{{ litellm_data_path }}/docker-compose.yml"
-    mode: '0644'
+    mode: '0600'
   notify: restart litellm
+  no_log: true
   when: litellm_enable | default(false)
 
 - name: Deploy litellm config.yaml

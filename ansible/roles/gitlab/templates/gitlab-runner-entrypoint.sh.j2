@@ -15,7 +15,9 @@ done
 # Unregister any stale runners
 gitlab-runner unregister --all-runners 2>/dev/null
 
-# SECURITY: Container escape risk — intentional for CI/CD builds that require Docker-in-Docker binding
+# SECURITY: the runner socket is used only by the runner to create job
+# containers. It is deliberately NOT bind-mounted into job containers, and
+# jobs are neither privileged nor allowed to run untagged.
 # Register the runner
 gitlab-runner register \
   --non-interactive \
@@ -23,11 +25,10 @@ gitlab-runner register \
   --registration-token "$REGISTRATION_TOKEN" \
   --executor docker \
   --docker-image docker:latest \
-  --docker-volumes "/var/run/docker.sock:/var/run/docker.sock" \
   --description "Docker Runner" \
   --tag-list "docker,local" \
-  --run-untagged="true" \
-  --docker-privileged="true"
+  --run-untagged="false" \
+  --docker-privileged="false"
 
 # Start the runner
 gitlab-runner run --working-directory=/home/gitlab-runner --config=/etc/gitlab-runner/config.toml

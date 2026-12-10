@@ -58,7 +58,7 @@ monitoring_publish_ports: false
 
 # Grafana admin credentials (override in vault.yml via SOPS)
 grafana_admin_user: admin
-grafana_admin_password: "{{ vault_grafana_admin_password | default('change-me') }}"
+grafana_admin_password: "{{ vault_grafana_admin_password }}"
 
 # Grafana public routing stays gated behind Phase 0 flags.
 grafana_domain: "grafana.{{ domain | default('homelab.invalid') }}"

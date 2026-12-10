@@ -8,4 +8,4 @@ openwebui_container_image: ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9f
 openwebui_port: 8080
 openwebui_network: traefik
 openwebui_openai_api_base: "http://litellm:4000/v1"
-openwebui_openai_api_key: "{{ vault_litellm_master_key | default('sk-litellm-change-me') }}"
+openwebui_openai_api_key: "{{ vault_litellm_master_key }}"

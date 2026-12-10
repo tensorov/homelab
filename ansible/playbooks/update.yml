@@ -38,14 +38,18 @@
         project_src: "{{ item }}"
         pull: always
       loop: "{{ stacks_stat.results | selectattr('stat.exists') | map(attribute='item') | list }}"
-      when: not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
+      when:
+        - not ansible_check_mode
+        - not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
 
     - name: Restart stack
       community.docker.docker_compose_v2:
         project_src: "{{ item }}"
         state: restarted
       loop: "{{ stacks_stat.results | selectattr('stat.exists') | map(attribute='item') | list }}"
-      when: not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
+      when:
+        - not ansible_check_mode
+        - not (lookup('vars', 'skip_' + item.split('/')[-1], default=false) | bool)
 
     # ── Matrix (mda stack) ────────────────────────────────
     # Matrix is NOT docker_compose_v2-managed: matrix-docker-ansible-deploy owns

@@ -7,11 +7,20 @@
     state: directory
     mode: '0755'
 
+- name: Assert Open WebUI API key is provided
+  ansible.builtin.assert:
+    that:
+      - vault_litellm_master_key is defined
+      - vault_litellm_master_key | length > 0
+    fail_msg: "vault_litellm_master_key must be set when openwebui_enable=true"
+  when: openwebui_enable | default(false)
+
 - name: Deploy open-webui docker-compose.yml
   template:
     src: docker-compose.yml.j2
     dest: "{{ openwebui_data_path }}/docker-compose.yml"
-    mode: '0644'
+    mode: '0600'
+  no_log: true
   notify: restart open-webui
   when: openwebui_enable | default(false)
 

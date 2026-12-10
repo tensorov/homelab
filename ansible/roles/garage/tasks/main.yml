@@ -23,8 +23,9 @@
   template:
     src: garage.toml.j2
     dest: "{{ garage_config_path }}/garage.toml"
-    mode: '0644'
+    mode: '0600'
   notify: restart garage
+  no_log: true
   when: garage_enable | default(false)
 
 - name: Deploy Garage docker-compose.yml
