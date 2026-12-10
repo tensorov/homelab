@@ -286,16 +286,26 @@
       register: health_expected_container_results
       failed_when: false
       changed_when: false
+      no_log: true
+
+    - name: Record sanitized expected container health
+      ansible.builtin.set_fact:
+        health_container_status: >-
+          {{ health_container_status | default({})
+             | combine({item.item: ((item.container or {}).get('State') or {}).get('Running', false)}) }}
+      loop: "{{ health_expected_container_results.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      no_log: true
 
     - name: Assert expected service containers are running
       ansible.builtin.assert:
         that:
-          - ((item.container or {}).get('State') or {}).get('Running', false)
-        fail_msg: "{{ item.item }} is not running"
+          - health_container_status | dict2items | selectattr('value', 'equalto', false) | list | length == 0
+        fail_msg: >-
+          Not running: {{ health_container_status | dict2items
+          | selectattr('value', 'equalto', false) | map(attribute='key') | join(', ') }}
         quiet: true
-      loop: "{{ health_expected_container_results.results }}"
-      loop_control:
-        label: "{{ item.item }}"
       when:
         - not ansible_check_mode
         - not health_report_only | bool
