@@ -17,6 +17,30 @@
 
   vars:
     preflight_topology: "{{ platform_topology | default('single') }}"
+    preflight_secret_files:
+      - /opt/services/authentik/.env
+      - /opt/services/authentik/docker-compose.yml
+      - /opt/services/gitlab/.env
+      - /opt/services/gitlab/gitlab.rb
+      - /opt/services/gitlab/gitlab-runner-entrypoint.sh
+      - /opt/services/gitlab/docker-compose.yml
+      - /opt/services/searxng/settings.yml
+      - /opt/services/mirotalk/.env
+      - /opt/services/jupyter/docker-compose.yml
+      - /opt/services/jupyter/jupyterhub_config.py
+      - /opt/services/smtp/docker-compose.yml
+      - /opt/services/opencode-web/.env
+      - /opt/services/monitoring/docker-compose.yml
+      - /opt/services/monitoring/alertmanager.yml
+      - /opt/services/traefik/.env
+      - /opt/services/traefik/docker-compose.yml
+      - /opt/services/litellm/docker-compose.yml
+      - /opt/services/litellm/config.yaml
+      - /opt/services/open-webui/docker-compose.yml
+      - /opt/services/ai/supabase/docker/.env
+      - /opt/services/ai/supabase/docker/docker-compose.yml
+      - /opt/services/ai/supabase/docker/volumes/api/kong.yml
+      - /opt/services/garage/docker-compose.yml
     preflight_min_memory_mb: "{{ platform_min_memory_mb | default(2048) }}"
     preflight_min_disk_gb: "{{ platform_min_disk_gb | default(20) }}"
     preflight_min_vcpus: "{{ platform_min_vcpus | default(2) }}"
@@ -193,6 +217,26 @@
           Docker is not usable on {{ inventory_hostname }}.
           Run bootstrap.yml first or set platform_preflight_require_docker=false.
       when: platform_preflight_require_docker | default(false) | bool
+
+    - name: Inspect secret-bearing file modes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ preflight_secret_files }}"
+      register: preflight_secret_modes
+      failed_when: false
+      changed_when: false
+
+    - name: Require restrictive modes on secret-bearing files
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists or (item.stat.mode | int(base=8) % 64) == 0
+        fail_msg: >-
+          {{ item.item }} is mode {{ item.stat.mode | default('unknown') }}; remove
+          group/other access (expected 0600 or 0700).
+      loop: "{{ preflight_secret_modes.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat.exists
 
     - name: Print preflight summary
       ansible.builtin.debug:
