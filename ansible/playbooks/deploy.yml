@@ -1,4 +1,7 @@
 ---
+- name: Guard single-host topology
+  import_playbook: _guard-single-host.yml
+
 - name: Guard deployment mode
   hosts: all
   gather_facts: false

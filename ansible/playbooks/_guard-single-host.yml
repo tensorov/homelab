@@ -1,0 +1,19 @@
+---
+# Stateful playbooks still use `hosts: all`. Under the single-host platform
+# contract that is safe; with more than one host it would duplicate Traefik,
+# databases, and service containers. Fail closed until the plays are split.
+- name: Guard single-host topology
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Refuse multi-host stateful runs under platform_topology=single
+      ansible.builtin.assert:
+        that:
+          - platform_topology | default('single') != 'single' or ansible_play_hosts_all | length == 1
+        fail_msg: >-
+          platform_topology is 'single', but this playbook targets
+          {{ ansible_play_hosts_all | length }} hosts. Stateful plays still use
+          hosts: all and would duplicate services. Split the plays by
+          edge/stateful/gpu groups before enabling a multi-host inventory.
+        quiet: true

@@ -1,4 +1,7 @@
 ---
+- name: Guard single-host topology
+  import_playbook: _guard-single-host.yml
+
 - name: Load SOPS secrets
   import_playbook: _load-secrets.yml
 
