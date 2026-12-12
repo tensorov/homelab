@@ -36,10 +36,10 @@ Run from the repo root.
 - **`make check-mode`** — executes every playbook with `--check --diff` against a
   throwaway `localhost,` inventory, injecting `group_vars/all/vars.yml` plus the
   dummy `.github/ci-check-vars.yml`. Proves playbook wiring and template
-  rendering without touching a host. `deploy.yml` runs with vendor-only tags
-  skipped; `matrix.yml`, `restore.yml`, `backup_verify.yml`, and
-  `rotate-secrets.yml` (guard/contracts) are allowlisted, so they do **not**
-  gate.
+  rendering without touching a host. `deploy.yml` includes vendor roles and
+  skips them through their enable flags, so the include guards are exercised;
+  `matrix.yml`, `restore.yml`, `backup_verify.yml`, and `rotate-secrets.yml`
+  (guard/contracts) are allowlisted, so they do **not** gate.
 - **`make molecule`** — `molecule syntax` for all 15 scenarios. Proves each
   scenario config parses and resolves. Fast, runs in CI on every change.
 - **`make molecule-test`** — full `molecule test` (create → converge →

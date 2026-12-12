@@ -252,7 +252,7 @@ including key-loss and rotation.
 | Command | What it proves | Green looks like |
 |---------|----------------|------------------|
 | `make lint` | YAML strictness, Ansible best practices, pre-commit hooks, shell scripts | All linters exit `0`; no skip-listed debt |
-| `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; `deploy.yml` skips unavailable vendor tags, and only guard-contract/idempotency playbooks are allowlisted |
+| `make check-mode` | Every playbook renders and runs in `--check` against a localhost stub with dummy `vault_*` values | `rc=0`; disabled vendor roles skip via flags, and only guard-contract/idempotency playbooks are allowlisted |
 | `make molecule` | All fifteen Molecule scenarios are structurally valid | `molecule syntax` passes for `authentik`, `common`, `garage`, `gitlab`, `litellm`, `meilisearch`, `mlflow`, `monitoring`, `open-webui`, `services`, `supabase`, `swarm`, `swarm-cluster`, `swarm-traefik`, `traefik` |
 | `make molecule-test` | Full converge + verify for the core runtime scenarios in Docker | `common`, `garage`, `meilisearch`, `mlflow`, `monitoring`, `swarm`, `swarm-cluster`, `swarm-traefik`, `traefik` reach `Verifier completed successfully`; `make molecule-test-all` runs all fifteen (heavy, nested-Docker dependent) |
 | `make dr-test` | Synthetic backup → dump → restore → row-count round-trip on throwaway Postgres containers | Prints `SEED_ROWS==RESTORED_ROWS: 3==3`; never touches production data |

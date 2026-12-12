@@ -116,10 +116,10 @@ Local equivalents and the full pyramid: `make lint`, `make check-mode`,
   decrypts historical ciphertext, and plaintext staging placeholders exist in
   git history. Rotate production secrets before treating the legacy password as
   retired.
-- **Check-mode coverage is partial** — `deploy.yml` runs with vendor-only tags
-  skipped (`semaphore`, `docker_registry`, `ntfy`, `uptime_kuma`); `matrix.yml`,
-  `restore.yml`, and `rotate-secrets.yml` are allowlisted by their guard
-  contracts. All first-party roles are covered by molecule + lint instead.
+- **Check-mode coverage is partial** — `deploy.yml` includes vendor roles but
+  skips them through their enable flags, exercising the include guards;
+  `matrix.yml`, `restore.yml`, and `rotate-secrets.yml` are allowlisted by
+  their guard contracts. All first-party roles are covered by molecule + lint.
 - **Molecule converge is not full** — CI converge covers
   `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`swarm`/`swarm-cluster`/`swarm-traefik`/`traefik` on PR,
   schedule, and dispatch; the other six scenarios are syntax-gated only.

@@ -94,20 +94,16 @@ jobs:
           for pb in playbooks/*.yml; do
             base=$(basename "$pb")
             echo "=== $pb ==="
-            # Vendor roles from mash-playbook are not installed on ephemeral CI
-            # runners. Skip just those tags in deploy.yml instead of allowlisting
-            # the whole playbook, so every first-party role is still exercised.
-            extra=()
-            if [ "$base" = "deploy.yml" ]; then
-              extra=(--skip-tags "semaphore,docker_registry,ntfy,uptime_kuma")
-            fi
+            # Vendor roles are checked out recursively and are skipped by their
+            # enable flags, so deploy.yml exercises the vendor include guards
+            # rather than silently skipping those tags.
             # Stub inventory: throwaway localhost, connection=local. Never the
             # production inventory, never SSH — safe dry-run on the CI runner.
             # -e group_vars/all/vars.yml loads non-secret config; ci-check-vars.yml
             # supplies dummy vault_* values so templates actually render.
             out=$(ansible-playbook --check --diff "$pb" -i 'localhost,' -c local \
               -e @group_vars/all/vars.yml -e @../.github/ci-check-vars.yml \
-              "${extra[@]}" 2>&1 | tail -20) && rc=0 || rc=$?
+              2>&1 | tail -20) && rc=0 || rc=$?
             echo "$out"
             if [ "$rc" -eq 0 ]; then
               echo "PASS: $base"

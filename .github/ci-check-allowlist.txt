@@ -2,10 +2,8 @@
 # One playbook basename per line; each entry carries a precise reason.
 # Playbooks NOT listed here must PASS check-mode in CI (they gate).
 #
-# deploy.yml is intentionally NOT listed: the check-mode loop special-cases it
-# with --skip-tags semaphore,docker_registry,ntfy,uptime_kuma so the four vendor
-# roles (from mash-playbook, unavailable on ephemeral CI runners) are skipped
-# while every first-party role still gates.
+# deploy.yml is intentionally NOT listed: vendor roles are checked out and are
+# skipped by their enable flags, so the vendor include guards are exercised.
 #
 # Everything else (backup.yml, health.yml, update.yml, ...) runs in check-mode
 # with .github/ci-check-vars.yml supplying dummy vault values, so it gates PRs.

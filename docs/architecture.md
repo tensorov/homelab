@@ -144,10 +144,10 @@ check-mode   renders every playbook with dummy vars
 lint         yamllint, ansible-lint, pre-commit, shellcheck
 ```
 
-`deploy.yml` runs check-mode with its vendor-only tags skipped; the three
-remaining allowlisted failures are guard contracts: `matrix.yml` (guarded),
-`rotate-secrets.yml` (confirmation guard), and `restore.yml` (interactive
-contract). Integration is the only test proving a fresh host reaches a working,
+`deploy.yml` runs check-mode with vendor roles present but disabled through
+their enable flags, exercising the include guards. The remaining allowlisted
+failures are guard contracts: `matrix.yml` (guarded), `rotate-secrets.yml`
+(confirmation guard), and `restore.yml` (interactive contract). Integration is the only test proving a fresh host reaches a working,
 idempotent Traefik; it cannot run on GitHub-hosted runners.
 
 ## Key design decisions
