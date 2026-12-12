@@ -302,9 +302,11 @@ a throwaway VM. The operator still applies it to the real host.
   and the Authentik, GitLab, and Supabase Postgres/Redis backends. It fails when
   an expected container is not running or a backend probe fails. HTTP endpoint
   probes run for enabled services only when `traefik_public_routes_enable=true`;
-  otherwise they are reported as `SKIP`. Use
-  `-e health_expected_containers=[...]` and `-e health_service_probes=[...]`
-  for a partial host, or `-e health_report_only=true` to downgrade to a report.
+  otherwise they are reported as `SKIP`. TLS is validated by default; use
+  `-e health_validate_certs=false` only for a deliberate self-signed pilot.
+  Use `-e health_expected_containers=[...]` and
+  `-e health_service_probes=[...]` for a partial host, or
+  `-e health_report_only=true` to downgrade to a report.
 - **Security policy:** [SECURITY.md](SECURITY.md). Report vulnerabilities
   privately, not in public issues.
 - **Decisions:** [docs/adr/](docs/adr/README.md) records architecture decisions;

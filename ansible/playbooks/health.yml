@@ -13,6 +13,8 @@
     # Fail on missing expected containers unless explicitly downgraded to a
     # report-only probe. Override `health_expected_containers` for partial hosts.
     health_report_only: false
+    # Validate TLS by default; override only for a deliberate self-signed pilot.
+    health_validate_certs: true
     # Public HTTP checks only make sense when Traefik routes are published.
     health_http_skip: "{{ not (traefik_public_routes_enable | default(false) | bool) }}"
     health_expected_containers: >-
@@ -75,7 +77,7 @@
         url: "https://{{ traefik_dashboard_domain | default('traefik.' + domain) }}/dashboard/"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_traefik
@@ -86,7 +88,7 @@
         url: "https://{{ authentik_domain | default('idp.' + domain) }}/-/health/"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_authentik
@@ -97,7 +99,7 @@
         url: "https://{{ gitlab_domain | default('gitlab.' + domain) }}/-/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_gitlab
@@ -108,7 +110,7 @@
         url: "https://{{ supabase_domain | default('supabase.' + domain) }}:8443/_/api/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_supabase
@@ -119,7 +121,7 @@
         url: "https://{{ searxng_domain | default('searxng.' + domain) }}/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_searxng
@@ -130,7 +132,7 @@
         url: "https://{{ mirotalk_domain | default('meet.' + domain) }}"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_mirotalk
@@ -149,7 +151,7 @@
         url: "https://{{ jupyter_domain | default('jupyter.' + domain) }}"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_jupyter
@@ -160,7 +162,7 @@
         url: "https://{{ prometheus_domain | default('prometheus.' + domain) }}/api/v1/status/runtimeinfo"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_prometheus
@@ -171,7 +173,7 @@
         url: "https://{{ grafana_domain | default('grafana.' + domain) }}/api/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_grafana
@@ -197,7 +199,7 @@
         url: "http://127.0.0.1:3903/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_garage
@@ -207,7 +209,7 @@
         url: "http://127.0.0.1:5000/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_mlflow
@@ -217,7 +219,7 @@
         url: "http://127.0.0.1:11434/api/tags"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_ollama
@@ -227,7 +229,7 @@
         url: "http://127.0.0.1:8080/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_openwebui
@@ -237,7 +239,7 @@
         url: "http://127.0.0.1:4000/health/live"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_litellm
@@ -247,7 +249,7 @@
         url: "http://127.0.0.1:7860"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_llamafactory
@@ -257,7 +259,7 @@
         url: "http://127.0.0.1:8888"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_unsloth
@@ -267,7 +269,7 @@
         url: "http://127.0.0.1:7700/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_meilisearch
@@ -277,7 +279,7 @@
         url: "http://127.0.0.1:3000/api/ping"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_semaphore
@@ -288,7 +290,7 @@
         url: "http://127.0.0.1:5000/v2/"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_registry
@@ -299,7 +301,7 @@
         url: "http://127.0.0.1:8080/v1/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_ntfy
@@ -310,7 +312,7 @@
         url: "http://127.0.0.1:3001/health"
         method: GET
         status_code: 200
-        validate_certs: no
+        validate_certs: "{{ health_validate_certs | default(true) | bool }}"
       failed_when: false
       changed_when: false
       register: health_uptime_kuma
