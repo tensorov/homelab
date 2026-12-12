@@ -20,33 +20,33 @@
         ['traefik']
         + (['authentik-postgresql', 'authentik-redis',
             'authentik-server', 'authentik-worker']
-           if authentik_enable | default(true) else [])
+           if authentik_enable | default(true) | bool else [])
         + (['gitlab-postgresql', 'gitlab-redis', 'gitlab']
-           if gitlab_enable | default(true) else [])
+           if gitlab_enable | default(true) | bool else [])
         + (['gitlab-runner']
-           if (gitlab_enable | default(true)) and (gitlab_runner_enable | default(false)) else [])
-        + (['smtp'] if smtp_enable | default(true) else [])
-        + (['searxng'] if searxng_enable | default(true) else [])
-        + (['mirotalk'] if mirotalk_enable | default(true) else [])
+           if (gitlab_enable | default(true) | bool) and (gitlab_runner_enable | default(false) | bool) else [])
+        + (['smtp'] if smtp_enable | default(true) | bool else [])
+        + (['searxng'] if searxng_enable | default(true) | bool else [])
+        + (['mirotalk'] if mirotalk_enable | default(true) | bool else [])
         + (['jupyter-postgresql', 'jupyterhub']
-           if jupyter_enable | default(false) else [])
-        + (['opencode-web'] if opencode_web_enable | default(false) else [])
-        + (['opencode-webhook'] if opencode_webhook_enable | default(false) else [])
+           if jupyter_enable | default(false) | bool else [])
+        + (['opencode-web'] if opencode_web_enable | default(false) | bool else [])
+        + (['opencode-webhook'] if opencode_webhook_enable | default(false) | bool else [])
         + (['monitoring-prometheus', 'monitoring-loki', 'monitoring-tempo',
             'monitoring-alertmanager', 'monitoring-node-exporter',
             'monitoring-cadvisor', 'monitoring-blackbox-exporter',
             'monitoring-alloy']
-           if monitoring_enable | default(false) else [])
-        + (['monitoring-grafana'] if grafana_enable | default(false) else [])
-        + (['garage'] if garage_enable | default(false) else [])
-        + (['mlflow'] if mlflow_enable | default(false) else [])
-        + (['ollama'] if ollama_enable | default(false) else [])
-        + (['open-webui'] if openwebui_enable | default(false) else [])
-        + (['litellm'] if litellm_enable | default(false) else [])
-        + (['llama-factory'] if llamafactory_enable | default(false) else [])
-        + (['unsloth'] if unsloth_enable | default(false) else [])
-        + (['meilisearch'] if meilisearch_enable | default(false) else [])
-        + (['supabase-db'] if supabase_enable | default(false) else [])
+           if monitoring_enable | default(false) | bool else [])
+        + (['monitoring-grafana'] if grafana_enable | default(false) | bool else [])
+        + (['garage'] if garage_enable | default(false) | bool else [])
+        + (['mlflow'] if mlflow_enable | default(false) | bool else [])
+        + (['ollama'] if ollama_enable | default(false) | bool else [])
+        + (['open-webui'] if openwebui_enable | default(false) | bool else [])
+        + (['litellm'] if litellm_enable | default(false) | bool else [])
+        + (['llama-factory'] if llamafactory_enable | default(false) | bool else [])
+        + (['unsloth'] if unsloth_enable | default(false) | bool else [])
+        + (['meilisearch'] if meilisearch_enable | default(false) | bool else [])
+        + (['supabase-db'] if supabase_enable | default(false) | bool else [])
         + (['semaphore'] if semaphore_enabled | default(false) else [])
         + (['container-registry'] if docker_registry_enabled | default(false) else [])
         + (['ntfy'] if ntfy_enabled | default(false) else [])
@@ -58,15 +58,15 @@
            'command': 'pg_isready -U authentik -d authentik'},
           {'name': 'authentik-redis', 'container': 'authentik-redis',
            'command': 'redis-cli ping'}]
-         if authentik_enable | default(true) else [])
+         if authentik_enable | default(true) | bool else [])
         + ([{'name': 'gitlab-db', 'container': 'gitlab-postgresql',
              'command': 'pg_isready -U gitlab -d gitlab'},
             {'name': 'gitlab-redis', 'container': 'gitlab-redis',
              'command': 'redis-cli ping'}]
-           if gitlab_enable | default(true) else [])
+           if gitlab_enable | default(true) | bool else [])
         + ([{'name': 'supabase-db', 'container': 'supabase-db',
              'command': 'pg_isready -U postgres -d postgres'}]
-           if supabase_enable | default(false) else [])
+           if supabase_enable | default(false) | bool else [])
       }}
 
   tasks:
@@ -436,24 +436,24 @@
       debug:
         msg: |
           Traefik:   {{ 'SKIP' if health_http_skip | bool else ('OK' if health_traefik.status | default(0) == 200 else 'FAIL') }}
-          Authentik: {{ 'SKIP' if (health_http_skip | bool) or not (authentik_enable | default(true)) else ('OK' if health_authentik.status | default(0) == 200 else 'FAIL') }}
-          GitLab:    {{ 'SKIP' if (health_http_skip | bool) or not (gitlab_enable | default(true)) else ('OK' if health_gitlab.status | default(0) == 200 else 'FAIL') }}
-          Supabase:  {{ 'SKIP' if (health_http_skip | bool) or not (supabase_enable | default(false)) else ('OK' if health_supabase.status | default(0) == 200 else 'FAIL') }}
-          SearXNG:   {{ 'SKIP' if (health_http_skip | bool) or not (searxng_enable | default(true)) else ('OK' if health_searxng.status | default(0) == 200 else 'FAIL') }}
-          MiroTalk:  {{ 'SKIP' if (health_http_skip | bool) or not (mirotalk_enable | default(true)) else ('OK' if health_mirotalk.status | default(0) == 200 else 'FAIL') }}
-          SMTP:      {{ 'SKIP' if not (smtp_enable | default(true)) else ('OK' if health_smtp.container and health_smtp.container.State.Status == 'running' else 'FAIL') }}
-          Jupyter:   {{ 'SKIP' if (health_http_skip | bool) or not (jupyter_enable | default(false)) else ('OK' if health_jupyter.status | default(0) == 200 else 'FAIL') }}
-          Prometheus:  {{ 'SKIP' if (health_http_skip | bool) or not (monitoring_enable | default(false)) else ('OK' if health_prometheus.status | default(0) == 200 else 'FAIL') }}
-          Grafana:     {{ 'SKIP' if (health_http_skip | bool) or not (grafana_enable | default(false)) else ('OK' if health_grafana.status | default(0) == 200 else 'FAIL') }}
-          Monitoring: {{ 'SKIP' if not (monitoring_enable | default(false)) else ('OK' if health_monitoring_running | int == 7 else 'FAIL') }}
-          Garage:      {{ 'SKIP' if not (garage_enable | default(false)) else ('OK' if health_garage.status | default(0) == 200 else 'FAIL') }}
-          MLflow:      {{ 'SKIP' if not (mlflow_enable | default(false)) else ('OK' if health_mlflow.status | default(0) == 200 else 'FAIL') }}
-          Ollama:      {{ 'SKIP' if not (ollama_enable | default(false)) else ('OK' if health_ollama.status | default(0) == 200 else 'FAIL') }}
-          open-webui: {{ 'SKIP' if not (openwebui_enable | default(false)) else ('OK' if health_openwebui.status | default(0) == 200 else 'FAIL') }}
-          litellm:     {{ 'SKIP' if not (litellm_enable | default(false)) else ('OK' if health_litellm.status | default(0) == 200 else 'FAIL') }}
-          llama-factory: {{ 'SKIP' if not (llamafactory_enable | default(false)) else ('OK' if health_llamafactory.status | default(0) == 200 else 'FAIL') }}
-          unsloth:     {{ 'SKIP' if not (unsloth_enable | default(false)) else ('OK' if health_unsloth.status | default(0) == 200 else 'FAIL') }}
-          meilisearch: {{ 'SKIP' if not (meilisearch_enable | default(false)) else ('OK' if health_meilisearch.status | default(0) == 200 else 'FAIL') }}
+          Authentik: {{ 'SKIP' if (health_http_skip | bool) or not (authentik_enable | default(true) | bool) else ('OK' if health_authentik.status | default(0) == 200 else 'FAIL') }}
+          GitLab:    {{ 'SKIP' if (health_http_skip | bool) or not (gitlab_enable | default(true) | bool) else ('OK' if health_gitlab.status | default(0) == 200 else 'FAIL') }}
+          Supabase:  {{ 'SKIP' if (health_http_skip | bool) or not (supabase_enable | default(false) | bool) else ('OK' if health_supabase.status | default(0) == 200 else 'FAIL') }}
+          SearXNG:   {{ 'SKIP' if (health_http_skip | bool) or not (searxng_enable | default(true) | bool) else ('OK' if health_searxng.status | default(0) == 200 else 'FAIL') }}
+          MiroTalk:  {{ 'SKIP' if (health_http_skip | bool) or not (mirotalk_enable | default(true) | bool) else ('OK' if health_mirotalk.status | default(0) == 200 else 'FAIL') }}
+          SMTP:      {{ 'SKIP' if not (smtp_enable | default(true) | bool) else ('OK' if health_smtp.container and health_smtp.container.State.Status == 'running' else 'FAIL') }}
+          Jupyter:   {{ 'SKIP' if (health_http_skip | bool) or not (jupyter_enable | default(false) | bool) else ('OK' if health_jupyter.status | default(0) == 200 else 'FAIL') }}
+          Prometheus:  {{ 'SKIP' if (health_http_skip | bool) or not (monitoring_enable | default(false) | bool) else ('OK' if health_prometheus.status | default(0) == 200 else 'FAIL') }}
+          Grafana:     {{ 'SKIP' if (health_http_skip | bool) or not (grafana_enable | default(false) | bool) else ('OK' if health_grafana.status | default(0) == 200 else 'FAIL') }}
+          Monitoring: {{ 'SKIP' if not (monitoring_enable | default(false) | bool) else ('OK' if health_monitoring_running | int == 7 else 'FAIL') }}
+          Garage:      {{ 'SKIP' if not (garage_enable | default(false) | bool) else ('OK' if health_garage.status | default(0) == 200 else 'FAIL') }}
+          MLflow:      {{ 'SKIP' if not (mlflow_enable | default(false) | bool) else ('OK' if health_mlflow.status | default(0) == 200 else 'FAIL') }}
+          Ollama:      {{ 'SKIP' if not (ollama_enable | default(false) | bool) else ('OK' if health_ollama.status | default(0) == 200 else 'FAIL') }}
+          open-webui: {{ 'SKIP' if not (openwebui_enable | default(false) | bool) else ('OK' if health_openwebui.status | default(0) == 200 else 'FAIL') }}
+          litellm:     {{ 'SKIP' if not (litellm_enable | default(false) | bool) else ('OK' if health_litellm.status | default(0) == 200 else 'FAIL') }}
+          llama-factory: {{ 'SKIP' if not (llamafactory_enable | default(false) | bool) else ('OK' if health_llamafactory.status | default(0) == 200 else 'FAIL') }}
+          unsloth:     {{ 'SKIP' if not (unsloth_enable | default(false) | bool) else ('OK' if health_unsloth.status | default(0) == 200 else 'FAIL') }}
+          meilisearch: {{ 'SKIP' if not (meilisearch_enable | default(false) | bool) else ('OK' if health_meilisearch.status | default(0) == 200 else 'FAIL') }}
           Semaphore:   {{ 'SKIP' if not (semaphore_enabled | default(false)) else ('OK' if health_semaphore.status | default(0) == 200 else 'FAIL') }}
           Registry:    {{ 'SKIP' if not (docker_registry_enabled | default(false)) else ('OK' if health_registry.status | default(0) == 200 else 'FAIL') }}
           Ntfy:        {{ 'SKIP' if not (ntfy_enabled | default(false)) else ('OK' if health_ntfy.status | default(0) == 200 else 'FAIL') }}
