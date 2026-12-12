@@ -42,7 +42,7 @@
         container: gitlab
         command: gitlab-backup create
       when:
-        - gitlab_enable | default(true)
+        - gitlab_enable | default(true) | bool
         - not ansible_check_mode
       register: gitlab_backup
       tags: [db-gitlab]
@@ -56,7 +56,7 @@
       changed_when: false
       failed_when: gitlab_backup_files.stdout | default('') | trim == ''
       when:
-        - gitlab_enable | default(true)
+        - gitlab_enable | default(true) | bool
         - not ansible_check_mode
       tags: [db-gitlab]
 
@@ -70,7 +70,7 @@
           {{ backup_dir }}/{{ gitlab_backup_files.stdout | default('') | trim | basename }}
       changed_when: true
       when:
-        - gitlab_enable | default(true)
+        - gitlab_enable | default(true) | bool
         - not ansible_check_mode
         - gitlab_backup_files.stdout | default('') | trim | length > 0
       tags: [db-gitlab]
@@ -81,7 +81,7 @@
         container: supabase-db
         command: pg_dump -U postgres --clean --if-exists -d postgres -f /tmp/supabase-dump.sql
       when:
-        - supabase_enable | default(false)
+        - supabase_enable | default(false) | bool
         - not ansible_check_mode
       register: supabase_dump
       tags: [db-supabase]
@@ -94,7 +94,7 @@
           {{ backup_dir }}/supabase-{{ ts }}.sql
       changed_when: true
       when:
-        - supabase_enable | default(false)
+        - supabase_enable | default(false) | bool
         - not ansible_check_mode
       tags: [db-supabase]
 
@@ -108,7 +108,7 @@
           dst=sqlite3.connect('/tmp/mlflow-backup.db');
           src.backup(dst); dst.close(); src.close()"
       when:
-        - mlflow_enable | default(false)
+        - mlflow_enable | default(false) | bool
         - not ansible_check_mode
       register: mlflow_backup
       tags: [db-mlflow]
@@ -120,7 +120,7 @@
           {{ backup_dir }}/mlflow-{{ ts }}.db
       changed_when: true
       when:
-        - mlflow_enable | default(false)
+        - mlflow_enable | default(false) | bool
         - not ansible_check_mode
       tags: [db-mlflow]
 
@@ -133,7 +133,7 @@
           -H "Authorization: Bearer {{ vault_meili_master_key }}"
           -o /dev/null
       when:
-        - meilisearch_enable | default(false)
+        - meilisearch_enable | default(false) | bool
         - not ansible_check_mode
       register: meilisearch_snapshot
       no_log: true
@@ -146,7 +146,7 @@
           {{ backup_dir }}/meilisearch-snapshot-{{ ts }}
       changed_when: true
       when:
-        - meilisearch_enable | default(false)
+        - meilisearch_enable | default(false) | bool
         - not ansible_check_mode
       tags: [db-meilisearch]
 
@@ -157,7 +157,7 @@
       register: garage_mc_version
       changed_when: false
       when:
-        - garage_enable | default(false)
+        - garage_enable | default(false) | bool
         - not ansible_check_mode
       tags: [db-garage]
 
@@ -168,7 +168,7 @@
           garage/ "{{ backup_dir }}/garage-{{ ts }}"
       changed_when: true
       when:
-        - garage_enable | default(false)
+        - garage_enable | default(false) | bool
         - not ansible_check_mode
       tags: [db-garage]
 
@@ -181,7 +181,7 @@
         dest: "{{ backup_dir }}/traefik-config-{{ ts }}.tar.gz"
         format: gz
         mode: '0600'
-      when: traefik_enable | default(true)
+      when: traefik_enable | default(true) | bool
       tags: [config-traefik]
 
     # ── Authentik (DB + media) ───────────────────────
@@ -194,7 +194,7 @@
           -d {{ authentik_postgres_db | default('authentik') }}
           -f /tmp/authentik-dump.sql
       when:
-        - authentik_enable | default(true)
+        - authentik_enable | default(true) | bool
         - not ansible_check_mode
       tags: [db-authentik]
 
@@ -205,7 +205,7 @@
           {{ backup_dir }}/authentik-{{ ts }}.sql
       changed_when: true
       when:
-        - authentik_enable | default(true)
+        - authentik_enable | default(true) | bool
         - not ansible_check_mode
       tags: [db-authentik]
 
@@ -215,7 +215,7 @@
         command: rm -f /tmp/authentik-dump.sql
       changed_when: false
       when:
-        - authentik_enable | default(true)
+        - authentik_enable | default(true) | bool
         - not ansible_check_mode
       tags: [db-authentik]
 
@@ -225,7 +225,7 @@
         dest: "{{ backup_dir }}/authentik-media-{{ ts }}.tar.gz"
         format: gz
         mode: '0600'
-      when: authentik_enable | default(true)
+      when: authentik_enable | default(true) | bool
       tags: [config-authentik]
 
     # ── Matrix (mda postgres; local dump only) ───────
@@ -367,7 +367,7 @@
         state: file
       register: restic_password_file
       when:
-        - backup_remote_enable | default(false)
+        - backup_remote_enable | default(false) | bool
         - restic_repository is defined
         - vault_restic_password is defined
       tags: [remote]
@@ -383,7 +383,7 @@
 
     - name: Restic remote operations
       when:
-        - backup_remote_enable | default(false)
+        - backup_remote_enable | default(false) | bool
         - restic_repository is defined
         - vault_restic_password is defined
       block:
