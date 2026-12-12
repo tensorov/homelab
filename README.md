@@ -109,6 +109,8 @@ executor mounts the host Docker socket. Enable it only for trusted CI jobs.
 `authentik_enable` and `gitlab_enable` default to `true`; setting either to
 `false` stops its Compose stack and removes it from fail-closed health checks.
 `gitlab_runner_enable=true` requires `gitlab_enable=true`.
+JupyterHub is disabled by default because its DockerSpawner mounts the host
+Docker socket; enabling it grants root-equivalent control of the host.
 
 | Role | Stack | Purpose |
 |------|-------|---------|
