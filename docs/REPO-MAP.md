@@ -90,7 +90,7 @@ scans, and secret handling.
 
 | Workflow | Trigger | What it gates |
 |----------|---------|---------------|
-| `lint.yml` | push/PR on `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, `.sops.yaml` + weekly | yamllint, ansible-lint, syntax-check, check-mode (three guard playbooks), molecule syntax, pre-commit, shellcheck, SOPS-encrypted + no-age-key |
+| `lint.yml` | push/PR on `ansible/**`, `.github/**`, `scripts/**`, `Makefile`, `.pre-commit-config.yaml`, `.sops.yaml` + weekly | yamllint, ansible-lint, syntax-check, check-mode (four guard/data playbooks), molecule syntax, pre-commit, shellcheck, SOPS-encrypted + no-age-key |
 | `security-scan.yml` | push/PR | trivy config, first-party paths only, CRITICAL/HIGH |
 | `molecule.yml` | PR on role/molecule paths + weekly + dispatch | syntax for all 15 scenarios; full converge for `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`swarm`/`swarm-cluster`/`swarm-traefik`/`traefik` |
 | `integration.yml` | push to `main` + dispatch (self-hosted KVM) | MicroVM bootstrap + `traefik`/`monitoring`/`all` idempotency; backend/scope choice; failure artifacts |
