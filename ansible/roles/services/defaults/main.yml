@@ -24,5 +24,9 @@ smtp_enable: true
 opencode_web_enable: false
 opencode_webhook_enable: false
 
+# Image tags at the floating upstream 'latest' tag by default; pin via -e.
+opencode_web_version: latest
+opencode_webhook_version: latest
+
 # SMTP relay username
 smtp_username: matrix

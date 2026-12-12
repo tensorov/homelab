@@ -30,6 +30,12 @@ argument_specs:
       opencode_webhook_enable:
         type: bool
         description: "opencode webhook enable"
+      opencode_web_version:
+        type: str
+        description: "opencode web image tag (prefer a digest)"
+      opencode_webhook_version:
+        type: str
+        description: "opencode webhook image tag (prefer a digest)"
       smtp_username:
         type: str
         description: "smtp username"
