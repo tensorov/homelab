@@ -19,8 +19,10 @@
         + (['authentik-postgresql', 'authentik-redis',
             'authentik-server', 'authentik-worker']
            if authentik_enable | default(true) else [])
-        + (['gitlab-postgresql', 'gitlab-redis', 'gitlab', 'gitlab-runner']
+        + (['gitlab-postgresql', 'gitlab-redis', 'gitlab']
            if gitlab_enable | default(true) else [])
+        + (['gitlab-runner']
+           if (gitlab_enable | default(true)) and (gitlab_runner_enable | default(false)) else [])
         + (['smtp'] if smtp_enable | default(true) else [])
         + (['searxng'] if searxng_enable | default(true) else [])
         + (['mirotalk'] if mirotalk_enable | default(true) else [])

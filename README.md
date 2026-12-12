@@ -104,13 +104,16 @@ and secrets flow, and failure modes.
 
 ## Services — 16 first-party roles
 
+GitLab Runner is opt-in (`gitlab_runner_enable: false`) because its Docker
+executor mounts the host Docker socket. Enable it only for trusted CI jobs.
+
 | Role | Stack | Purpose |
 |------|-------|---------|
 | **common** | Docker Engine + Compose plugin, apt baseline, logrotate, optional UFW/CIS hardening | Base layer applied by `bootstrap.yml` to every host |
 | **swarm** | Swarm init/join, inventory node labels, encrypted overlay network | Opt-in cluster baseline; `swarm_enabled: false` |
 | **traefik** | Traefik `v3.8.1`, ACME DNS-01, dynamic file provider, security headers | TLS termination, HTTP→HTTPS, host/path routing |
 | **authentik** | Authentik `2026.11.0` server + worker, Postgres 15, Redis 7, nginx static | SSO / OIDC identity provider and forwardAuth outpost |
-| **gitlab** | GitLab CE `18.8.4`, Postgres 16, Redis 7, GitLab Runner | Git hosting, container registry, CI/CD executor |
+| **gitlab** | GitLab CE `18.8.4`, Postgres 16, Redis 7, opt-in GitLab Runner | Git hosting, container registry, optional CI/CD executor |
 | **supabase** | Supabase Postgres, GoTrue, PostgREST, Realtime, Storage, Studio, Kong, pg-meta; pgAdmin | Self-hosted backend-as-a-service (gated, default off) |
 | **services** | SearXNG, MiroTalk, JupyterHub, SMTP relay, opencode-webhook, opencode-web | Auxiliary web, meeting, notebook, mail, and webhook services |
 | **monitoring** | Prometheus `v3.16.0`, Grafana `13.3.3`, Loki `3.7.11`, Tempo `2.10.5`, Alloy `v1.22.0`, Alertmanager `v0.28.1`, node_exporter `v1.13.1`, cAdvisor `v0.52.1`, blackbox_exporter `v0.30.0` | Metrics, logs, traces, dashboards, SLO alerts, synthetic probes, host/container telemetry |

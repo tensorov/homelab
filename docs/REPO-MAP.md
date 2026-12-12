@@ -17,7 +17,7 @@ plus `templates/`.
 | `swarm` | Swarm init/join, labels, encrypted overlay | Opt-in; `swarm_enabled: false` |
 | `traefik` | Reverse proxy + TLS + dynamic config | Deployed via `base` |
 | `authentik` | IdP: server + worker + Postgres + Redis | Deployed via `base` |
-| `gitlab` | CE + Runner + Postgres + Redis | Deployed via `devops` |
+| `gitlab` | CE + opt-in Runner + Postgres + Redis | Deployed via `devops` |
 | `supabase` | Postgres + Auth + Storage + Realtime + Kong | `supabase_enable: false` (gated, not deployed) |
 | `services` | searxng, mirotalk, smtp, jupyter, opencode-* | searxng/mirotalk/smtp on; jupyter/opencode off |
 | `monitoring` | Prometheus + Grafana + Loki + Alertmanager + node_exporter | `monitoring_enable: false`, `grafana_enable: false` (opt-in) |

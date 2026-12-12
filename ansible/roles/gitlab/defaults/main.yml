@@ -12,3 +12,6 @@ gitlab_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d
 gitlab_ssh_port: 2222
 # Fully qualified domain for the GitLab web UI
 gitlab_domain: "gitlab.{{ domain }}"
+# Opt-in: the Docker executor mounts /var/run/docker.sock, which is
+# root-equivalent. Enable only on a host dedicated to trusted CI jobs.
+gitlab_runner_enable: false

@@ -10,6 +10,22 @@
     - /opt/services/gitlab
     - /opt/services/gitlab/runner-cache
 
+- name: Require a runner token when the GitLab runner is enabled
+  ansible.builtin.assert:
+    that:
+      - vault_gitlab_runner_token is defined
+      - vault_gitlab_runner_token | length > 0
+    fail_msg: "vault_gitlab_runner_token is required when gitlab_runner_enable=true"
+    quiet: true
+  when: gitlab_runner_enable | default(false)
+  no_log: true
+
+- name: Remove disabled GitLab runner container
+  community.docker.docker_container:
+    name: gitlab-runner
+    state: absent
+  when: not gitlab_runner_enable | default(false)
+
 - name: Deploy docker-compose.yml
   template:
     src: docker-compose.yml.j2
@@ -31,8 +47,15 @@
     src: gitlab-runner-entrypoint.sh.j2
     dest: /opt/services/gitlab/gitlab-runner-entrypoint.sh
     mode: '0600'
+  when: gitlab_runner_enable | default(false)
   no_log: true
   notify: restart gitlab
+
+- name: Remove runner entrypoint when the runner is disabled
+  ansible.builtin.file:
+    path: /opt/services/gitlab/gitlab-runner-entrypoint.sh
+    state: absent
+  when: not gitlab_runner_enable | default(false)
 
 - name: Deploy .env
   template:

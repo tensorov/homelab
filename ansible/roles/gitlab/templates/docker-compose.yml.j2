@@ -71,6 +71,9 @@ services:
       - "traefik.http.services.gitlab-pages.loadbalancer.server.port=8090"
       - "traefik.http.services.gitlab-pages.loadbalancer.server.scheme=http"
 
+  # Opt-in: the Docker executor needs the host Docker socket. Keeping the
+  # runner disabled by default avoids a root-equivalent socket mount.
+{% if gitlab_runner_enable | default(false) %}
   gitlab-runner:
     # Rolling tag: runner version is independent of the pinned GitLab server.
     image: gitlab/gitlab-runner:alpine@sha256:41e56ca20733ae0697d33daddc91ba9e974fbcb07e87ea849e9a01e5e8474c57
@@ -85,6 +88,7 @@ services:
       - traefik
     depends_on:
       - gitlab
+{% endif %}
 
 volumes:
   gitlab_postgres_data:

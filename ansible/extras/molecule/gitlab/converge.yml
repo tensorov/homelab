@@ -12,6 +12,7 @@
     vault_gitlab_email_reply_to: reply@test.example.com
     vault_gitlab_runner_token: test-runner-token
     vault_gitlab_oauth_client_secret: test-oauth-secret
+    gitlab_runner_enable: true
 
   pre_tasks:
     - name: Update apt cache
