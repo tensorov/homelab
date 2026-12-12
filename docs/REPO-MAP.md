@@ -41,7 +41,7 @@ plus `templates/`.
 | `01-swarm.yml` | Opt-in Swarm init/join, node labels, encrypted Traefik overlay (`traefik_swarm`) |
 | `02-swarm-deploy.yml` | Phase 3 pilot: render Traefik on edge nodes and deploy a global Swarm stack from the primary manager |
 | `deploy.yml` | Full stack, tag-selectable (`base`, `devops`, `database`, `services`, `monitoring`, `notifications`, `storage`, `ml`, `search`, per-service) |
-| `update.yml` | Pull latest images and restart stacks |
+| `update.yml` | Pull latest images and recreate changed Compose stacks; refuses while Swarm is enabled |
 | `backup.yml` | DB dumps + restic remote sync (`--tags remote`) |
 | `restore.yml` | Restore from backup (interactive guard) |
 | `dr_restore_verify.yml` | Synthetic backup → restore round-trip check |

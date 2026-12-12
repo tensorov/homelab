@@ -142,7 +142,7 @@ intentionally secret-free and read-only.
 | `02-swarm-deploy.yml` | Phase 3 pilot: deploy Traefik as a global Swarm service (`swarm_enabled=true`) |
 | `deploy.yml` | Converge the full stack or a tag-selected subset |
 | `deploy-tunnels.yml` | Vendor reverse-SSH tunnel add-on (`ssh-rtg`) |
-| `update.yml` | Pull latest images and restart the affected stacks |
+| `update.yml` | Pull latest images and recreate changed Compose stacks; refuses while Swarm is enabled |
 | `backup.yml` | Database dumps, config archives, snapshots, checksum manifest, optional restic sync |
 | `backup_verify.yml` | Verify the newest (or selected) manifest and every artifact checksum |
 | `restore.yml` | Restore one service from an explicit backup artifact |
