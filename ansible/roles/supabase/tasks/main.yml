@@ -64,7 +64,7 @@
   delay: 10
   when:
     - supabase_enable | default(false) | bool
-    - supabase_check_health | default(false)
+    - supabase_check_health | default(false) | bool
 
 - name: Stat supabase compose when disabled
   ansible.builtin.stat:

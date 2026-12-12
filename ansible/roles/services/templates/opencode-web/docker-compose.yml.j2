@@ -11,7 +11,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.opencode-web.rule=Host(`{{ opencode_web_domain | default('opencode.' + domain) }}`)"
       - "traefik.http.routers.opencode-web.entrypoints=web-secure"
       - "traefik.http.routers.opencode-web.tls=true"

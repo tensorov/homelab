@@ -11,7 +11,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.mirotalk.rule=Host(`{{ mirotalk_domain | default('meet.' + domain) }}`)"
       - "traefik.http.routers.mirotalk.entrypoints=web-secure"
       - "traefik.http.routers.mirotalk.tls=true"
