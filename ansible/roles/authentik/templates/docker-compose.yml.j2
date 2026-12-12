@@ -41,7 +41,7 @@ services:
     volumes:
       - authentik_media:/usr/share/nginx/html:ro
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.authentik-static.rule=Host(`{{ authentik_domain | default('idp.' + domain) }}`) && PathPrefix(`/public-assets/`)"
       - "traefik.http.routers.authentik-static.entrypoints=web-secure"
       - "traefik.http.routers.authentik-static.tls=true"
@@ -83,7 +83,7 @@ services:
       - postgresql
       - redis
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.authentik.rule=Host(`{{ authentik_domain | default('idp.' + domain) }}`)"
       - "traefik.http.routers.authentik.entrypoints=web-secure"
       - "traefik.http.routers.authentik.tls=true"

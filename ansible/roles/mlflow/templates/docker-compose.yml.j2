@@ -17,7 +17,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.mlflow.rule=Host(`{{ mlflow_hostname }}`)"
       - "traefik.http.routers.mlflow.entrypoints=web-secure"
       - "traefik.http.routers.mlflow.tls.certresolver=default"

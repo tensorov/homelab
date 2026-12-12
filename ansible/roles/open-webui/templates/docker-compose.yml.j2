@@ -24,7 +24,7 @@ services:
     networks:
       - traefik
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.openwebui.rule=Host(`{{ openwebui_domain }}`)"
       - "traefik.http.routers.openwebui.entrypoints=web-secure"
       - "traefik.http.routers.openwebui.tls=true"

@@ -49,10 +49,10 @@
         + (['unsloth'] if unsloth_enable | default(false) | bool else [])
         + (['meilisearch'] if meilisearch_enable | default(false) | bool else [])
         + (['supabase-db'] if supabase_enable | default(false) | bool else [])
-        + (['semaphore'] if semaphore_enabled | default(false) else [])
-        + (['container-registry'] if docker_registry_enabled | default(false) else [])
-        + (['ntfy'] if ntfy_enabled | default(false) else [])
-        + (['uptime-kuma'] if uptime_kuma_enabled | default(false) else [])
+        + (['semaphore'] if semaphore_enabled | default(false) | bool else [])
+        + (['container-registry'] if docker_registry_enabled | default(false) | bool else [])
+        + (['ntfy'] if ntfy_enabled | default(false) | bool else [])
+        + (['uptime-kuma'] if uptime_kuma_enabled | default(false) | bool else [])
       }}
     health_service_probes: >-
       {{
@@ -283,7 +283,7 @@
       failed_when: false
       changed_when: false
       register: health_semaphore
-      when: semaphore_enabled | default(false)
+      when: semaphore_enabled | default(false) | bool
 
     - name: Check Docker Registry
       uri:
@@ -294,7 +294,7 @@
       failed_when: false
       changed_when: false
       register: health_registry
-      when: docker_registry_enabled | default(false)
+      when: docker_registry_enabled | default(false) | bool
 
     - name: Check Ntfy
       uri:
@@ -305,7 +305,7 @@
       failed_when: false
       changed_when: false
       register: health_ntfy
-      when: ntfy_enabled | default(false)
+      when: ntfy_enabled | default(false) | bool
 
     - name: Check Uptime Kuma
       uri:
@@ -316,7 +316,7 @@
       failed_when: false
       changed_when: false
       register: health_uptime_kuma
-      when: uptime_kuma_enabled | default(false)
+      when: uptime_kuma_enabled | default(false) | bool
 
     - name: Probe stateful service backends
       community.docker.docker_container_exec:
@@ -456,7 +456,7 @@
           llama-factory: {{ 'SKIP' if not (llamafactory_enable | default(false) | bool) else ('OK' if health_llamafactory.status | default(0) == 200 else 'FAIL') }}
           unsloth:     {{ 'SKIP' if not (unsloth_enable | default(false) | bool) else ('OK' if health_unsloth.status | default(0) == 200 else 'FAIL') }}
           meilisearch: {{ 'SKIP' if not (meilisearch_enable | default(false) | bool) else ('OK' if health_meilisearch.status | default(0) == 200 else 'FAIL') }}
-          Semaphore:   {{ 'SKIP' if not (semaphore_enabled | default(false)) else ('OK' if health_semaphore.status | default(0) == 200 else 'FAIL') }}
-          Registry:    {{ 'SKIP' if not (docker_registry_enabled | default(false)) else ('OK' if health_registry.status | default(0) == 200 else 'FAIL') }}
-          Ntfy:        {{ 'SKIP' if not (ntfy_enabled | default(false)) else ('OK' if health_ntfy.status | default(0) == 200 else 'FAIL') }}
-          Uptime Kuma: {{ 'SKIP' if not (uptime_kuma_enabled | default(false)) else ('OK' if health_uptime_kuma.status | default(0) == 200 else 'FAIL') }}
+          Semaphore:   {{ 'SKIP' if not (semaphore_enabled | default(false) | bool) else ('OK' if health_semaphore.status | default(0) == 200 else 'FAIL') }}
+          Registry:    {{ 'SKIP' if not (docker_registry_enabled | default(false) | bool) else ('OK' if health_registry.status | default(0) == 200 else 'FAIL') }}
+          Ntfy:        {{ 'SKIP' if not (ntfy_enabled | default(false) | bool) else ('OK' if health_ntfy.status | default(0) == 200 else 'FAIL') }}
+          Uptime Kuma: {{ 'SKIP' if not (uptime_kuma_enabled | default(false) | bool) else ('OK' if health_uptime_kuma.status | default(0) == 200 else 'FAIL') }}

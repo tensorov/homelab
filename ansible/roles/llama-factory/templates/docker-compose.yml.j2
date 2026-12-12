@@ -24,7 +24,7 @@ services:
       retries: 3
 {% if llamafactory_expose | default(false) %}
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.llama-factory.rule=Host(`{{ llamafactory_hostname }}`)"
       - "traefik.http.routers.llama-factory.entrypoints=web-secure"
       - "traefik.http.routers.llama-factory.tls.certresolver=default"

@@ -32,7 +32,7 @@ services:
     networks:
       - monitoring
 
-{% if grafana_enable | default(false) %}
+{% if grafana_enable | default(false) | bool %}
   grafana:
     image: grafana/grafana:{{ grafana_version }}
     container_name: monitoring-grafana
@@ -60,7 +60,7 @@ services:
       - monitoring
       - traefik
     labels:
-      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) else 'false' }}"
+      - "traefik.enable={{ 'true' if traefik_public_routes_enable | default(false) | bool else 'false' }}"
       - "traefik.http.routers.grafana.rule=Host(`{{ grafana_domain }}`)"
       - "traefik.http.routers.grafana.entrypoints=web-secure"
       - "traefik.http.routers.grafana.tls.certresolver=default"

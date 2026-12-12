@@ -33,7 +33,7 @@ gitlab_rails['backup_path'] = "/var/opt/gitlab/backups"
 
 # ── Email ────────────────────────────────────────────
 gitlab_rails['smtp_enable'] = {{ gitlab_smtp_enable | default('false') }}
-{% if gitlab_smtp_enable | default(false) %}
+{% if gitlab_smtp_enable | default(false) | bool %}
 gitlab_rails['smtp_address'] = "{{ gitlab_smtp_address }}"
 gitlab_rails['smtp_port'] = {{ gitlab_smtp_port | default(587) }}
 gitlab_rails['smtp_user_name'] = "{{ gitlab_smtp_user }}"
