@@ -106,6 +106,9 @@ and secrets flow, and failure modes.
 
 GitLab Runner is opt-in (`gitlab_runner_enable: false`) because its Docker
 executor mounts the host Docker socket. Enable it only for trusted CI jobs.
+`authentik_enable` and `gitlab_enable` default to `true`; setting either to
+`false` stops its Compose stack and removes it from fail-closed health checks.
+`gitlab_runner_enable=true` requires `gitlab_enable=true`.
 
 | Role | Stack | Purpose |
 |------|-------|---------|

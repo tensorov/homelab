@@ -17,6 +17,7 @@ traefik_public_routes_enable: false
 traefik_acme_enable: false
 
 # ── Authentik ─────────────────────────────────────────
+authentik_enable: true
 authentik_image: ghcr.io/goauthentik/server:2026.11.0@sha256:2621c13c611ef730d1c8bbc807bd4d7e2e786738347352f1c9cc05dcbd005398
 authentik_postgres_version: 15-alpine@sha256:4d19eae3dfa404d597863062ea78fcf2874839e43ea13b5e04716d57aa081c2c
 authentik_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
@@ -24,6 +25,7 @@ authentik_postgres_user: authentik
 authentik_postgres_db: authentik
 
 # ── GitLab ─────────────────────────────────────────────
+gitlab_enable: true
 gitlab_image: gitlab/gitlab-ce:18.8.4-ce.0@sha256:0a2e4a47b0c3f8b2682f4a4406f2d1ad0713024bd4e849355b07e93fbf85049b
 gitlab_postgres_version: 16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
 gitlab_redis_version: 7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe

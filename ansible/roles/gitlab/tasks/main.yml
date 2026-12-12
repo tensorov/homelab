@@ -1,6 +1,14 @@
 ---
 # gitlab: Git + CI/CD
 
+- name: Reject a runner when GitLab itself is disabled
+  ansible.builtin.assert:
+    that:
+      - not (gitlab_runner_enable | default(false) | bool)
+    fail_msg: "gitlab_runner_enable=true requires gitlab_enable=true"
+    quiet: true
+  when: not (gitlab_enable | default(true) | bool)
+
 - name: Create GitLab directories
   file:
     path: "{{ item }}"
@@ -9,6 +17,7 @@
   loop:
     - /opt/services/gitlab
     - /opt/services/gitlab/runner-cache
+  when: gitlab_enable | default(true) | bool
 
 - name: Require a runner token when the GitLab runner is enabled
   ansible.builtin.assert:
@@ -17,14 +26,16 @@
       - vault_gitlab_runner_token | length > 0
     fail_msg: "vault_gitlab_runner_token is required when gitlab_runner_enable=true"
     quiet: true
-  when: gitlab_runner_enable | default(false)
+  when:
+    - gitlab_enable | default(true) | bool
+    - gitlab_runner_enable | default(false) | bool
   no_log: true
 
 - name: Remove disabled GitLab runner container
   community.docker.docker_container:
     name: gitlab-runner
     state: absent
-  when: not gitlab_runner_enable | default(false)
+  when: not (gitlab_enable | default(true) | bool) or not (gitlab_runner_enable | default(false) | bool)
 
 - name: Deploy docker-compose.yml
   template:
@@ -33,6 +44,7 @@
     mode: '0600'
   no_log: true
   notify: restart gitlab
+  when: gitlab_enable | default(true) | bool
 
 - name: Deploy gitlab.rb config
   template:
@@ -41,13 +53,16 @@
     mode: '0600'
   no_log: true
   notify: restart gitlab
+  when: gitlab_enable | default(true) | bool
 
 - name: Deploy runner entrypoint
   template:
     src: gitlab-runner-entrypoint.sh.j2
     dest: /opt/services/gitlab/gitlab-runner-entrypoint.sh
     mode: '0600'
-  when: gitlab_runner_enable | default(false)
+  when:
+    - gitlab_enable | default(true) | bool
+    - gitlab_runner_enable | default(false) | bool
   no_log: true
   notify: restart gitlab
 
@@ -55,7 +70,7 @@
   ansible.builtin.file:
     path: /opt/services/gitlab/gitlab-runner-entrypoint.sh
     state: absent
-  when: not gitlab_runner_enable | default(false)
+  when: not (gitlab_enable | default(true) | bool) or not (gitlab_runner_enable | default(false) | bool)
 
 - name: Deploy .env
   template:
@@ -64,10 +79,28 @@
     mode: '0600'
   no_log: true
   notify: restart gitlab
+  when: gitlab_enable | default(true) | bool
 
 - name: Start GitLab
   community.docker.docker_compose_v2:
     project_src: /opt/services/gitlab
     state: present
   register: gitlab_output
-  when: not ansible_check_mode
+  when:
+    - gitlab_enable | default(true) | bool
+    - not ansible_check_mode
+
+- name: Stat GitLab compose when disabled
+  ansible.builtin.stat:
+    path: /opt/services/gitlab/docker-compose.yml
+  register: gitlab_compose_disabled
+  changed_when: false
+
+- name: Remove GitLab stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: /opt/services/gitlab
+    state: absent
+  when:
+    - gitlab_compose_disabled.stat.exists
+    - not (gitlab_enable | default(true) | bool)
+    - not ansible_check_mode
