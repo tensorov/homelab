@@ -13,6 +13,8 @@
     # Fail on missing expected containers unless explicitly downgraded to a
     # report-only probe. Override `health_expected_containers` for partial hosts.
     health_report_only: false
+    # Public HTTP checks only make sense when Traefik routes are published.
+    health_http_skip: "{{ not (traefik_public_routes_enable | default(false) | bool) }}"
     health_expected_containers: >-
       {{
         ['traefik']
@@ -73,6 +75,7 @@
       failed_when: false
       changed_when: false
       register: health_traefik
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check Authentik
       uri:
@@ -83,6 +86,7 @@
       failed_when: false
       changed_when: false
       register: health_authentik
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check GitLab
       uri:
@@ -93,6 +97,7 @@
       failed_when: false
       changed_when: false
       register: health_gitlab
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check Supabase
       uri:
@@ -103,6 +108,7 @@
       failed_when: false
       changed_when: false
       register: health_supabase
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check SearXNG
       uri:
@@ -113,6 +119,7 @@
       failed_when: false
       changed_when: false
       register: health_searxng
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check MiroTalk
       uri:
@@ -123,6 +130,7 @@
       failed_when: false
       changed_when: false
       register: health_mirotalk
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check SMTP container
       community.docker.docker_container_info:
@@ -141,6 +149,7 @@
       failed_when: false
       changed_when: false
       register: health_jupyter
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check Prometheus
       uri:
@@ -151,6 +160,7 @@
       failed_when: false
       changed_when: false
       register: health_prometheus
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check Grafana
       uri:
@@ -161,6 +171,7 @@
       failed_when: false
       changed_when: false
       register: health_grafana
+      when: traefik_public_routes_enable | default(false)
 
     - name: Check monitoring backend containers
       community.docker.docker_container_info:
@@ -266,6 +277,7 @@
       failed_when: false
       changed_when: false
       register: health_semaphore
+      when: semaphore_enabled | default(false)
 
     - name: Check Docker Registry
       uri:
@@ -276,6 +288,7 @@
       failed_when: false
       changed_when: false
       register: health_registry
+      when: docker_registry_enabled | default(false)
 
     - name: Check Ntfy
       uri:
@@ -286,6 +299,7 @@
       failed_when: false
       changed_when: false
       register: health_ntfy
+      when: ntfy_enabled | default(false)
 
     - name: Check Uptime Kuma
       uri:
@@ -296,6 +310,7 @@
       failed_when: false
       changed_when: false
       register: health_uptime_kuma
+      when: uptime_kuma_enabled | default(false)
 
     - name: Probe stateful service backends
       community.docker.docker_container_exec:
@@ -416,16 +431,16 @@
     - name: Print health summary
       debug:
         msg: |
-          Traefik:   {{ 'OK' if health_traefik.status | default(0) == 200 else 'FAIL' }}
-          Authentik: {{ 'SKIP' if not (authentik_enable | default(true)) else ('OK' if health_authentik.status | default(0) == 200 else 'FAIL') }}
-          GitLab:    {{ 'SKIP' if not (gitlab_enable | default(true)) else ('OK' if health_gitlab.status | default(0) == 200 else 'FAIL') }}
-          Supabase:  {{ 'SKIP' if not (supabase_enable | default(false)) else ('OK' if health_supabase.status | default(0) == 200 else 'FAIL') }}
-          SearXNG:   {{ 'SKIP' if not (searxng_enable | default(true)) else ('OK' if health_searxng.status | default(0) == 200 else 'FAIL') }}
-          MiroTalk:  {{ 'SKIP' if not (mirotalk_enable | default(true)) else ('OK' if health_mirotalk.status | default(0) == 200 else 'FAIL') }}
+          Traefik:   {{ 'SKIP' if health_http_skip | bool else ('OK' if health_traefik.status | default(0) == 200 else 'FAIL') }}
+          Authentik: {{ 'SKIP' if (health_http_skip | bool) or not (authentik_enable | default(true)) else ('OK' if health_authentik.status | default(0) == 200 else 'FAIL') }}
+          GitLab:    {{ 'SKIP' if (health_http_skip | bool) or not (gitlab_enable | default(true)) else ('OK' if health_gitlab.status | default(0) == 200 else 'FAIL') }}
+          Supabase:  {{ 'SKIP' if (health_http_skip | bool) or not (supabase_enable | default(false)) else ('OK' if health_supabase.status | default(0) == 200 else 'FAIL') }}
+          SearXNG:   {{ 'SKIP' if (health_http_skip | bool) or not (searxng_enable | default(true)) else ('OK' if health_searxng.status | default(0) == 200 else 'FAIL') }}
+          MiroTalk:  {{ 'SKIP' if (health_http_skip | bool) or not (mirotalk_enable | default(true)) else ('OK' if health_mirotalk.status | default(0) == 200 else 'FAIL') }}
           SMTP:      {{ 'SKIP' if not (smtp_enable | default(true)) else ('OK' if health_smtp.container and health_smtp.container.State.Status == 'running' else 'FAIL') }}
-          Jupyter:   {{ 'SKIP' if not (jupyter_enable | default(false)) else ('OK' if health_jupyter.status | default(0) == 200 else 'FAIL') }}
-          Prometheus:  {{ 'SKIP' if not (monitoring_enable | default(false)) else ('OK' if health_prometheus.status | default(0) == 200 else 'FAIL') }}
-          Grafana:     {{ 'SKIP' if not (grafana_enable | default(false)) else ('OK' if health_grafana.status | default(0) == 200 else 'FAIL') }}
+          Jupyter:   {{ 'SKIP' if (health_http_skip | bool) or not (jupyter_enable | default(false)) else ('OK' if health_jupyter.status | default(0) == 200 else 'FAIL') }}
+          Prometheus:  {{ 'SKIP' if (health_http_skip | bool) or not (monitoring_enable | default(false)) else ('OK' if health_prometheus.status | default(0) == 200 else 'FAIL') }}
+          Grafana:     {{ 'SKIP' if (health_http_skip | bool) or not (grafana_enable | default(false)) else ('OK' if health_grafana.status | default(0) == 200 else 'FAIL') }}
           Monitoring: {{ 'SKIP' if not (monitoring_enable | default(false)) else ('OK' if health_monitoring_running | int == 7 else 'FAIL') }}
           Garage:      {{ 'SKIP' if not (garage_enable | default(false)) else ('OK' if health_garage.status | default(0) == 200 else 'FAIL') }}
           MLflow:      {{ 'SKIP' if not (mlflow_enable | default(false)) else ('OK' if health_mlflow.status | default(0) == 200 else 'FAIL') }}
@@ -435,7 +450,7 @@
           llama-factory: {{ 'SKIP' if not (llamafactory_enable | default(false)) else ('OK' if health_llamafactory.status | default(0) == 200 else 'FAIL') }}
           unsloth:     {{ 'SKIP' if not (unsloth_enable | default(false)) else ('OK' if health_unsloth.status | default(0) == 200 else 'FAIL') }}
           meilisearch: {{ 'SKIP' if not (meilisearch_enable | default(false)) else ('OK' if health_meilisearch.status | default(0) == 200 else 'FAIL') }}
-          Semaphore:   {{ 'OK' if health_semaphore.status | default(0) == 200 else 'FAIL' }}
-          Registry:    {{ 'OK' if health_registry.status | default(0) == 200 else 'FAIL' }}
-          Ntfy:        {{ 'OK' if health_ntfy.status | default(0) == 200 else 'FAIL' }}
-          Uptime Kuma: {{ 'OK' if health_uptime_kuma.status | default(0) == 200 else 'FAIL' }}
+          Semaphore:   {{ 'SKIP' if not (semaphore_enabled | default(false)) else ('OK' if health_semaphore.status | default(0) == 200 else 'FAIL') }}
+          Registry:    {{ 'SKIP' if not (docker_registry_enabled | default(false)) else ('OK' if health_registry.status | default(0) == 200 else 'FAIL') }}
+          Ntfy:        {{ 'SKIP' if not (ntfy_enabled | default(false)) else ('OK' if health_ntfy.status | default(0) == 200 else 'FAIL') }}
+          Uptime Kuma: {{ 'SKIP' if not (uptime_kuma_enabled | default(false)) else ('OK' if health_uptime_kuma.status | default(0) == 200 else 'FAIL') }}
