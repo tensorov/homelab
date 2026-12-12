@@ -124,11 +124,7 @@ check-mode:
 	for pb in playbooks/*.yml; do \
 		base=$$(basename "$$pb"); \
 		echo "=== $$pb ==="; \
-		extra=""; \
-		if [ "$$base" = "deploy.yml" ]; then \
-			extra="--skip-tags semaphore,docker_registry,ntfy,uptime_kuma"; \
-		fi; \
-		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local $(CHECK_VARS) $$extra 2>&1 | tail -20) && rc=0 || rc=$$?; \
+		out=$$(ansible-playbook --check --diff "$$pb" -i 'localhost,' -c local $(CHECK_VARS) 2>&1 | tail -20) && rc=0 || rc=$$?; \
 		echo "$$out"; \
 		if [ "$$rc" -eq 0 ]; then \
 			echo "PASS: $$base"; \
