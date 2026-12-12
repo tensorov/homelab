@@ -99,6 +99,26 @@
   no_log: true
   when: opencode_web_enable | default(false)
 
+# ── Stop disabled service stacks ───────────────────────
+- name: Stat disabled service compose files
+  ansible.builtin.stat:
+    path: "/opt/services/{{ item }}/docker-compose.yml"
+  loop: "{{ services_stack_names }}"
+  register: services_disabled_compose
+  changed_when: false
+
+- name: Remove disabled service stacks
+  community.docker.docker_compose_v2:
+    project_src: "/opt/services/{{ item.item }}"
+    state: absent
+  loop: "{{ services_disabled_compose.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - item.stat.exists
+    - not (lookup('vars', item.item | replace('-', '_') + '_enable') | bool)
+    - not ansible_check_mode
+
 # ── Start all service stacks ───────────────────────────
 - name: Start service stacks
   community.docker.docker_compose_v2:
