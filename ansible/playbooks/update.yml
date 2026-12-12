@@ -16,25 +16,25 @@
 
   vars:
     stacks:
-      - {name: traefik, path: /opt/services/traefik}
-      - {name: authentik, path: /opt/services/authentik}
-      - {name: gitlab, path: /opt/services/gitlab}
-      - {name: searxng, path: /opt/services/searxng}
-      - {name: mirotalk, path: /opt/services/mirotalk}
-      - {name: jupyter, path: /opt/services/jupyter}
-      - {name: smtp, path: /opt/services/smtp}
-      - {name: opencode-webhook, path: /opt/services/opencode-webhook}
-      - {name: opencode-web, path: /opt/services/opencode-web}
-      - {name: monitoring, path: /opt/services/monitoring}
-      - {name: garage, path: /opt/services/garage}
-      - {name: mlflow, path: /opt/services/mlflow}
-      - {name: meilisearch, path: /opt/services/meilisearch}
-      - {name: litellm, path: /opt/services/litellm}
-      - {name: open-webui, path: /opt/services/open-webui}
-      - {name: ollama, path: /opt/services/ollama}
-      - {name: llama-factory, path: /opt/services/llama-factory}
-      - {name: unsloth, path: /opt/services/unsloth}
-      - {name: supabase, path: /opt/services/ai/supabase/docker}
+      - {name: traefik, path: /opt/services/traefik, enabled: true}
+      - {name: authentik, path: /opt/services/authentik, enabled: "{{ authentik_enable | default(true) | bool }}"}
+      - {name: gitlab, path: /opt/services/gitlab, enabled: "{{ gitlab_enable | default(true) | bool }}"}
+      - {name: searxng, path: /opt/services/searxng, enabled: "{{ searxng_enable | default(true) | bool }}"}
+      - {name: mirotalk, path: /opt/services/mirotalk, enabled: "{{ mirotalk_enable | default(true) | bool }}"}
+      - {name: jupyter, path: /opt/services/jupyter, enabled: "{{ jupyter_enable | default(false) | bool }}"}
+      - {name: smtp, path: /opt/services/smtp, enabled: "{{ smtp_enable | default(true) | bool }}"}
+      - {name: opencode-webhook, path: /opt/services/opencode-webhook, enabled: "{{ opencode_webhook_enable | default(false) | bool }}"}
+      - {name: opencode-web, path: /opt/services/opencode-web, enabled: "{{ opencode_web_enable | default(false) | bool }}"}
+      - {name: monitoring, path: /opt/services/monitoring, enabled: "{{ monitoring_enable | default(false) | bool }}"}
+      - {name: garage, path: /opt/services/garage, enabled: "{{ garage_enable | default(false) | bool }}"}
+      - {name: mlflow, path: /opt/services/mlflow, enabled: "{{ mlflow_enable | default(false) | bool }}"}
+      - {name: meilisearch, path: /opt/services/meilisearch, enabled: "{{ meilisearch_enable | default(false) | bool }}"}
+      - {name: litellm, path: /opt/services/litellm, enabled: "{{ litellm_enable | default(false) | bool }}"}
+      - {name: open-webui, path: /opt/services/open-webui, enabled: "{{ openwebui_enable | default(false) | bool }}"}
+      - {name: ollama, path: /opt/services/ollama, enabled: "{{ ollama_enable | default(false) | bool }}"}
+      - {name: llama-factory, path: /opt/services/llama-factory, enabled: "{{ llamafactory_enable | default(false) | bool }}"}
+      - {name: unsloth, path: /opt/services/unsloth, enabled: "{{ unsloth_enable | default(false) | bool }}"}
+      - {name: supabase, path: /opt/services/ai/supabase/docker, enabled: "{{ supabase_enable | default(false) | bool }}"}
 
   tasks:
     - name: Refuse Compose updates while Swarm is enabled
@@ -49,9 +49,9 @@
 
     # Only touch stack directories that actually exist on the target host, so
     # the playbook is safe on partial hosts (and in CI check-mode).
-    - name: Check which stack directories exist
+    - name: Check which stack compose files exist
       ansible.builtin.stat:
-        path: "{{ item.path }}"
+        path: "{{ item.path }}/docker-compose.yml"
       loop: "{{ stacks }}"
       loop_control:
         label: "{{ item.name }}"
@@ -67,6 +67,7 @@
         label: "{{ item.item.name }}"
       when:
         - not ansible_check_mode
+        - item.item.enabled | default(true) | bool
         - not (lookup('vars', 'skip_' + item.item.name, default=false) | bool)
 
     # ── Matrix (mda stack) ────────────────────────────────
