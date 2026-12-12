@@ -93,6 +93,7 @@
     - name: Include Semaphore role
       ansible.builtin.include_role:
         name: semaphore
+      when: semaphore_enabled | default(false) | bool
 
 # ── Docker Registry ─────────────────────────────────────────────
 - name: Deploy Docker Registry
@@ -104,6 +105,7 @@
     - name: Include docker_registry role
       ansible.builtin.include_role:
         name: docker_registry
+      when: docker_registry_enabled | default(false) | bool
 
 # ── Ntfy push notifications ────────────────────────────────────
 - name: Deploy Ntfy
@@ -115,6 +117,7 @@
     - name: Include ntfy role
       ansible.builtin.include_role:
         name: ntfy
+      when: ntfy_enabled | default(false) | bool
 
 # ── Uptime Kuma health dashboard ───────────────────────────────
 - name: Deploy Uptime Kuma
@@ -126,7 +129,7 @@
     - name: Include uptime_kuma role
       ansible.builtin.include_role:
         name: uptime_kuma
-      when: uptime_kuma_enabled | default(false)
+      when: uptime_kuma_enabled | default(false) | bool
 
 # ── garage S3-compatible object storage ────────────────────────
 - name: Deploy Garage
