@@ -81,7 +81,7 @@
         container: supabase-db
         command: pg_dump -U postgres --clean --if-exists -d postgres -f /tmp/supabase-dump.sql
       when:
-        - supabase_enable | default(true)
+        - supabase_enable | default(false)
         - not ansible_check_mode
       register: supabase_dump
       tags: [db-supabase]
@@ -94,7 +94,7 @@
           {{ backup_dir }}/supabase-{{ ts }}.sql
       changed_when: true
       when:
-        - supabase_enable | default(true)
+        - supabase_enable | default(false)
         - not ansible_check_mode
       tags: [db-supabase]
 
