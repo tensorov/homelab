@@ -44,6 +44,22 @@
         + (['meilisearch'] if meilisearch_enable | default(false) else [])
         + (['supabase-db'] if supabase_enable | default(false) else [])
       }}
+    health_service_probes: >-
+      {{
+        ([{'name': 'authentik-db', 'container': 'authentik-postgresql',
+           'command': 'pg_isready -U authentik -d authentik'},
+          {'name': 'authentik-redis', 'container': 'authentik-redis',
+           'command': 'redis-cli ping'}]
+         if authentik_enable | default(true) else [])
+        + ([{'name': 'gitlab-db', 'container': 'gitlab-postgresql',
+             'command': 'pg_isready -U gitlab -d gitlab'},
+            {'name': 'gitlab-redis', 'container': 'gitlab-redis',
+             'command': 'redis-cli ping'}]
+           if gitlab_enable | default(true) else [])
+        + ([{'name': 'supabase-db', 'container': 'supabase-db',
+             'command': 'pg_isready -U postgres -d postgres'}]
+           if supabase_enable | default(false) else [])
+      }}
 
   tasks:
     - name: Check Traefik
@@ -279,6 +295,30 @@
       changed_when: false
       register: health_uptime_kuma
 
+    - name: Probe stateful service backends
+      community.docker.docker_container_exec:
+        container: "{{ item.container }}"
+        command: "{{ item.command }}"
+      loop: "{{ health_service_probes }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: health_probe_results
+      failed_when: false
+      changed_when: false
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Record sanitized stateful probe health
+      ansible.builtin.set_fact:
+        health_probe_status: >-
+          {{ health_probe_status | default({})
+             | combine({item.item.name: (item.rc | default(1) == 0)}) }}
+      loop: "{{ health_probe_results.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      no_log: true
+      when: not ansible_check_mode
+
     - name: Check expected service containers
       community.docker.docker_container_info:
         name: "{{ item }}"
@@ -298,13 +338,16 @@
         label: "{{ item.item }}"
       no_log: true
 
-    - name: Assert expected service containers are running
+    - name: Assert expected services and backends are healthy
       ansible.builtin.assert:
         that:
           - health_container_status | dict2items | selectattr('value', 'equalto', false) | list | length == 0
+          - health_probe_status | default({}) | dict2items | selectattr('value', 'equalto', false) | list | length == 0
         fail_msg: >-
           Not running: {{ health_container_status | dict2items
-          | selectattr('value', 'equalto', false) | map(attribute='key') | join(', ') }}
+          | selectattr('value', 'equalto', false) | map(attribute='key') | join(', ') }}.
+          Failed probes: {{ health_probe_status | default({}) | dict2items
+          | selectattr('value', 'equalto', false) | map(attribute='key') | join(', ') }}.
         quiet: true
       when:
         - not ansible_check_mode
