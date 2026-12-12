@@ -79,7 +79,7 @@
       failed_when: false
       changed_when: false
       register: health_traefik
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check Authentik
       uri:
@@ -90,7 +90,7 @@
       failed_when: false
       changed_when: false
       register: health_authentik
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check GitLab
       uri:
@@ -101,7 +101,7 @@
       failed_when: false
       changed_when: false
       register: health_gitlab
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check Supabase
       uri:
@@ -112,7 +112,7 @@
       failed_when: false
       changed_when: false
       register: health_supabase
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check SearXNG
       uri:
@@ -123,7 +123,7 @@
       failed_when: false
       changed_when: false
       register: health_searxng
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check MiroTalk
       uri:
@@ -134,7 +134,7 @@
       failed_when: false
       changed_when: false
       register: health_mirotalk
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check SMTP container
       community.docker.docker_container_info:
@@ -153,7 +153,7 @@
       failed_when: false
       changed_when: false
       register: health_jupyter
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check Prometheus
       uri:
@@ -164,7 +164,7 @@
       failed_when: false
       changed_when: false
       register: health_prometheus
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check Grafana
       uri:
@@ -175,7 +175,7 @@
       failed_when: false
       changed_when: false
       register: health_grafana
-      when: traefik_public_routes_enable | default(false)
+      when: traefik_public_routes_enable | default(false) | bool
 
     - name: Check monitoring backend containers
       community.docker.docker_container_info:
