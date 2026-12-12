@@ -23,6 +23,9 @@ matrix_playbook_reverse_proxy_type: external
 # With `external` proxying mda provisions no certificates at all.
 
 # ── Synapse homeserver ────────────────────────────────
+# Host path archived by backup.yml; matches mda's default
+# matrix_synapse_media_store_path for the vendored role.
+matrix_media_store_path: /matrix/synapse/storage/media-store
 # Custom role: matrix-synapse (vendor/matrix-docker-ansible-deploy/roles/custom/matrix-synapse)
 # Resolves to ghcr.io/element-hq/synapse:v1.144.0 (registry prefix + org/repo + tag).
 matrix_synapse_enabled: true

@@ -99,7 +99,9 @@
             command: psql -U postgres -d postgres -f /tmp/restore.sql
 
     - name: Restore Matrix Postgres
-      when: service == 'matrix'
+      when:
+        - service == 'matrix'
+        - backup_file.endswith('.sql')
       block:
         - name: Copy Matrix dump into container
           ansible.builtin.command:
@@ -110,6 +112,21 @@
           community.docker.docker_container_exec:
             container: matrix-postgres
             command: psql -U matrix -d matrix -f /tmp/restore.sql
+
+    - name: Restore Matrix media
+      when:
+        - service == 'matrix'
+        - backup_file.endswith('.tar.gz')
+      block:
+        - name: Extract Matrix media archive
+          ansible.builtin.unarchive:
+            src: "{{ backup_file }}"
+            dest: "{{ matrix_media_store_path | dirname }}"
+            remote_src: true
+            create: true
+            extra_opts:
+              - --no-same-owner
+          when: not ansible_check_mode
 
     - name: Restore MLflow SQLite
       when: service == 'mlflow'

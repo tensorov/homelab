@@ -252,6 +252,14 @@
           changed_when: true
           tags: [db-matrix]
 
+        - name: Archive Matrix media
+          community.general.archive:
+            path: "{{ matrix_media_store_path }}"
+            dest: "{{ backup_dir }}/matrix-media-{{ ts }}.tar.gz"
+            format: gz
+            mode: '0600'
+          tags: [config-matrix]
+
     # ── Manifest + self-verification ────────────────
     - name: Generate checksum manifest
       when: not ansible_check_mode

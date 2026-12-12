@@ -171,8 +171,14 @@ ansible-playbook ansible/playbooks/restore.yml \
   -e service=matrix -e backup_file={{ backup_dir }}/matrix-<ts>.sql
 ```
 
-Synapse media lives under `/matrix/synapse/storage` on the host — it is
-NOT covered by backup.yml today.
+backup.yml also archives `{{ matrix_media_store_path }}` (default
+`/matrix/synapse/storage/media-store`) as
+`matrix-media-<ts>.tar.gz`. Restore media with:
+
+```bash
+ansible-playbook ansible/playbooks/restore.yml \
+  -e service=matrix -e backup_file={{ backup_dir }}/matrix-media-<ts>.tar.gz
+```
 
 ## 6. MLflow
 

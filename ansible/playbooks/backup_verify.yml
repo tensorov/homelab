@@ -78,6 +78,7 @@
           - not (supabase_enable | default(false)) or (backup_artifact_names | select('match', '^supabase-.*\.sql$') | list | length > 0)
           - not (gitlab_enable | default(true)) or (backup_artifact_names | select('match', '.*_gitlab_backup\.tar$') | list | length > 0)
           - not (matrix_deploy_enabled | default(false)) or (backup_artifact_names | select('match', '^matrix-.*\.sql$') | list | length > 0)
+          - not (matrix_deploy_enabled | default(false)) or (backup_artifact_names | select('match', '^matrix-media-.*\.tar\.gz$') | list | length > 0)
           - not (mlflow_enable | default(false)) or (backup_artifact_names | select('match', '^mlflow-.*\.db$') | list | length > 0)
         fail_msg: >-
           Backup set is missing an artifact for an enabled service. Present:

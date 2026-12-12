@@ -289,8 +289,8 @@ a throwaway VM. The operator still applies it to the real host.
   `make backup-verify` re-checks it later. Remote restic sync is opt-in
   (`backup_remote_enable: false`) and prunes 30 daily / 12 monthly snapshots.
 - **Restore:** `ansible-playbook playbooks/restore.yml -e service=... -e backup_file=...`
-  for GitLab, Supabase, Matrix, MLflow, Meilisearch, Garage, Traefik, and
-  Authentik DB/media. Live application-level validation remains a documented
+  for GitLab, Supabase, Matrix DB/media, MLflow, Meilisearch, Garage, Traefik,
+  and Authentik DB/media. Live application-level validation remains a documented
   `NEEDS-TASK` item.
 - **DR verification:** `make dr-test` (or `ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local` with the CI keyless env var set)
   proves the dump→restore pipeline with synthetic rows. Full procedures and RTO
