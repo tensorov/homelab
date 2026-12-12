@@ -32,11 +32,11 @@
         path: "{{ item.path }}"
       loop:
         - path: /opt/services/gitlab/docker-compose.yml
-          mode: '0644'
+          mode: '0600'
         - path: /opt/services/gitlab/gitlab.rb
-          mode: '0644'
+          mode: '0600'
         - path: /opt/services/gitlab/gitlab-runner-entrypoint.sh
-          mode: '0755'
+          mode: '0600'
         - path: /opt/services/gitlab/.env
           mode: '0600'
       register: gitlab_files

@@ -11,7 +11,7 @@
         - path: /opt/services/garage/docker-compose.yml
           mode: '0644'
         - path: /opt/services/garage/config/garage.toml
-          mode: '0644'
+          mode: '0600'
       register: garage_files
       changed_when: false
 

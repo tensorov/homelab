@@ -57,7 +57,7 @@
             path: "{{ item.path }}"
           loop:
             - path: /opt/services/ai/supabase/docker/docker-compose.yml
-              mode: '0644'
+              mode: '0600'
             - path: /opt/services/ai/supabase/docker/volumes/api/kong.yml
               mode: '0644'
             - path: /opt/services/ai/supabase/docker/.env

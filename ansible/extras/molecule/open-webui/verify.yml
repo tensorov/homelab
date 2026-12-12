@@ -9,7 +9,7 @@
         path: "{{ item.path }}"
       loop:
         - path: /opt/services/open-webui/docker-compose.yml
-          mode: '0644'
+          mode: '0600'
       register: openwebui_files
       changed_when: false
 

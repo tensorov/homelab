@@ -9,7 +9,7 @@
         path: "{{ item.path }}"
       loop:
         - path: /opt/services/monitoring/docker-compose.yml
-          mode: '0644'
+          mode: '0600'
         - path: /opt/services/monitoring/prometheus.yml
           mode: '0644'
         - path: /opt/services/monitoring/datasources.yml

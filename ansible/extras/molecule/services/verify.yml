@@ -35,13 +35,13 @@
         - path: /opt/services/searxng/docker-compose.yml
           mode: '0644'
         - path: /opt/services/searxng/settings.yml
-          mode: '0644'
+          mode: '0600'
         - path: /opt/services/mirotalk/docker-compose.yml
           mode: '0644'
         - path: /opt/services/mirotalk/.env
           mode: '0600'
         - path: /opt/services/smtp/docker-compose.yml
-          mode: '0644'
+          mode: '0600'
       register: services_files
       changed_when: false
 
