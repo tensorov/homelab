@@ -195,6 +195,7 @@
               docker cp {{ backup_file }}
               authentik-postgresql:/tmp/restore.sql
           changed_when: true
+          when: not ansible_check_mode
 
         - name: Replay Authentik database dump
           community.docker.docker_container_exec:
@@ -203,6 +204,7 @@
               psql -U {{ authentik_postgres_user | default('authentik') }}
               -d {{ authentik_postgres_db | default('authentik') }}
               -v ON_ERROR_STOP=1 -f /tmp/restore.sql
+          when: not ansible_check_mode
       always:
         - name: Start Authentik server and worker after database restore
           community.docker.docker_container:

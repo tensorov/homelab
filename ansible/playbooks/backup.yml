@@ -171,7 +171,9 @@
           --clean --if-exists
           -d {{ authentik_postgres_db | default('authentik') }}
           -f /tmp/authentik-dump.sql
-      when: authentik_enable | default(true)
+      when:
+        - authentik_enable | default(true)
+        - not ansible_check_mode
       tags: [db-authentik]
 
     - name: Copy Authentik dump
@@ -180,7 +182,9 @@
           docker cp authentik-postgresql:/tmp/authentik-dump.sql
           {{ backup_dir }}/authentik-{{ ts }}.sql
       changed_when: true
-      when: authentik_enable | default(true)
+      when:
+        - authentik_enable | default(true)
+        - not ansible_check_mode
       tags: [db-authentik]
 
     - name: Remove Authentik dump from the postgres container
@@ -188,7 +192,9 @@
         container: authentik-postgresql
         command: rm -f /tmp/authentik-dump.sql
       changed_when: false
-      when: authentik_enable | default(true)
+      when:
+        - authentik_enable | default(true)
+        - not ansible_check_mode
       tags: [db-authentik]
 
     - name: Archive Authentik media
