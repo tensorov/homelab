@@ -31,3 +31,18 @@
   when:
     - llamafactory_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat llama-factory compose when disabled
+  ansible.builtin.stat:
+    path: "{{ llamafactory_data_path }}/docker-compose.yml"
+  register: llamafactory_compose_disabled
+  changed_when: false
+
+- name: Remove llama-factory stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "{{ llamafactory_data_path }}"
+    state: absent
+  when:
+    - llamafactory_compose_disabled.stat.exists
+    - not (llamafactory_enable | default(false))
+    - not ansible_check_mode

@@ -43,3 +43,18 @@
   when:
     - garage_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat garage compose when disabled
+  ansible.builtin.stat:
+    path: "/opt/services/garage/docker-compose.yml"
+  register: garage_compose_disabled
+  changed_when: false
+
+- name: Remove garage stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "/opt/services/garage"
+    state: absent
+  when:
+    - garage_compose_disabled.stat.exists
+    - not (garage_enable | default(false))
+    - not ansible_check_mode

@@ -31,3 +31,18 @@
   when:
     - openwebui_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat open-webui compose when disabled
+  ansible.builtin.stat:
+    path: "{{ openwebui_data_path }}/docker-compose.yml"
+  register: openwebui_compose_disabled
+  changed_when: false
+
+- name: Remove open-webui stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "{{ openwebui_data_path }}"
+    state: absent
+  when:
+    - openwebui_compose_disabled.stat.exists
+    - not (openwebui_enable | default(false))
+    - not ansible_check_mode

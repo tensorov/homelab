@@ -22,3 +22,18 @@
   when:
     - meilisearch_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat meilisearch compose when disabled
+  ansible.builtin.stat:
+    path: "{{ meilisearch_data_path }}/docker-compose.yml"
+  register: meilisearch_compose_disabled
+  changed_when: false
+
+- name: Remove meilisearch stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "{{ meilisearch_data_path }}"
+    state: absent
+  when:
+    - meilisearch_compose_disabled.stat.exists
+    - not (meilisearch_enable | default(false))
+    - not ansible_check_mode

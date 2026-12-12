@@ -65,3 +65,18 @@
   when:
     - supabase_enable | default(false)
     - supabase_check_health | default(false)
+
+- name: Stat supabase compose when disabled
+  ansible.builtin.stat:
+    path: "/opt/services/ai/supabase/docker/docker-compose.yml"
+  register: supabase_compose_disabled
+  changed_when: false
+
+- name: Remove supabase stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "/opt/services/ai/supabase/docker"
+    state: absent
+  when:
+    - supabase_compose_disabled.stat.exists
+    - not (supabase_enable | default(false))
+    - not ansible_check_mode

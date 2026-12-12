@@ -22,3 +22,18 @@
   when:
     - mlflow_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat mlflow compose when disabled
+  ansible.builtin.stat:
+    path: "{{ mlflow_data_path }}/docker-compose.yml"
+  register: mlflow_compose_disabled
+  changed_when: false
+
+- name: Remove mlflow stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "{{ mlflow_data_path }}"
+    state: absent
+  when:
+    - mlflow_compose_disabled.stat.exists
+    - not (mlflow_enable | default(false))
+    - not ansible_check_mode

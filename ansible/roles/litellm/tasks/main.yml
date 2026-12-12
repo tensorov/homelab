@@ -39,3 +39,18 @@
   when:
     - litellm_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat litellm compose when disabled
+  ansible.builtin.stat:
+    path: "{{ litellm_data_path }}/docker-compose.yml"
+  register: litellm_compose_disabled
+  changed_when: false
+
+- name: Remove litellm stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "{{ litellm_data_path }}"
+    state: absent
+  when:
+    - litellm_compose_disabled.stat.exists
+    - not (litellm_enable | default(false))
+    - not ansible_check_mode

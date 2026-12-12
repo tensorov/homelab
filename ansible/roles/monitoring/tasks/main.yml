@@ -135,3 +135,18 @@
   when:
     - monitoring_enable | default(false)
     - not ansible_check_mode
+
+- name: Stat monitoring compose when disabled
+  ansible.builtin.stat:
+    path: "/opt/services/monitoring/docker-compose.yml"
+  register: monitoring_compose_disabled
+  changed_when: false
+
+- name: Remove monitoring stack when disabled
+  community.docker.docker_compose_v2:
+    project_src: "/opt/services/monitoring"
+    state: absent
+  when:
+    - monitoring_compose_disabled.stat.exists
+    - not (monitoring_enable | default(false))
+    - not ansible_check_mode
