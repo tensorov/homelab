@@ -58,6 +58,32 @@
           done < "{{ backup_checksum_name }}"
       changed_when: false
 
+    - name: Read checksum manifest contents
+      ansible.builtin.slurp:
+        src: "{{ backup_manifest_dir }}/{{ backup_checksum_name }}"
+      register: backup_checksum_file
+
+    - name: Set artifact names
+      ansible.builtin.set_fact:
+        backup_artifact_names: >-
+          {{ (backup_checksum_file.content | b64decode).splitlines()
+             | map('trim') | reject('equalto', '')
+             | map('regex_replace', '^.*  ', '') | list }}
+
+    - name: Require the expected artifacts for enabled services
+      ansible.builtin.assert:
+        that:
+          - not (authentik_enable | default(true)) or (backup_artifact_names | select('match', '^authentik-.*\.sql$') | list | length > 0)
+          - not (authentik_enable | default(true)) or (backup_artifact_names | select('match', '^authentik-media-.*\.tar\.gz$') | list | length > 0)
+          - not (supabase_enable | default(false)) or (backup_artifact_names | select('match', '^supabase-.*\.sql$') | list | length > 0)
+          - not (gitlab_enable | default(true)) or (backup_artifact_names | select('match', '.*_gitlab_backup\.tar$') | list | length > 0)
+          - not (matrix_deploy_enabled | default(false)) or (backup_artifact_names | select('match', '^matrix-.*\.sql$') | list | length > 0)
+          - not (mlflow_enable | default(false)) or (backup_artifact_names | select('match', '^mlflow-.*\.db$') | list | length > 0)
+        fail_msg: >-
+          Backup set is missing an artifact for an enabled service. Present:
+          {{ backup_artifact_names | join(', ') }}. Run backup.yml and verify
+          every enabled producer completed.
+
     - name: Read manifest metadata
       ansible.builtin.slurp:
         src: "{{ backup_manifest_dir }}/manifest-{{ backup_checksum_name | regex_replace('^manifest-', '') | regex_replace('\\.sha256$', '') }}.json"
