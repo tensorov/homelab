@@ -13,7 +13,7 @@
     state: directory
     mode: '0755'
   when:
-    - llamafactory_enable | default(false)
+    - llamafactory_enable | default(false) | bool
     - llamafactory_models_dir | default('') | length > 0
 
 - name: Deploy llama-factory docker-compose.yml
@@ -22,14 +22,14 @@
     dest: "{{ llamafactory_data_path }}/docker-compose.yml"
     mode: '0644'
   notify: restart llama-factory
-  when: llamafactory_enable | default(false)
+  when: llamafactory_enable | default(false) | bool
 
 - name: Start llama-factory stack
   community.docker.docker_compose_v2:
     project_src: "{{ llamafactory_data_path }}"
     state: present
   when:
-    - llamafactory_enable | default(false)
+    - llamafactory_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat llama-factory compose when disabled
@@ -44,5 +44,5 @@
     state: absent
   when:
     - llamafactory_compose_disabled.stat.exists
-    - not (llamafactory_enable | default(false))
+    - not (llamafactory_enable | default(false) | bool)
     - not ansible_check_mode

@@ -13,14 +13,14 @@
     dest: "{{ meilisearch_data_path }}/docker-compose.yml"
     mode: '0644'
   notify: restart meilisearch
-  when: meilisearch_enable | default(false)
+  when: meilisearch_enable | default(false) | bool
 
 - name: Start meilisearch stack
   community.docker.docker_compose_v2:
     project_src: "{{ meilisearch_data_path }}"
     state: present
   when:
-    - meilisearch_enable | default(false)
+    - meilisearch_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat meilisearch compose when disabled
@@ -35,5 +35,5 @@
     state: absent
   when:
     - meilisearch_compose_disabled.stat.exists
-    - not (meilisearch_enable | default(false))
+    - not (meilisearch_enable | default(false) | bool)
     - not ansible_check_mode

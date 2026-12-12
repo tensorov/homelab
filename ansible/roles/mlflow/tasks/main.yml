@@ -13,14 +13,14 @@
     dest: "{{ mlflow_data_path }}/docker-compose.yml"
     mode: '0644'
   notify: restart mlflow
-  when: mlflow_enable | default(false)
+  when: mlflow_enable | default(false) | bool
 
 - name: Start MLflow stack
   community.docker.docker_compose_v2:
     project_src: "{{ mlflow_data_path }}"
     state: present
   when:
-    - mlflow_enable | default(false)
+    - mlflow_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat mlflow compose when disabled
@@ -35,5 +35,5 @@
     state: absent
   when:
     - mlflow_compose_disabled.stat.exists
-    - not (mlflow_enable | default(false))
+    - not (mlflow_enable | default(false) | bool)
     - not ansible_check_mode

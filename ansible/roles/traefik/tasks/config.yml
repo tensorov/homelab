@@ -41,7 +41,7 @@
     - redeploy traefik stack
   when:
     - deploy_all_services | default(true)
-    - traefik_public_routes_enable | default(false)
+    - traefik_public_routes_enable | default(false) | bool
 
 - name: Remove service-specific dynamic configs when public routes are disabled
   ansible.builtin.file:
@@ -51,4 +51,4 @@
   notify:
     - restart traefik
     - redeploy traefik stack
-  when: not (traefik_public_routes_enable | default(false))
+  when: not (traefik_public_routes_enable | default(false) | bool)

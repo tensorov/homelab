@@ -13,7 +13,7 @@
       - vault_litellm_master_key is defined
       - vault_litellm_master_key | length > 0
     fail_msg: "vault_litellm_master_key must be set when litellm_enable=true"
-  when: litellm_enable | default(false)
+  when: litellm_enable | default(false) | bool
 
 - name: Deploy litellm docker-compose.yml
   template:
@@ -22,7 +22,7 @@
     mode: '0600'
   notify: restart litellm
   no_log: true
-  when: litellm_enable | default(false)
+  when: litellm_enable | default(false) | bool
 
 - name: Deploy litellm config.yaml
   template:
@@ -30,14 +30,14 @@
     dest: "{{ litellm_data_path }}/config.yaml"
     mode: '0600'
   notify: restart litellm
-  when: litellm_enable | default(false)
+  when: litellm_enable | default(false) | bool
 
 - name: Start litellm stack
   community.docker.docker_compose_v2:
     project_src: "{{ litellm_data_path }}"
     state: present
   when:
-    - litellm_enable | default(false)
+    - litellm_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat litellm compose when disabled
@@ -52,5 +52,5 @@
     state: absent
   when:
     - litellm_compose_disabled.stat.exists
-    - not (litellm_enable | default(false))
+    - not (litellm_enable | default(false) | bool)
     - not ansible_check_mode

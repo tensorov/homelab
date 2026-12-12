@@ -14,7 +14,7 @@
     - /opt/services/ai/supabase/docker/volumes/functions
     - /opt/services/ai/supabase/docker/volumes/logs
     - /opt/services/ai/supabase/docker/volumes/pooler
-  when: supabase_enable | default(false)
+  when: supabase_enable | default(false) | bool
 
 - name: Deploy .env
   template:
@@ -22,7 +22,7 @@
     dest: /opt/services/ai/supabase/docker/.env
     mode: '0600'
   no_log: true
-  when: supabase_enable | default(false)
+  when: supabase_enable | default(false) | bool
 
 - name: Deploy docker-compose.yml
   template:
@@ -31,7 +31,7 @@
     mode: '0600'
   notify: restart supabase
   no_log: true
-  when: supabase_enable | default(false)
+  when: supabase_enable | default(false) | bool
 
 - name: Deploy Kong declarative config
   template:
@@ -39,7 +39,7 @@
     dest: /opt/services/ai/supabase/docker/volumes/api/kong.yml
     mode: '0644'
   notify: restart supabase
-  when: supabase_enable | default(false)
+  when: supabase_enable | default(false) | bool
 
 - name: Start Supabase
   community.docker.docker_compose_v2:
@@ -48,7 +48,7 @@
   register: supabase_output
   no_log: true
   when:
-    - supabase_enable | default(false)
+    - supabase_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Wait for Supabase health
@@ -63,7 +63,7 @@
   retries: 10
   delay: 10
   when:
-    - supabase_enable | default(false)
+    - supabase_enable | default(false) | bool
     - supabase_check_health | default(false)
 
 - name: Stat supabase compose when disabled
@@ -78,5 +78,5 @@
     state: absent
   when:
     - supabase_compose_disabled.stat.exists
-    - not (supabase_enable | default(false))
+    - not (supabase_enable | default(false) | bool)
     - not ansible_check_mode

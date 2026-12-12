@@ -13,14 +13,14 @@
     dest: "{{ unsloth_data_path }}/docker-compose.yml"
     mode: '0644'
   notify: restart unsloth
-  when: unsloth_enable | default(false)
+  when: unsloth_enable | default(false) | bool
 
 - name: Start unsloth stack
   community.docker.docker_compose_v2:
     project_src: "{{ unsloth_data_path }}"
     state: present
   when:
-    - unsloth_enable | default(false)
+    - unsloth_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat unsloth compose when disabled
@@ -35,5 +35,5 @@
     state: absent
   when:
     - unsloth_compose_disabled.stat.exists
-    - not (unsloth_enable | default(false))
+    - not (unsloth_enable | default(false) | bool)
     - not ansible_check_mode

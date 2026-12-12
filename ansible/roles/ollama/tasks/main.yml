@@ -13,14 +13,14 @@
     dest: "{{ ollama_data_path }}/docker-compose.yml"
     mode: '0644'
   notify: restart ollama
-  when: ollama_enable | default(false)
+  when: ollama_enable | default(false) | bool
 
 - name: Start Ollama stack
   community.docker.docker_compose_v2:
     project_src: "{{ ollama_data_path }}"
     state: present
   when:
-    - ollama_enable | default(false)
+    - ollama_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat ollama compose when disabled
@@ -35,5 +35,5 @@
     state: absent
   when:
     - ollama_compose_disabled.stat.exists
-    - not (ollama_enable | default(false))
+    - not (ollama_enable | default(false) | bool)
     - not ansible_check_mode

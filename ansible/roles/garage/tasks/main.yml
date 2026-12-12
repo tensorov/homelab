@@ -26,7 +26,7 @@
     mode: '0600'
   notify: restart garage
   no_log: true
-  when: garage_enable | default(false)
+  when: garage_enable | default(false) | bool
 
 - name: Deploy Garage docker-compose.yml
   template:
@@ -34,14 +34,14 @@
     dest: /opt/services/garage/docker-compose.yml
     mode: '0644'
   notify: restart garage
-  when: garage_enable | default(false)
+  when: garage_enable | default(false) | bool
 
 - name: Start Garage stack
   community.docker.docker_compose_v2:
     project_src: /opt/services/garage
     state: present
   when:
-    - garage_enable | default(false)
+    - garage_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat garage compose when disabled
@@ -56,5 +56,5 @@
     state: absent
   when:
     - garage_compose_disabled.stat.exists
-    - not (garage_enable | default(false))
+    - not (garage_enable | default(false) | bool)
     - not ansible_check_mode

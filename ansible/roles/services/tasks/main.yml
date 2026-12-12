@@ -17,7 +17,7 @@
     dest: /opt/services/searxng/docker-compose.yml
     mode: '0644'
   notify: restart services stack
-  when: searxng_enable | default(true)
+  when: searxng_enable | default(true) | bool
 
 - name: Deploy SearXNG settings
   template:
@@ -26,7 +26,7 @@
     mode: '0600'
   notify: restart services stack
   no_log: true
-  when: searxng_enable | default(true)
+  when: searxng_enable | default(true) | bool
 
 # ── MiroTalk ───────────────────────────────────────────
 - name: Deploy MiroTalk compose
@@ -35,7 +35,7 @@
     dest: /opt/services/mirotalk/docker-compose.yml
     mode: '0644'
   notify: restart services stack
-  when: mirotalk_enable | default(true)
+  when: mirotalk_enable | default(true) | bool
 
 - name: Deploy MiroTalk .env
   template:
@@ -43,7 +43,7 @@
     dest: /opt/services/mirotalk/.env
     mode: '0600'
   no_log: true
-  when: mirotalk_enable | default(true)
+  when: mirotalk_enable | default(true) | bool
 
 # ── Jupyterhub ─────────────────────────────────────────
 - name: Deploy Jupyterhub compose
@@ -53,7 +53,7 @@
     mode: '0600'
   notify: restart services stack
   no_log: true
-  when: jupyter_enable | default(false)
+  when: jupyter_enable | default(false) | bool
 
 - name: Deploy Jupyterhub config
   template:
@@ -61,7 +61,7 @@
     dest: /opt/services/jupyter/jupyterhub_config.py
     mode: '0644'
   no_log: true
-  when: jupyter_enable | default(false)
+  when: jupyter_enable | default(false) | bool
 
 # ── SMTP ───────────────────────────────────────────────
 - name: Deploy SMTP compose
@@ -71,7 +71,7 @@
     mode: '0600'
   notify: restart services stack
   no_log: true
-  when: smtp_enable | default(true)
+  when: smtp_enable | default(true) | bool
 
 # ── opencode-webhook ───────────────────────────────────
 - name: Deploy opencode-webhook compose
@@ -80,7 +80,7 @@
     dest: /opt/services/opencode-webhook/docker-compose.yml
     mode: '0644'
   notify: restart services stack
-  when: opencode_webhook_enable | default(false)
+  when: opencode_webhook_enable | default(false) | bool
 
 # ── opencode-web ────────────────────────────────────────
 - name: Deploy opencode-web compose
@@ -89,7 +89,7 @@
     dest: /opt/services/opencode-web/docker-compose.yml
     mode: '0644'
   notify: restart services stack
-  when: opencode_web_enable | default(false)
+  when: opencode_web_enable | default(false) | bool
 
 - name: Deploy opencode-web .env
   template:
@@ -97,7 +97,7 @@
     dest: /opt/services/opencode-web/.env
     mode: '0600'
   no_log: true
-  when: opencode_web_enable | default(false)
+  when: opencode_web_enable | default(false) | bool
 
 # ── Stop disabled service stacks ───────────────────────
 - name: Stat disabled service compose files

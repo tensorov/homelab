@@ -13,7 +13,7 @@
       - vault_litellm_master_key is defined
       - vault_litellm_master_key | length > 0
     fail_msg: "vault_litellm_master_key must be set when openwebui_enable=true"
-  when: openwebui_enable | default(false)
+  when: openwebui_enable | default(false) | bool
 
 - name: Deploy open-webui docker-compose.yml
   template:
@@ -22,14 +22,14 @@
     mode: '0600'
   no_log: true
   notify: restart open-webui
-  when: openwebui_enable | default(false)
+  when: openwebui_enable | default(false) | bool
 
 - name: Start open-webui stack
   community.docker.docker_compose_v2:
     project_src: "{{ openwebui_data_path }}"
     state: present
   when:
-    - openwebui_enable | default(false)
+    - openwebui_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat open-webui compose when disabled
@@ -44,5 +44,5 @@
     state: absent
   when:
     - openwebui_compose_disabled.stat.exists
-    - not (openwebui_enable | default(false))
+    - not (openwebui_enable | default(false) | bool)
     - not ansible_check_mode

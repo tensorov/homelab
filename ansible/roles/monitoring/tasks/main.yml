@@ -14,8 +14,8 @@
       - vault_grafana_admin_password | length > 0
     fail_msg: "vault_grafana_admin_password must be set when grafana_enable=true"
   when:
-    - monitoring_enable | default(false)
-    - grafana_enable | default(false)
+    - monitoring_enable | default(false) | bool
+    - grafana_enable | default(false) | bool
 
 - name: Deploy docker-compose.yml
   ansible.builtin.template:
@@ -24,7 +24,7 @@
     mode: "0600"
   notify: restart monitoring
   no_log: true
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy prometheus.yml
   ansible.builtin.template:
@@ -32,7 +32,7 @@
     dest: /opt/services/monitoring/prometheus.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy datasources.yml
   ansible.builtin.template:
@@ -40,7 +40,7 @@
     dest: /opt/services/monitoring/datasources.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy loki-config.yml
   ansible.builtin.template:
@@ -48,7 +48,7 @@
     dest: /opt/services/monitoring/loki-config.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy alertmanager.yml
   ansible.builtin.template:
@@ -56,7 +56,7 @@
     dest: /opt/services/monitoring/alertmanager.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy Tempo config
   ansible.builtin.template:
@@ -64,7 +64,7 @@
     dest: /opt/services/monitoring/tempo.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy blackbox exporter config
   ansible.builtin.template:
@@ -72,7 +72,7 @@
     dest: /opt/services/monitoring/blackbox.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy Alloy telemetry pipeline
   ansible.builtin.template:
@@ -80,7 +80,7 @@
     dest: /opt/services/monitoring/alloy.alloy
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Deploy Prometheus rules.yml
   ansible.builtin.template:
@@ -88,7 +88,7 @@
     dest: /opt/services/monitoring/rules.yml
     mode: "0644"
   notify: restart monitoring
-  when: monitoring_enable | default(false)
+  when: monitoring_enable | default(false) | bool
 
 - name: Create Grafana dashboard provisioning directories
   ansible.builtin.file:
@@ -99,8 +99,8 @@
     - /opt/services/monitoring/grafana/provisioning/dashboards
     - /opt/services/monitoring/grafana/dashboards
   when:
-    - monitoring_enable | default(false)
-    - grafana_enable | default(false)
+    - monitoring_enable | default(false) | bool
+    - grafana_enable | default(false) | bool
 
 - name: Deploy Grafana dashboard provider
   ansible.builtin.template:
@@ -109,8 +109,8 @@
     mode: "0644"
   notify: restart monitoring
   when:
-    - monitoring_enable | default(false)
-    - grafana_enable | default(false)
+    - monitoring_enable | default(false) | bool
+    - grafana_enable | default(false) | bool
 
 - name: Deploy Grafana dashboards
   ansible.builtin.template:
@@ -125,15 +125,15 @@
     label: "{{ item.dest }}"
   notify: restart monitoring
   when:
-    - monitoring_enable | default(false)
-    - grafana_enable | default(false)
+    - monitoring_enable | default(false) | bool
+    - grafana_enable | default(false) | bool
 
 - name: Start monitoring stack
   community.docker.docker_compose_v2:
     project_src: /opt/services/monitoring
     state: present
   when:
-    - monitoring_enable | default(false)
+    - monitoring_enable | default(false) | bool
     - not ansible_check_mode
 
 - name: Stat monitoring compose when disabled
@@ -148,5 +148,5 @@
     state: absent
   when:
     - monitoring_compose_disabled.stat.exists
-    - not (monitoring_enable | default(false))
+    - not (monitoring_enable | default(false) | bool)
     - not ansible_check_mode
