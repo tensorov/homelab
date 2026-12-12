@@ -46,7 +46,7 @@ plus `templates/`.
 | `restore.yml` | Restore from backup (interactive guard) |
 | `dr_restore_verify.yml` | Synthetic backup → restore round-trip check |
 | `rotate-secrets.yml` | Service secret rotation (confirmation guard) |
-| `health.yml` | HTTP checks per service plus Authentik/GitLab/Supabase DB and Redis probes |
+| `health.yml` | Container/probe health; public HTTP checks only when `traefik_public_routes_enable=true` |
 | `deploy-tunnels.yml` | Reverse SSH tunnels (vendor addon) |
 | `matrix.yml` | Guarded wrapper around vendored mda; inert unless `-e matrix_deploy_enabled=true` |
 | `_load-secrets.yml` | SOPS loader imported by secret-consuming playbooks (not a standalone deploy) |

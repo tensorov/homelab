@@ -295,10 +295,11 @@ a throwaway VM. The operator still applies it to the real host.
 - **DR verification:** `make dr-test` (or `ansible-playbook playbooks/dr_restore_verify.yml -i 'localhost,' -c local` with the CI keyless env var set)
   proves the dump→restore pipeline with synthetic rows. Full procedures and RTO
   placeholders are in [docs/runbooks/DR.md](docs/runbooks/DR.md).
-- **Health:** `ansible-playbook playbooks/health.yml` probes Traefik, Authentik,
-  GitLab, monitoring, AI, and other deployed services, plus the Authentik,
-  GitLab, and Supabase Postgres/Redis backends. It fails when an expected
-  container is not running or a backend probe fails; use
+- **Health:** `ansible-playbook playbooks/health.yml` checks expected containers
+  and the Authentik, GitLab, and Supabase Postgres/Redis backends. It fails when
+  an expected container is not running or a backend probe fails. HTTP endpoint
+  probes run for enabled services only when `traefik_public_routes_enable=true`;
+  otherwise they are reported as `SKIP`. Use
   `-e health_expected_containers=[...]` and `-e health_service_probes=[...]`
   for a partial host, or `-e health_report_only=true` to downgrade to a report.
 - **Security policy:** [SECURITY.md](SECURITY.md). Report vulnerabilities
