@@ -47,6 +47,10 @@
         + (['unsloth'] if unsloth_enable | default(false) else [])
         + (['meilisearch'] if meilisearch_enable | default(false) else [])
         + (['supabase-db'] if supabase_enable | default(false) else [])
+        + (['semaphore'] if semaphore_enabled | default(false) else [])
+        + (['container-registry'] if docker_registry_enabled | default(false) else [])
+        + (['ntfy'] if ntfy_enabled | default(false) else [])
+        + (['uptime-kuma'] if uptime_kuma_enabled | default(false) else [])
       }}
     health_service_probes: >-
       {{
