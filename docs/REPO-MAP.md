@@ -118,8 +118,9 @@ Local equivalents and the full pyramid: `make lint`, `make check-mode`,
   retired.
 - **Check-mode coverage is partial** — `deploy.yml` includes vendor roles but
   skips them through their enable flags, exercising the include guards;
-  `matrix.yml`, `restore.yml`, and `rotate-secrets.yml` are allowlisted by
-  their guard contracts. All first-party roles are covered by molecule + lint.
+  `matrix.yml`, `restore.yml`, `rotate-secrets.yml`, and `backup_verify.yml`
+  are allowlisted by their guard/data contracts. All first-party roles are
+  covered by molecule + lint.
 - **Molecule converge is not full** — CI converge covers
   `common`/`garage`/`meilisearch`/`mlflow`/`monitoring`/`swarm`/`swarm-cluster`/`swarm-traefik`/`traefik` on PR,
   schedule, and dispatch; the other six scenarios are syntax-gated only.

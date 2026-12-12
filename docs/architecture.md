@@ -146,8 +146,10 @@ lint         yamllint, ansible-lint, pre-commit, shellcheck
 
 `deploy.yml` runs check-mode with vendor roles present but disabled through
 their enable flags, exercising the include guards. The remaining allowlisted
-failures are guard contracts: `matrix.yml` (guarded), `rotate-secrets.yml`
-(confirmation guard), and `restore.yml` (interactive contract). Integration is the only test proving a fresh host reaches a working,
+failures are guard/data contracts: `matrix.yml` (guarded),
+`rotate-secrets.yml` (confirmation guard), `restore.yml` (interactive
+contract), and `backup_verify.yml` (requires a real backup artifact set).
+Integration is the only test proving a fresh host reaches a working,
 idempotent Traefik; it cannot run on GitHub-hosted runners.
 
 ## Key design decisions
